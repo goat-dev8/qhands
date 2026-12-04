@@ -15,7 +15,7 @@ export function WalletRun({ compact = false }: { compact?: boolean }) {
         ))}
       </ol>
       <p className="mt-3 text-sm">Worker account <Mono>{WALLET_RUN.worker}</Mono></p>
-      <p className="mt-3 rounded-xl border border-line bg-raise p-3 text-sm"><strong>What this is not.</strong> The worker is a <strong>TEAM DEMO account</strong> made from the team's own test identity, so this is not an outside user. The live-camera proof step was <strong>not done</strong> on this task: no photo was sent and no wage was paid out. The wage stays in escrow until the refund path.</p>
+      <p className="mt-3 rounded-xl border border-line bg-raise p-3 text-sm"><strong>What this is not.</strong> The worker is a <strong>TEAM DEMO account</strong> made from the team's own test identity, so this is not an outside user. The live-camera proof step was <strong>not done</strong> on this task: no photo was sent and no wage was paid out here. The same worker did the camera proof and was paid on <a className="underline" href="/proof/T-2fd68914ac">T-2fd68914ac</a>.</p>
     </Card>
   );
 }

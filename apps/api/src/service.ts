@@ -802,7 +802,8 @@ export class Hands {
     const expected = t.anchorDataHex;
     const out: Record<string, unknown> = {
       taskId: t.id, status: t.status, agentToken: t.agentToken, ownerAccount: t.ownerAccount, worker: t.workerAccount ?? null, wage: formatEUDemo(BigInt(t.wageMicro)) + ' EUDemo (test wage token)',
-      escrow: { account: t.escrowAccount, design: '4 keys [agent, worker, verifierA, verifierB], credential threshold 3, account threshold 1' },
+      escrow: (() => { const c = this.custodyOf(t); return { account: t.escrowAccount, custodyVersion: c.version, keys: c.keys.length, credentialThreshold: c.credentialThreshold, keyRoles: Object.fromEntries(c.keys.map((k, i) => [String(i), k])),
+        design: c.version === 2 ? '5 keys [0 agent, 1 worker, 2 verifierA, 3 verifierB, 4 workerB (the worker\'s second key)], credential threshold 4, account threshold 1 (custody v2)' : '4 keys [0 agent, 1 worker, 2 verifierA, 3 verifierB], credential threshold 3, account threshold 1 (custody v1, tasks from before custody v2)' }; })(),
       txs: this.view(t).txs,
       hashes: { proofPlaintextSha256: t.proofPlaintextSha256, proofCiphertextSha256: t.proofCiphertextSha256, receiptSha256: t.receiptHash, anchoredData: expected },
       signerSets: { release: t.releaseKeyIndexesJson ? JSON.parse(t.releaseKeyIndexesJson) : null, source: 'recorded by the service; the "chain" section below is read from the node' },

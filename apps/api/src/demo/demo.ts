@@ -140,7 +140,7 @@ export class DemoService {
       await run('escrow', async s => {
         for (let i = 0; i < 90; i++) {
           await worker.signPending(); await agent.advance(taskId);
-          const t = await view(); if (t.txs.deploy) { s.tx = link(t.txs.deploy.hash); s.detail = `Escrow ${t.escrowAccount.slice(0, 8)}…: 4 keys, credential threshold 3, holds 0 CCD.`; return; }
+          const t = await view(); if (t.txs.deploy) { s.tx = link(t.txs.deploy.hash); s.detail = t.custody?.version === 2 ? `Escrow ${t.escrowAccount.slice(0, 8)}…: 5 keys (0 agent, 1 worker, 2 verifier A, 3 verifier B, 4 worker B), credential threshold 4, holds 0 CCD.` : `Escrow ${t.escrowAccount.slice(0, 8)}…: 4 keys (0 agent, 1 worker, 2 verifier A, 3 verifier B), credential threshold 3, holds 0 CCD.`; return; }
           await sleep(this.pollMs);
         }
         throw new Error('escrow was not created in time');

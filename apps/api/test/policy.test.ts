@@ -287,3 +287,14 @@ describe('phone capture: the photo is taken on a separate device through a link 
     expect((await r.chain.readSignerSet(done.txs.release.hash))!.senderKeyIndexes).toEqual([1, 2, 3, 4]);
   });
 });
+
+describe('proof labels follow the escrow version', () => {
+  it('v2: 5 keys, threshold 4, index 4 = workerB; v1: 4 keys, threshold 3', async () => {
+    const r2 = new PRig(); const id2 = await r2.toFunded();
+    const p2: any = await r2.hands.proofPage(id2, false);
+    expect(p2.escrow).toMatchObject({ custodyVersion: 2, keys: 5, credentialThreshold: 4 }); expect(p2.escrow.keyRoles['4']).toBe('workerB'); expect(p2.escrow.design).toMatch(/5 keys.*threshold 4/);
+    const r1 = new PRig({ custodyV2: false }); const id1 = await r1.toPosted();
+    const p1: any = await r1.hands.proofPage(id1, false);
+    expect(p1.escrow).toMatchObject({ custodyVersion: 1, keys: 4, credentialThreshold: 3 }); expect(p1.escrow.keyRoles['4']).toBeUndefined();
+  });
+});

@@ -400,7 +400,7 @@ Owner: the QHands team. All testnet roles are derived from one team seed (the fi
 
 | Item | Status |
 |---|---|
-| Verify & Access V1 worker path | Ran live once through a real Browser Wallet on a TEAM DEMO worker account (see "Real Browser Wallet run"). Not run: the live-camera proof and payout for a wallet worker, and any outside user. Demo workers without a wallet carry a labelled DEV_DEMO record. |
+| Verify & Access V1 worker path | Ran live once through a real Browser Wallet on a TEAM DEMO worker account (see "Real Browser Wallet run"). The live-camera proof and payout for a wallet worker ran on T-2fd68914ac (photo on a separate phone, wage released to the V&A-recorded worker `39HkWKUN…`, custody v1, team identity; see "Phone photo, end to end"). Not run: any outside user, and a custody-v2 run with a worker holding its own keys. Demo workers without a wallet carry a labelled DEV_DEMO record. |
 | Auto-refund after deadline + 24h | Rule enforced by the contract and covered by tests. A real run on the hosted server is in progress; its evidence is pending until the refund opens. E13 proves the early refund is rejected. |
 | Hosting | Free-tier testnet deployment, see "Hosted" above. No uptime promise: services sleep, and the free Postgres expires on 2027-01-03. Paid hosting, an HSM and multiple instances are in `docs/PATH_TO_PRODUCTION.md`. |
 

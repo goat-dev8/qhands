@@ -36,7 +36,7 @@ const REAL = [
 const TEST = [
   'EUDemo is a test wage token. CCD, EUDemo and every account here are testnet. No mainnet, no real funds.',
   'The no-wallet demo uses labelled TEAM DEMO worker records, which are not identity verification. Verify & Access V1 ran live once, through a Browser Wallet, on a team test account made from the team\'s own test identity (first card). No outside worker has verified yet.',
-  'The live-camera proof step was not done on the wallet-run task T-6b49fdfa8c; its wage stays in escrow until the refund path. A completed camera proof exists only for the no-wallet demo runs.',
+  'The live-camera proof was not done on the first wallet task T-6b49fdfa8c (its wage stays in escrow until the refund path). It was done, with payout, on T-2fd68914ac by the same V&A-recorded worker (team identity, custody v1, photo on a separate phone).',
   'TEAM DEMO accounts (agent, worker, sponsor) are run by the team. There are no outside users yet and none are claimed.',
   'The Try page and the demo task use a fixed fixture photo and a fixed test place in the loop run; the worker app uses your real camera and location.',
   'Verifier private keys live in a separate verifier process, encrypted at rest with AES-256-GCM. On the hosted deployment the key-encryption key is the secret environment variable VERIFIER_KEK of the verifier service and the encrypted key file is stored in Postgres; whoever holds both (the operator) can decrypt it; there is no HSM. Only a local run without VERIFIER_KEK derives the key from the team seed.',

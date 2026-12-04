@@ -14,6 +14,14 @@ const WALLET_RUN_EVIDENCE = {
   recordWorker: '48fa93d5655a6a4c36c1fac877ed46495a9ca13aa7cb43b4ba3a2e8e3640f07e', recordWorkerFacts: 'residence US, valid to 2027-03-04',
   walletSignedSponsoredAccept: 'bbedea410696c5ce15972b70531d4ec650f75ca52bf88ee6884caec0b565d57d', walletSignedSponsoredAcceptFacts: 'worker account holds 0 CCD',
   escrowFunded: 'f637c33cef10990431e8af0f60b1e5868944535246b1d63dc169c7d1f89df162',
+  cameraProofNote: 'Not on T-6b49fdfa8c. The same V&A-recorded worker completed the live camera proof and was paid on T-2fd68914ac (phoneRun below).',
+} as const;
+/** The wallet-worker run with the live camera photo and payout (custody v1, 4 keys threshold 3): photo on a separate phone through a capture link bound to the worker's signed hand-over. */
+const PHONE_RUN_EVIDENCE = {
+  task: 'T-2fd68914ac', custody: 'v1 (4 keys, threshold 3; posted before custody v2 went live)', worker: '39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3', workerIs: 'the V&A-recorded worker of the Browser Wallet run (team identity)',
+  cameraProofDone: true, paidOut: true, photoOn: 'a separate device (phone) through a one-time capture link bound to the worker\'s signed hand-over',
+  accept: 'f39af5219e688dd2b9fdf3c63fa3b254966d4c1bc1854115fe7f4dd920489bbd', fund: '5e41f42cb4251c85c2ae3d55c143c4a66373f84b17d1122bc715d89a3bab95c0', agentToAgentPhotoCheck: '79c30c3dd93dbcb037986fde63bb07155d62b62fd5e88f968a6d24ac2e0a0f2b',
+  submitProof: 'c5845cf5641e7603ce77ed617ee91ae3490322f386a2eb482d4e6aa9c3dc4aed', attest: 'f7e3210a6dee4d9c522b30a4d1e2fd364ca1b296dc5c2d598d5b8564d55db9e9', release: '25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8', anchor: 'a487bca5e77ffeaf08173d87f157bad24879882e77e451f5b85d816d900234b4',
 } as const;
 
 /** HTTP surface. Agent and worker calls carry a per-task key in `x-agent-key` / `x-worker-key` (M1 capability tokens, returned once at post/accept). */
@@ -32,7 +40,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
 
   // the REST endpoint named in the agent card (https://qhands.vercel.app/api) lands here
   app.get('/', c => c.json({ service: 'QHands REST API (Concordium testnet, EUDemo test token)', health: '/api/health', proof: '/api/proof/<taskId>', sampleArt12Record: 'https://qhands.vercel.app/records/art12-sample-T-f73e0c2780.json', attacks: '/api/demo/attacks', mcp: 'https://qhands-api.onrender.com/mcp', docs: 'https://qhands.vercel.app/judges' }));
-  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Verify & Access V1 (18+, country of residence) is wired. It has run live once, through a real Browser Wallet, on a TEAM DEMO worker account made from the team\'s own test identity (evidence below). The no-wallet demo uses labelled TEAM DEMO records, which are not identity verification. No outside users yet.' : 'DEV allow-list (no V1 verifier wired)', walletRunEvidence: WALLET_RUN_EVIDENCE, hires: ['agent hires a verified human (4-key escrow)', 'agent hires a verified agent (x402)'] }));
+  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Verify & Access V1 (18+, country of residence) is wired. It has run live once, through a real Browser Wallet, on a TEAM DEMO worker account made from the team\'s own test identity (evidence below). The no-wallet demo uses labelled TEAM DEMO records, which are not identity verification. No outside users yet.' : 'DEV allow-list (no V1 verifier wired)', walletRunEvidence: WALLET_RUN_EVIDENCE, phoneRun: PHONE_RUN_EVIDENCE, hires: ['agent hires a verified human (4-key escrow)', 'agent hires a verified agent (x402)'] }));
 
   app.get('/agent-challenge', c => { const t = c.req.query('agentToken'), a = c.req.query('account'); if (!t || !a) throw new HandsError('bad_request', 400, 'agentToken and account are required.'); return c.json(h.issueChallenge(t, a)); });
   app.post('/tasks', async c => c.json(await h.createTask(await json(c)), 201));

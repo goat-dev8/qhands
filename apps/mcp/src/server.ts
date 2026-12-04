@@ -205,7 +205,7 @@ export function createMcpServer(d: McpDeps) {
         `Receipt signatures (Ed25519 AND ML-DSA-65): ${p.receipt ? (p.receipt.verify.ok ? 'both valid' : 'INVALID: ' + p.receipt.verify.reason) : 'no receipt yet'}`,
         `Receipt sha256: ${p.hashes.receiptSha256 ?? '-'}`,
         `On-chain anchor matches receipt hash: ${p.chain?.anchor ? p.chain.anchor.matches : 'n/a'}   Bogus-hash control rejected: ${p.chain?.bogusHashControl ? p.chain.bogusHashControl.pass : 'n/a'}`,
-        `Release signer set read from the chain (key indexes): ${p.chain?.releaseSignerSet ? p.chain.releaseSignerSet.senderKeyIndexes.join(', ') : 'n/a'}  (0 agent, 1 worker, 2 verifier A, 3 verifier B)`,
+        `Release signer set read from the chain (key indexes): ${p.chain?.releaseSignerSet ? p.chain.releaseSignerSet.senderKeyIndexes.join(', ') : 'n/a'}  ${p.escrow?.custodyVersion === 2 ? '(custody v2, 5 keys, threshold 4: 0 agent, 1 worker, 2 verifier A, 3 verifier B, 4 worker B)' : '(custody v1, 4 keys, threshold 3: 0 agent, 1 worker, 2 verifier A, 3 verifier B)'}`,
         ...p.limits.map((l: string) => 'Limit: ' + l),
       ];
       return text(describeTask(t as TaskLike, lines), { taskId: p.taskId, status: p.status, receiptSha256: p.hashes.receiptSha256, anchorMatches: p.chain?.anchor?.matches ?? null });
