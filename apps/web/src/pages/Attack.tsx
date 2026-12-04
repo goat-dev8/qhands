@@ -24,19 +24,19 @@ export default function Attack() {
   const big = 'text-[34px] sm:text-[44px]';
   return (
     <div>
-      <PageHead title="Try to break it." lead={<>Each case below is a dry run: it asks the Concordium node (or the API's own check) and shows the exact verdict. <strong className="text-ink">No funds move.</strong> Cases tagged <Tag kind="recorded">recorded tx</Tag> are real transactions from an earlier run, linked, not re-run.</>}
+      <PageHead title="Try to break it." lead={<>Every check is a dry run against the Concordium node. <strong className="text-ink">No funds move.</strong> <Tag kind="recorded">recorded tx</Tag> cases are real transactions from an earlier run, linked, not re-run.</>}
         aside={q.data && <Source title="Live checks run against the node or the API code on request" />} />
-      <div className="mt-7"><StatRow n={3}>
+      <div className="mt-5"><StatRow n={3}>
         <div><Flap acc value={live.length || 0} className={big} label={`${live.length} live checks`} /><p className="mt-2 text-[14.5px] text-muted">live checks against the node</p></div>
         <div><Flap value={`${passed}/${done.length}`} className={big} label={`${passed} of ${done.length} behaved as expected`} /><p className="mt-2 text-[14.5px] text-muted">behaved as expected so far</p></div>
         <div><Flap value={moved} className={big} label={`${moved} checks moved funds`} /><p className="mt-2 text-[14.5px] text-muted">times the wage moved</p></div>
       </StatRow></div>
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+      <div className="mt-5 flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <Card className="!p-5 sm:!p-6">
           <h2 className="headline mb-4 text-[28px] sm:text-[32px]">Who can move the wage?</h2>
           {q.isLoading ? <Sk className="h-72 w-full" /> : q.data ? <KeyGrid cases={q.data.cases} states={states} run={id => void run(id)} /> : null}
         </Card>
-        <Card className="flex flex-col gap-4 !p-5 sm:!p-6">
+        <Card className="order-first flex flex-col gap-4 !p-5 sm:!p-6 lg:order-none">
           <h2 className="headline text-[28px] sm:text-[32px]">No key alone. No pair.</h2>
           <p className="text-[15.5px] text-muted">The escrow has four keys and needs three. The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.</p>
           <div className="flex flex-wrap items-center gap-3">

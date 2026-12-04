@@ -19,7 +19,7 @@ export function useProofFields(taskId?: string | null, refetch = false) {
       task: p.taskId, agent: `#${p.agentToken}`, worker: short(r?.workerAccount, 8, 6) || undefined, escrow: short(p.escrow?.account, 8, 6) || undefined,
       word: r?.nonceWord ?? null, verdict: r?.verdict ?? (p.status === 'released' ? 'approved' : null),
       decided: r?.decidedAt ? new Date(r.decidedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null,
-      wage: r?.amountMicro ? `${eudemo(String(r.amountMicro))} EUDemo` : p.wage?.replace(/ \(.*\)$/, ''),
+      wage: r?.amountMicro ? `${eudemo(String(r.amountMicro))} EUDemo` : p.wage?.replace(/ \(.*\)$/, '').replace(/^(\d+\.\d*?)0+ /, '$1 ').replace(/\. /, '.0 '),
       ed25519: rc ? rc.verdict.ed25519 : null, mldsa65: rc ? rc.verdict.mldsa65 : null,
       anchor: anchored ? `HND1 ${short(anchored.slice(8), 8, 6)}` : null,
       anchorMatches: rc?.matchesAnchor ?? p.chain?.anchor?.matches ?? null,

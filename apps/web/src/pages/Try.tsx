@@ -50,7 +50,7 @@ export default function Try() {
   return (
     <div>
       <PageHead title="Try it. No wallet." aside={<><TeamDemo /><Tag kind="testnet">testnet</Tag><Source title="Read from the API just now" /></>}
-        lead={<>One click runs the full loop on Concordium <strong className="text-ink">testnet</strong>: an agent hires a human, the wage is locked, a sealed photo is approved, the wage lands, a receipt is anchored. It uses labelled <TeamDemo /> accounts, not yours.</>} />
+        lead={<>One click runs the full loop on Concordium <strong className="text-ink">testnet</strong>: an agent hires a human, the wage is locked, a sealed photo is approved, the wage lands, the signed proof is anchored. It uses labelled <TeamDemo /> accounts, not yours.</>} />
 
       <div className="mt-7"><StatRow n={4}>
         <div><Flap acc value={`${stepsDone}/${j?.steps.length ?? 10}`} className="text-[34px] sm:text-[44px]" label={`${stepsDone} of ${j?.steps.length ?? 10} steps done`} /><p className="mt-2 text-[14.5px] text-muted">steps done{j ? <>, run <span className="num">{j.id}</span></> : ''}</p></div>
@@ -67,7 +67,7 @@ export default function Try() {
             {pf.fields && <Tag kind="neutral">checked in your browser</Tag>}
           </div>
           <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
-            <div className="mx-auto w-full max-w-[440px]"><RingsArt stage={stage} wageLabel={pf.fields?.wage ? pf.fields.wage.split(' ')[0].replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '.0') : undefined} anchorLabel={pf.fields?.anchor ?? undefined} decidedLabel={pf.fields?.decided ?? undefined} /></div>
+            <div className="mx-auto w-full max-w-[440px]"><RingsArt stage={stage} wageLabel={pf.fields?.wage?.split(' ')[0]} anchorLabel={pf.fields?.anchor ?? undefined} decidedLabel={pf.fields?.decided ?? undefined} /></div>
             <RingsFacts f={pf.fields ?? { task: j?.taskId, agent: status.data ? `#${status.data.team.agentToken}` : undefined, worker: status.data ? short(status.data.team.workerAccount, 8, 6) : undefined, wage: '1.0 EUDemo' }} />
           </div>
         </Card>
@@ -101,7 +101,7 @@ export default function Try() {
               {j?.state === 'failed' && <div className="mt-3"><ErrorBox>The run stopped: {j.error}. Nothing is hidden: the steps above show how far it got, and every transaction that did happen is linked.</ErrorBox></div>}
               {j?.state === 'done' && (
                 <div className="mt-4 space-y-3 border-t border-line pt-4">
-                  <p className="flex items-center gap-2 font-semibold text-ok-text"><span aria-hidden>✓</span> Done: wage paid, receipt anchored, replay all checks ok.</p>
+                  <p className="flex items-center gap-2 font-semibold text-ok-text"><span aria-hidden>✓</span> Done: wage paid, proof anchored, replay all checks ok.</p>
                   <div className="flex flex-wrap gap-3">
                     <Link to={`/proof/${j.taskId}`} className={linkBtn('primary')}>Open the public proof page</Link>
                     {kitHref && <Link to={kitHref} className={linkBtn('quiet')}>Open the owner console with this run's key</Link>}

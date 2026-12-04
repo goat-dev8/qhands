@@ -1,6 +1,7 @@
 import type { Step } from '../lib/types';
 import { ms } from '../lib/format';
 import { Tag, TxLink } from './ui';
+import { plainCopy } from '../lib/copy';
 
 export function StepTimeline({ steps }: { steps: Step[] }) {
   return (
@@ -13,12 +14,12 @@ export function StepTimeline({ steps }: { steps: Step[] }) {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className={`font-medium ${s.status === 'pending' ? 'text-muted' : ''}`}>{s.label}</span>
+              <span className={`font-medium ${s.status === 'pending' ? 'text-muted' : ''}`}>{plainCopy(s.label)}</span>
               {s.elapsedMs !== undefined && <span className="num text-xs text-muted">{ms(s.elapsedMs)}</span>}
               {s.status === 'running' && <Tag kind="neutral">running</Tag>}
               {s.tx && <TxLink hash={s.tx.hash} />}
             </div>
-            {s.detail && <p className={`mt-0.5 text-sm ${s.status === 'failed' ? 'text-bad-text' : 'text-muted'}`}>{s.detail}</p>}
+            {s.detail && <p className={`mt-0.5 text-sm ${s.status === 'failed' ? 'text-bad-text' : 'text-muted'}`}>{plainCopy(s.detail)}</p>}
           </div>
         </li>
       ))}

@@ -69,7 +69,7 @@ export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel }: { stag
       </motion.g>
       <motion.g {...fade(stage >= 4, 0.8)}>
         <path d="M20 566 H420" stroke="var(--color-line)" strokeWidth={1.5} />
-        <text x={20} y={590} className="rt" fill="var(--color-ok-text)">Concordium testnet: anchor equals the receipt hash</text>
+        <text x={20} y={590} className="rt" fill="var(--color-ok-text)">Concordium testnet: anchor equals the proof hash</text>
       </motion.g>
     </svg>
   );

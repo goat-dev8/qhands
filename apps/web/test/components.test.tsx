@@ -67,6 +67,8 @@ describe('attack list', () => {
     const r = screen.getByTestId('result-single-agent');
     expect(r).toHaveTextContent('node_rejected INVALID_ARGUMENT: Verification failed'); expect(r).toHaveTextContent(/Funds moved: no/); expect(r).toHaveTextContent(/probe E2/); expect(r).toHaveTextContent(/no transaction to link/);
     expect(screen.getByText('as expected')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run again' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Details' }).length).toBeGreaterThan(0);
   });
   it('flags an unexpected result loudly', () => {
     render(<AttackList cases={cases} run={() => {}} states={{ 'single-agent': { status: 'done', result: { ...result, pass: false, movedFunds: true } } }} />);

@@ -14,7 +14,7 @@ export function Tag({ kind = 'neutral', children, title }: { kind?: TagKind; chi
 /** Data read from the API/chain right now. In mock API mode the same data is honestly tagged RECORDED. */
 export function Source({ kind = 'live', title }: { kind?: 'live' | 'recorded'; title?: string }) {
   const rec = kind === 'recorded' || MOCK;
-  return <Tag kind={rec ? 'recorded' : 'live'} title={title ?? (rec ? (MOCK ? 'Mock API mode: synthetic sample data, not a chain record' : 'Recorded earlier, not read now') : 'Read from the API or a testnet node just now')}>{rec ? 'Sample' : 'Live'}</Tag>;
+  return <Tag kind={rec ? 'recorded' : 'live'} title={title ?? (rec ? (MOCK ? 'Mock API mode: synthetic sample data, not a chain record' : 'Recorded earlier, not read now') : 'Read from the API or a testnet node just now')}>{rec ? (MOCK ? 'Sample' : 'Recorded') : 'Live'}</Tag>;
 }
 export const TeamDemo = () => <Tag kind="team" title="Run by the Hands team on testnet. Not an outside user.">Team demo</Tag>;
 
