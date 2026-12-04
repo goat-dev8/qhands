@@ -9,16 +9,20 @@ export type EscrowRole = 'agent' | 'worker' | 'verifierA' | 'verifierB';
 export const ROLES: EscrowRole[] = ['agent', 'worker', 'verifierA', 'verifierB'];
 export interface SpendAttempt { outcome: 'rejected_by_node' | 'ACCEPTED' | 'local_error'; message: string; txHash?: string }
 /** Node dry-run: build a transfer out of the attack escrow, sign it with exactly these keys, offer it to the node. A valid set would move 0.01 of a token the account does not hold. */
-export interface AttackChainPort { escrowAddress(): Promise<string>; attemptSpend(roles: EscrowRole[], claimedSignatures?: number): Promise<SpendAttempt> }
+export interface AttackChainPort { escrowAddress(): Promise<string>; attemptSpend(roles: EscrowRole[], claimedSignatures?: number): Promise<SpendAttempt>; v2?: AttackChainPortV2 }
+/** Custody v2 node dry-runs on a 5-key, threshold-4 attack escrow. */
+export interface AttackChainPortV2 { escrowAddress(): Promise<string>; teamRelease(claimedSignatures?: number): Promise<SpendAttempt>; redirectedRefund(): Promise<SpendAttempt & { viaService?: SpendAttempt }> }
 
 const ROLE_NAME: Record<EscrowRole, string> = { agent: 'Agent', worker: 'Worker', verifierA: 'Verifier A', verifierB: 'Verifier B' };
 export interface AttackCase { id: string; group: string; title: string; expect: string; kind: 'live check' | 'recorded tx'; roles?: EscrowRole[]; note?: string; evidenceProbe?: string }
 
 const pairs = ROLES.flatMap((a, i) => ROLES.slice(i + 1).map(b => [a, b] as [EscrowRole, EscrowRole]));
 export const ATTACK_CASES: AttackCase[] = [
-  ...ROLES.map(r => ({ id: `single-${r}`, group: 'One key alone', title: `${ROLE_NAME[r]} key alone`, expect: 'Rejected by the node', kind: 'live check' as const, roles: [r], evidenceProbe: 'E2' })),
-  ...pairs.map(([a, b]) => ({ id: `pair-${a}-${b}`, group: 'Any two keys', title: `${ROLE_NAME[a]} + ${ROLE_NAME[b]}`, expect: 'Rejected by the node', kind: 'live check' as const, roles: [a, b], evidenceProbe: 'E3' })),
-  { id: 'agent-worker-no-verifier', group: 'The hole we closed', title: 'Agent + worker collude, no verifier', expect: 'Rejected by the node (in the earlier 2-of-3 design this moved funds)', kind: 'live check', roles: ['agent', 'worker'], evidenceProbe: 'E4' },
+  ...ROLES.map(r => ({ id: `single-${r}`, group: 'One key alone (custody v1 escrow: 4 keys, threshold 3)', title: `${ROLE_NAME[r]} key alone`, expect: 'Rejected by the node', kind: 'live check' as const, roles: [r], evidenceProbe: 'E2' })),
+  ...pairs.map(([a, b]) => ({ id: `pair-${a}-${b}`, group: 'Any two keys (custody v1 escrow: 4 keys, threshold 3)', title: `${ROLE_NAME[a]} + ${ROLE_NAME[b]}`, expect: 'Rejected by the node', kind: 'live check' as const, roles: [a, b], evidenceProbe: 'E3' })),
+  { id: 'agent-worker-no-verifier', group: 'The hole we closed (custody v1 escrow)', title: 'Agent + worker collude, no verifier', expect: 'Rejected by the node (in the earlier 2-of-3 design this moved funds)', kind: 'live check', roles: ['agent', 'worker'], evidenceProbe: 'E4' },
+  { id: 'v2-team-keys-release', group: 'Custody v2 escrow (5 keys, threshold 4)', title: 'The team alone (agent + verifier A + verifier B) tries to pay out', expect: 'Rejected by the node: 3 of 5 keys, threshold 4', kind: 'live check', note: 'Node dry-run on a dedicated v2 attack escrow that holds nothing.' },
+  { id: 'v2-redirected-refund', group: 'Custody v2 escrow (5 keys, threshold 4)', title: 'The team sends the worker-pre-signed refund to its own account', expect: 'Refused by the QHands signer and rejected by the node: the pre-signature covers only the refund to the hirer', kind: 'live check', note: 'Node dry-run on a dedicated v2 attack escrow that holds nothing.' },
   { id: 'wrong-nonce', group: 'Refused before the chain', title: 'Wrong nonce word in the proof', expect: 'Refused, no transaction built', kind: 'live check', evidenceProbe: 'E8' },
   { id: 'out-of-radius', group: 'Refused before the chain', title: 'Photo taken 5.6 km from the place', expect: 'Refused, no transaction built', kind: 'live check', evidenceProbe: 'E8' },
   { id: 'stale-capture', group: 'Refused before the chain', title: 'Old photo, taken before the nonce was issued', expect: 'Refused, no transaction built', kind: 'live check', evidenceProbe: 'E8' },
@@ -68,6 +72,28 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
       pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome,
       verdictText: clean(honest.message), checks, simulated: true, movedFunds: accepted, source: `node dry-run on attack escrow ${await d.chain.escrowAddress()}`,
     });
+  }
+
+  if (c.id === 'v2-team-keys-release' || c.id === 'v2-redirected-refund') {
+    const v2 = d.chain?.v2;
+    if (!v2) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v2 node dry-run port wired.', simulated: true, movedFunds: false, source: 'node dry-run' });
+    const src = `node dry-run on custody v2 attack escrow ${await v2.escrowAddress()} (5 keys, threshold 4, holds nothing)`;
+    if (c.id === 'v2-team-keys-release') {
+      const honest = await v2.teamRelease(), claim4 = await v2.teamRelease(4);
+      const checks = [
+        { label: 'agent + verifier A + verifier B, honest header (3 signatures)', verdictText: clean(honest.message), pass: honest.outcome === 'rejected_by_node' },
+        { label: 'same three keys, header claims 4 signatures', verdictText: clean(claim4.message), pass: claim4.outcome !== 'ACCEPTED' },
+      ];
+      const accepted = honest.outcome === 'ACCEPTED' || claim4.outcome === 'ACCEPTED';
+      return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome, verdictText: clean(honest.message), checks, simulated: true, movedFunds: accepted, source: src });
+    }
+    const r = await v2.redirectedRefund();
+    const checks = [
+      ...(r.viaService ? [{ label: 'through the QHands signer: the worker pre-signature is only released for the refund digest', verdictText: clean(r.viaService.message), pass: r.viaService.outcome === 'local_error' && /digest mismatch/.test(r.viaService.message) }] : []),
+      { label: 'raw pre-signature pasted onto the redirected transfer, signed by agent + verifier A + verifier B', verdictText: clean(r.message), pass: r.outcome === 'rejected_by_node' },
+    ];
+    const accepted = r.outcome === 'ACCEPTED' || r.viaService?.outcome === 'ACCEPTED';
+    return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : r.outcome === 'rejected_by_node' ? 'rejected by node' : r.outcome, verdictText: clean(r.message), checks, simulated: true, movedFunds: accepted, source: src });
   }
 
   if (c.id === 'wrong-nonce' || c.id === 'out-of-radius' || c.id === 'stale-capture') {

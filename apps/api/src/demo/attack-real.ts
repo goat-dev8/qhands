@@ -3,9 +3,9 @@ import { resolve } from 'node:path';
 import * as sdk from '@concordium/web-sdk';
 import {
   CredentialIndexAllocator, ChainError, KEY_INDEX, accountSignerFrom, buildTransfer, createTaskEscrow, ensureDir, getClient, localKeySigner, newEdKey, prepareTransfer, safeErr, sponsorSigner,
-  defaultConfig, type EdKey,
+  defaultConfig, KEY_INDEX_V2, fixedSigner, presignedRefundMemo, signDigestHex, transferDigest, type EdKey, type KeySigner, type TransferParams,
 } from '@qhands/chain';
-import type { AttackChainPort, EscrowRole, SpendAttempt } from './attack.js';
+import type { AttackChainPort, AttackChainPortV2, EscrowRole, SpendAttempt } from './attack.js';
 
 interface Saved { address: string; credNumber: number; createTx: string; keys: Record<EscrowRole, EdKey> }
 
@@ -47,5 +47,66 @@ export function createRealAttackPort(o: { dataDir?: string; recipient: string })
     escrowAddress: async () => (await ensure()).address,
     // one at a time: the node answers 429 under bursts and the attack escrow nonce is shared
     attemptSpend: (roles, claimed) => { const r = chain.then(() => attempt(roles, claimed)); chain = r.catch(() => undefined); return r; },
+  };
+}
+
+interface SavedV2 { address: string; credNumber: number; createTx: string; keys: Record<'agent' | 'worker' | 'verifierA' | 'verifierB' | 'workerB', EdKey> }
+/** A team-controlled account used as the redirect target (the sponsor account); the attempt is refused before broadcast. */
+export const REDIRECT_TARGET = '4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE';
+
+/**
+ * Custody v2 node dry-runs against a second attack escrow (5 keys, threshold 4, created once, holds nothing, never allow-listed):
+ * the three team keys (agent, verifier A, verifier B) try to release, and the team tries to send the worker-pre-signed refund elsewhere.
+ */
+export function createRealAttackPortV2(o: { dataDir?: string; recipient: string }): AttackChainPortV2 & { ensure(): Promise<SavedV2> } {
+  const file = resolve(ensureDir(o.dataDir ?? defaultConfig().dataDir), 'attack-escrow-v2.private.json');
+  let saved: SavedV2 | undefined; let creating: Promise<SavedV2> | undefined; let chain = Promise.resolve<unknown>(undefined);
+  const ensure = async (): Promise<SavedV2> => {
+    if (saved) return saved;
+    if (existsSync(file)) return (saved = JSON.parse(readFileSync(file, 'utf8')));
+    return (creating ??= (async () => {
+      const agent = newEdKey(), worker = newEdKey(), workerB = newEdKey();
+      const e = await createTaskEscrow({ agent, worker, workerB, allocator: new CredentialIndexAllocator() });
+      const s: SavedV2 = { address: e.address, credNumber: e.credNumber, createTx: e.txHash, keys: { agent, worker, workerB, verifierA: e.verifierKeys.verifierA, verifierB: e.verifierKeys.verifierB } };
+      writeFileSync(file, JSON.stringify(s)); return (saved = s);
+    })());
+  };
+  const send = async (p: TransferParams, signers: KeySigner[]): Promise<SpendAttempt> => {
+    try {
+      const signed = await sdk.Transaction.sponsor((await sdk.Transaction.sign(buildTransfer(p), accountSignerFrom(signers))) as any, sponsorSigner());
+      try {
+        const h = await getClient().sendTransaction(sdk.Transaction.finalize(signed));
+        return { outcome: 'ACCEPTED', message: 'node accepted the transaction', txHash: h.toString() };
+      } catch (err) { const ce = new ChainError(err); return { outcome: 'rejected_by_node', message: `${ce.kind} ${ce.code ?? ''} ${ce.message}`.replace(/\s+/g, ' ').trim() }; }
+    } catch (err) { return { outcome: 'local_error', message: safeErr(err) }; }
+  };
+  const k = (s: SavedV2, r: keyof SavedV2['keys']) => localKeySigner(KEY_INDEX_V2[r], s.keys[r].signingKey);
+  const one = <T>(f: () => Promise<T>) => { const r = chain.then(f); chain = r.catch(() => undefined); return r; };
+  return {
+    ensure,
+    escrowAddress: async () => (await ensure()).address,
+    teamRelease: (claimed?: number) => one(async () => {
+      const s = await ensure();
+      try {
+        const p = await prepareTransfer({ sender: s.address, recipient: REDIRECT_TARGET, micro: 10_000n, numSignatures: claimed ?? 3 });
+        return await send(p, [k(s, 'agent'), k(s, 'verifierA'), k(s, 'verifierB')]);
+      } catch (err) { return { outcome: 'local_error', message: safeErr(err) }; }
+    }),
+    redirectedRefund: () => one(async () => {
+      const s = await ensure();
+      try {
+        // the worker pre-signs, with key 1, exactly one refund back to the hirer (as at accept)
+        const refund = await prepareTransfer({ sender: s.address, recipient: o.recipient, micro: 10_000n, numSignatures: 4, memo: presignedRefundMemo('T-attack-v2') });
+        const digest = await transferDigest(refund);
+        const presig = await signDigestHex(digest, s.keys.worker.signingKey);
+        const redirected: TransferParams = { ...refund, recipient: REDIRECT_TARGET };
+        const team = [k(s, 'agent'), k(s, 'verifierA'), k(s, 'verifierB')];
+        // 1) the QHands submit path: fixedSigner refuses to hand out the pre-signature for another digest
+        const viaService = await send(redirected, [...team, fixedSigner(KEY_INDEX_V2.worker, presig, digest)]);
+        // 2) a team that bypasses the service and pastes the raw pre-signature onto the redirected transfer: the node checks it
+        const raw = await send(redirected, [...team, { keyIndex: KEY_INDEX_V2.worker, sign: async () => presig }]);
+        return { ...raw, viaService };
+      } catch (err) { return { outcome: 'local_error', message: safeErr(err) }; }
+    }),
   };
 }

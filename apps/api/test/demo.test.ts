@@ -30,6 +30,11 @@ function rig(over: { limit?: number } = {}) {
   const attack: AttackChainPort = {
     escrowAddress: async () => ADDR.escrows[0],
     attemptSpend: async (roles: EscrowRole[], claimed?: number) => (roles.length >= 3 ? { outcome: 'ACCEPTED', message: 'accepted' } : { outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (${roles.join('+')}, header ${claimed ?? roles.length})` }),
+    v2: {
+      escrowAddress: async () => ADDR.escrows[1] ?? ADDR.escrows[0],
+      teamRelease: async (claimed?: number) => ({ outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (3 of 5 keys, header ${claimed ?? 3})` }),
+      redirectedRefund: async () => ({ outcome: 'rejected_by_node', message: 'node_rejected INVALID_ARGUMENT: Verification failed (key 1 signature)', viaService: { outcome: 'local_error', message: 'digest mismatch for key 1: the remote signature belongs to a different transaction' } }),
+    },
   };
   const app = createApp(hands, { demo, attackChain: attack, evidence, accountState: async () => ({ exists: true, ccdMicro: 0n, eudemoMicro: 101_000_000n, allowListed: true }) });
   return { demo, app, hands, chain };
@@ -95,6 +100,17 @@ describe('POST /demo/attack/:case', () => {
       expect(r.json.pass, c.id).toBe(true); expect(r.json.movedFunds).toBe(false); expect(r.json.verdictText).toMatch(/Verification failed/); expect(r.json.checks).toHaveLength(2);
     }
     expect((await call(app, 'POST', '/demo/attack/pair-agent-worker')).json.evidence).toMatchObject({ probe: 'E3', checks: '2/2' });
+  });
+  it('custody v2 attacks: team keys alone and a redirected pre-signed refund are refused; v1 cases are labelled v1', async () => {
+    const { app } = rig();
+    const a = await call(app, 'POST', '/demo/attack/v2-team-keys-release');
+    expect(a.json).toMatchObject({ pass: true, movedFunds: false, verdict: 'rejected by node' }); expect(a.json.checks).toHaveLength(2); expect(a.json.source).toMatch(/custody v2 attack escrow.*5 keys, threshold 4/);
+    const b = await call(app, 'POST', '/demo/attack/v2-redirected-refund');
+    expect(b.json).toMatchObject({ pass: true, movedFunds: false }); expect(b.json.checks.map((x: any) => x.pass)).toEqual([true, true]);
+    expect(ATTACK_CASES.filter(c => c.roles).every(c => /custody v1/.test(c.group))).toBe(true);
+    // the QHands signer refuses to reuse the worker pre-signature on a different transfer digest
+    const { fixedSigner } = await import('@qhands/chain');
+    await expect(fixedSigner(1, 'ab'.repeat(64), 'cd'.repeat(32)).sign(Buffer.from('ef'.repeat(32), 'hex'))).rejects.toThrow(/digest mismatch/);
   });
   it('wrong nonce, out of radius and stale capture are refused with the API code and the honest control is accepted', async () => {
     const { app } = rig();

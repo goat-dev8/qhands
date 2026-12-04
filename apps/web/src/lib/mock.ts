@@ -13,7 +13,7 @@ const task = (over: Record<string, unknown> = {}) => ({
 const done = () => task({ status: 'released', worker: R.worker, escrowAccount: R.escrow, nonceWord: 'amber-falcon-4821', txs: { ...R.txs, refund: null }, verdict: 'approved', receiptHash: R.receiptSha256, proof: { plaintextSha256: 'a'.repeat(64), ciphertextSha256: 'b'.repeat(64), submittedAt: NOW() } });
 
 const CASES = [
-  ...['agent', 'worker', 'verifierA', 'verifierB'].map(r => ({ id: `single-${r}`, group: 'One key alone', title: `${r === 'agent' ? 'Agent' : r === 'worker' ? 'Worker' : r === 'verifierA' ? 'Verifier A' : 'Verifier B'} key alone`, expect: 'Rejected by the node', kind: 'live check', evidenceProbe: 'E2' })),
+  ...['agent', 'worker', 'verifierA', 'verifierB'].map(r => ({ id: `single-${r}`, group: 'One key alone (custody v1 escrow: 4 keys, threshold 3)', title: `${r === 'agent' ? 'Agent' : r === 'worker' ? 'Worker' : r === 'verifierA' ? 'Verifier A' : 'Verifier B'} key alone`, expect: 'Rejected by the node', kind: 'live check', evidenceProbe: 'E2' })),
   ...[['agent', 'worker'], ['agent', 'verifierA'], ['agent', 'verifierB'], ['worker', 'verifierA'], ['worker', 'verifierB'], ['verifierA', 'verifierB']].map(([a, b]) => ({ id: `pair-${a}-${b}`, group: 'Any two keys', title: `${a} + ${b}`, expect: 'Rejected by the node', kind: 'live check', evidenceProbe: 'E3' })),
   { id: 'agent-worker-no-verifier', group: 'The hole we closed', title: 'Agent + worker collude, no verifier', expect: 'Rejected by the node (in the earlier 2-of-3 design this moved funds)', kind: 'live check', evidenceProbe: 'E4' },
   { id: 'wrong-nonce', group: 'Refused before the chain', title: 'Wrong nonce word in the proof', expect: 'Refused, no transaction built', kind: 'live check', evidenceProbe: 'E8' },

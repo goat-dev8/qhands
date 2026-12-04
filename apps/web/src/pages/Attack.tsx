@@ -44,7 +44,7 @@ export default function Attack() {
             <Btn tone="primary" onClick={runAll} busy={all} disabled={!q.data}>Run all {live.length || ''} live checks</Btn>
             <span className="num text-sm text-muted" data-testid="attack-score">{done.length > 0 ? <><strong className="text-ink">{passed}</strong> of {done.length} behaved as expected</> : 'not run yet'}</span>
           </div>
-          <p className="text-sm text-muted">First node check on a fresh server creates a one-time attack escrow (older shape: 4 keys, threshold 3, holds nothing), which can take a minute.</p>
+          <p className="text-sm text-muted">First node check on a fresh server creates the one-time attack escrows (custody v2: 5 keys, threshold 4; and the older custody v1 shape: 4 keys, threshold 3; both hold nothing), which can take a minute. Cases are labelled with the escrow they run against.</p>
         </Card>
       </div>
       <div className="mt-8">

@@ -195,10 +195,26 @@ await claim('L14', 'The hosted API tells the truth about worker verification: /h
   const h = await get(LIVE.api + '/health'); const ev = h.json?.walletRunEvidence;
   need(h.status === 200 && ev?.task === 'T-6b49fdfa8c' && ev.cameraProofDone === false && /^[0-9a-f]{64}$/.test(ev.v1RequestAnchor ?? '') && /^[0-9a-f]{64}$/.test(ev.recordWorker ?? ''), '/health lacks walletRunEvidence (is the API redeployed?)');
   need(!/Workers verify with Concordium/.test(JSON.stringify(h.json)), '/health still states worker verification as a plain present fact');
+  const pr = h.json?.phoneRun; need(pr?.task === 'T-2fd68914ac' && pr.cameraProofDone === true && pr.paidOut === true && /^[0-9a-f]{64}$/.test(pr.release ?? ''), '/health does not name the wallet-worker camera proof and payout run T-2fd68914ac');
+  const rel = await readTransferAny(pr.release); need(rel.ok, 'T-2fd68914ac release is not a successful transfer on chain');
   const p = await get(LIVE.api + '/proof/T-6b49fdfa8c'); need(p.status === 200 && p.json?.worker === ev.worker, '/proof/T-6b49fdfa8c has no worker field equal to the evidence worker');
   need(!/Workers verify with Concordium Verify & Access V1 \(18\+, country of residence\)\. The TEAM/.test(JSON.stringify(p.json?.limits)), '/proof limits still carry the old present-tense claim');
   const a = await get(LIVE.api + '/agents/JyP9XHSN14FyNf5JMmunJ'); need(a.status === 200 && a.json?.agentToken === '1716', `/agents/<badge address> answered ${a.status}`);
   return 'walletRunEvidence ' + ev.recordWorker.slice(0, 10) + '..., proof worker ' + ev.worker.slice(0, 8) + '..., badge address opens agent 1716';
+});
+
+await claim('L15', 'Custody v2 attack escrow (5 keys, threshold 4): the node rejects a release signed by the three team keys alone, and a redirected worker-pre-signed refund (node dry-runs, no funds)', async () => {
+  const one = async (id: string) => {
+    const r = await get(`${LIVE.api}/demo/attack/${id}`, { method: 'POST' });
+    if (r.status === 404) throw new Unknown(`/demo/attack/${id} not deployed yet`);
+    need(r.status === 200 && r.json, `attack ${id} answered ${r.status}`);
+    if (r.json.verdict === 'unavailable' || r.json.checks?.some((c: any) => /UNAVAILABLE|DEADLINE|fetch failed|timed out/i.test(c.verdictText))) throw new Unknown(`${id}: node not reachable from the API (${r.json.verdictText})`);
+    need(r.json.pass === true && r.json.movedFunds === false, `${id}: ${r.json.verdict}: ${r.json.verdictText}`);
+    need(/custody v2 attack escrow/.test(r.json.source ?? ''), `${id}: source is not the v2 attack escrow`);
+    return r.json;
+  };
+  const a = await one('v2-team-keys-release'); const b = await one('v2-redirected-refund');
+  return `${a.source.match(/escrow (\S+)/)?.[1]?.slice(0, 8)}...: team-keys release "${String(a.verdictText).slice(0, 60)}"; redirected refund "${String(b.verdictText).slice(0, 60)}"`;
 });
 
 const w = Math.max(...rows.map(r => r.id.length));
