@@ -1,0 +1,43 @@
+{
+  "network": "concordium-testnet",
+  "at": "2026-12-04T18-35-18Z",
+  "what": "Hosted V1 request path and requestMac refusals (qhands-api -> qhands-verifier, policy <13225,0>)",
+  "label": "TEAM DEMO worker account (cred 6); no presentation was made (that step needs the worker's own Browser Wallet)",
+  "account": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+  "steps": [
+    {
+      "step": "POST /worker/verification/request",
+      "http": 200,
+      "vraTx": {
+        "hash": "76cb14470400b5fcf3033d0e5dbb5672937c02c0d27360afeb2125aec58c97df",
+        "explorer": "https://ccdexplorer.io/testnet/transaction/76cb14470400b5fcf3033d0e5dbb5672937c02c0d27360afeb2125aec58c97df"
+      },
+      "expiresAtMs": 1796410957375,
+      "requestStatements": [
+        {
+          "type": "AttributeInRange",
+          "attributeTag": "dob",
+          "lower": "18000101",
+          "upper": "20081205"
+        },
+        {
+          "type": "RevealAttribute",
+          "attributeTag": "countryOfResidence"
+        }
+      ]
+    },
+    {
+      "step": "POST /worker/verification/present with the age statement removed from the issued request (same requestMac)",
+      "http": 403,
+      "error": "request_not_issued",
+      "chainTxSent": false
+    },
+    {
+      "step": "POST /worker/verification/present of the issued request for another account (owner 3a822p...)",
+      "http": 403,
+      "error": "request_not_issued",
+      "chainTxSent": false
+    }
+  ],
+  "notYet": "VAA anchor and record_worker: after the worker presents from Concordium Browser Wallet >= 2.9 on https://qhands.vercel.app/w/me"
+}
