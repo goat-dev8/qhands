@@ -6,7 +6,7 @@
  *   QHANDS_LIVE_WEB=... QHANDS_LIVE_API=... pnpm check:live
  *   pnpm check:live --task <taskId>                   # also check one hosted task end to end
  */
-import { readTransfer, readAnchor, viewConfig, checkBadge, safeErr, type BadgeReport } from '@qhands/chain';
+import { readTransfer, readAnchor, viewConfig, checkBadge, safeErr, withPolicyInstance, type BadgeReport } from '@qhands/chain';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { REPO_ROOT } from '@qhands/chain';
@@ -72,6 +72,12 @@ await claim('L7', 'The qhands_policy contract on testnet has the registered veri
   const c = await viewConfig(); need(c.verifier === deployment.roles.verifier, 'verifier account differs from config/deployment.json'); need(!c.paused, 'contract is paused');
   return `contract <${deployment.contract.index},${deployment.contract.subindex}>, next task id ${c.nextTaskId}`;
 });
+await claim('L7b', 'The A2A qhands_policy instance (new hosted tasks) has the same verifier, is not paused, and answers view_config', async () => {
+  const inst = `<${deployment.a2a.contract.index},${deployment.a2a.contract.subindex}>`;
+  const c = await withPolicyInstance(inst, () => viewConfig()); need(c.verifier === deployment.a2a.roles.verifier, 'verifier differs'); need(!c.paused, 'paused');
+  const h = await get(`${LIVE.api}/health`); need(h.status === 200, 'health');
+  return `contract ${inst}, next task id ${c.nextTaskId}`;
+});
 
 // the last hosted tasks, read from the hosted API and re-checked against the chain (not against the API's own claims)
 const link = (x: any): string | null => (typeof x === 'string' ? x : x?.hash ?? null);
@@ -107,6 +113,37 @@ await claim('L10', 'No-show refund: a funded task with no proof was refunded to 
   const attest = link(ev.txs.attestRefund); need(attest && t.transfers[0].memo === 'HND1A:' + attest, 'refund memo does not name the attest_refund tx');
   need(Date.parse(ev.finishedAt) >= Date.parse(ev.refundDueAt), 'refund is earlier than deadline + 24 h');
   return `task ${ev.taskId}: refund ${refund.slice(0, 10)}..., attest_refund ${attest.slice(0, 10)}...`;
+});
+await claim('L11', 'x402 is hosted: facilitator, QHands paid service (1716) and worker-agent 1722 are up; the paid endpoints answer 402 before payment', async () => {
+  const st = await get(`${LIVE.api}/x402/status`); need(st.json?.facilitator === 'on' && st.json?.agentService === 'on' && st.json?.workerAgent === 'on', 'not all x402 parts are on: ' + st.text.slice(0, 120));
+  for (const path of ['agent', 'worker']) {
+    const r = await get(`${LIVE.api}/x402/${path}/verify-document-hash`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://qhands.vercel.app/', expectedSha256: '0'.repeat(64) }) });
+    need(r.status === 402, `/x402/${path} answered ${r.status}, not 402`);
+  }
+  return `sponsor ${String(st.json.sponsor).slice(0, 8)}..., both services 402`;
+});
+await claim('L12', 'The hosted MCP offers hire_agent next to hire_human', async () => {
+  const H = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+  const r = await fetch(`${LIVE.api}/mcp`, { method: 'POST', headers: H, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check-live', version: '1' } } }) });
+  const sid = r.headers.get('mcp-session-id'); await r.text(); need(sid, 'no MCP session');
+  await (await fetch(`${LIVE.api}/mcp`, { method: 'POST', headers: { ...H, 'mcp-session-id': sid! }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) })).text();
+  const t = await (await fetch(`${LIVE.api}/mcp`, { method: 'POST', headers: { ...H, 'mcp-session-id': sid! }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) })).text();
+  need(t.includes('"hire_agent"') && t.includes('"hire_human"'), 'tool list lacks hire_agent or hire_human');
+  return 'hire_human + hire_agent listed';
+});
+await claim('L13', 'Agent-to-agent payments over x402 settled on chain with a QHX1 task memo, both directions (1716 pays 1722; 1716 gets paid)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const out: string[] = [];
+  for (const re of [/x402-agent-to-agent-hosted\.json$/, /x402-qhands-gets-paid\.json$/]) {
+    const f = readdirSync(resolve(REPO_ROOT, 'evidence')).filter(x => re.test(x)).sort().pop(); need(f, 'no evidence for ' + re);
+    const ev = JSON.parse(readFileSync(resolve(REPO_ROOT, 'evidence', f!), 'utf8'));
+    const tx = ev.txs?.[0]?.hash; need(tx, 'no tx in ' + f);
+    const t = await readTransfer(tx); need(t.ok && t.transfers.length === 1, 'transfer not ok');
+    need(/^QHX1:[0-9a-f]{64}$/.test(t.transfers[0].memo ?? ''), 'no QHX1 memo on chain');
+    need(t.transfers[0].memo === ev.result?.response?.paymentMemo || t.transfers[0].memo === ev.result?.payment?.readback?.transfers?.[0]?.memo, 'memo differs from the attested result');
+    out.push(`${ev.payerToken}->${ev.workerToken} ${tx.slice(0, 10)}...`);
+  }
+  return out.join(', ');
 });
 
 const w = Math.max(...rows.map(r => r.id.length));

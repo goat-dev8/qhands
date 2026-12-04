@@ -1,0 +1,24 @@
+{
+ "network": "concordium-testnet",
+ "kind": "hosted-mcp-hire-agent",
+ "at": "2026-12-04T19:11Z",
+ "label": "hire_agent called over the hosted MCP (https://qhands-api.onrender.com/mcp): TEAM agent 1716 pays TEAM worker-agent 1722; not a third-party run",
+ "mcpResult": {
+  "status": "paid",
+  "tx": "7bb659f0a5bbdacb4a102df215ed28543da7276112c1ef1a28c31399f0a72cfd",
+  "explorer": "https://ccdexplorer.io/testnet/transaction/7bb659f0a5bbdacb4a102df215ed28543da7276112c1ef1a28c31399f0a72cfd",
+  "result": {
+   "task": "verify-document-hash",
+   "url": "https://qhands.vercel.app/.well-known/agent-card.json",
+   "expectedSha256": "91d5c9d66a8b2e84b6dc1669849501ab136ae75b1c437855aa679356dfc75411",
+   "actualSha256": "91d5c9d66a8b2e84b6dc1669849501ab136ae75b1c437855aa679356dfc75411",
+   "match": true,
+   "bytes": 4083,
+   "payerToken": "1716",
+   "workerToken": "1722",
+   "paymentMemo": "QHX1:c0c7c5a31eabaa2c4c809b4ebc893e9e3a36f7f5d1a77852dcbd6b521301bcbe",
+   "at": "2026-12-04T19:11:27.841Z"
+  },
+  "attestationOk": true
+ }
+}

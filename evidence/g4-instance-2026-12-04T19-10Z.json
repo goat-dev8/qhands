@@ -1,0 +1,46 @@
+{
+ "network": "concordium-testnet",
+ "kind": "g4-per-task-instance",
+ "at": "2026-12-04T19:10Z",
+ "label": "Hosted /try loop (TEAM DEMO accounts) after the switch: new task on <13232,0>, old tasks still on <13225,0>",
+ "newTask": {
+  "id": "T-99c1ae1bb0",
+  "status": "released",
+  "policy": {
+   "contract": "<13232,0>",
+   "taskId": "2",
+   "country": "00",
+   "controlAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "txs": {
+    "post": {
+     "hash": "1c513b60ad02657ca14db9d03a41fe8e350a83a647f44cb7c6f8dec023382a94",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/1c513b60ad02657ca14db9d03a41fe8e350a83a647f44cb7c6f8dec023382a94"
+    },
+    "accept": {
+     "hash": "fc3af4731ca63a667dd2b46b8d9385886ff0c77b440573d76e2166d7472633c9",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/fc3af4731ca63a667dd2b46b8d9385886ff0c77b440573d76e2166d7472633c9"
+    },
+    "submitProof": {
+     "hash": "b0de79b68f107e4eda80410feec1492ef2758b11aa802ddcfbafea165585e025",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/b0de79b68f107e4eda80410feec1492ef2758b11aa802ddcfbafea165585e025"
+    },
+    "attest": {
+     "hash": "1ae99aaa6163f87f889c7556329f72dbe4a54278a8eed1c2331084488c1cfea6",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/1ae99aaa6163f87f889c7556329f72dbe4a54278a8eed1c2331084488c1cfea6"
+    },
+    "workerRecord": {
+     "hash": "e94cf37b7ab7e038ef969863fb5cb5443de09b745b4f11bc7642cf955651532f",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/e94cf37b7ab7e038ef969863fb5cb5443de09b745b4f11bc7642cf955651532f"
+    }
+   }
+  }
+ },
+ "oldTask": {
+  "id": "T-287bf192dd",
+  "contract": "<13225,0>",
+  "policyTaskId": "16",
+  "attestTx": "da5d08bb15804a2cc45d7fdfa6839e284c2dc52914361f52677abc6d4e0116f8"
+ },
+ "demoJob": "D-648006ca",
+ "replay": "21 checks recomputed from chain data, all ok"
+}
