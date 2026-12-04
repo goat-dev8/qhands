@@ -1,9 +1,10 @@
 import type { z } from 'zod';
 import { mockFetch } from './mock';
 
-/** Mock API mode (VITE_MOCK=1 or ?mock=1): answers from RECORDED data, used by the smoke test. Never on in production builds unless asked. */
+/** Recorded-data mode for the local smoke test only (VITE_MOCK=1 at build time, or ?mock=1 on a dev server). Production builds always talk to the live API. */
 export const MOCK: boolean = (() => {
   if (import.meta.env.VITE_MOCK === '1') return true;
+  if (!import.meta.env.DEV) return false;
   try {
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('mock') === '1') { sessionStorage.setItem('hands.mock', '1'); return true; }
     return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('hands.mock') === '1';

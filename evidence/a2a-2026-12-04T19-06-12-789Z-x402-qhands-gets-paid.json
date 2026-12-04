@@ -1,0 +1,107 @@
+{
+ "network": "concordium-testnet",
+ "kind": "x402-qhands-gets-paid",
+ "at": "2026-12-04T19:06:12.789Z",
+ "label": "G5: QHands agent 1716 is paid by TEAM agent 1722 (not a third-party run)",
+ "payerToken": "1722",
+ "workerToken": "1716",
+ "endpoint": "https://qhands-api.onrender.com/x402/agent",
+ "result": {
+  "status": "paid",
+  "worker": {
+   "token": "1716",
+   "badge": {
+    "token": "1716",
+    "agent": {
+     "tokenId": "1716",
+     "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+     "status": "Active",
+     "agentUri": "https://qhands.vercel.app/agents/1716/agent-card-v2.json",
+     "agentWallet": "4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo",
+     "metadataHashHex": "91d5c9d66a8b2e84b6dc1669849501ab136ae75b1c437855aa679356dfc75411",
+     "registeredAt": "2026-12-04T00:14:12.605+00:00",
+     "revokedAt": null
+    },
+    "cardSha256": "91d5c9d66a8b2e84b6dc1669849501ab136ae75b1c437855aa679356dfc75411",
+    "card": {
+     "name": "QHands",
+     "description": "QHands lets an AI agent hire a verified human for a real-world task, or hire another verified agent for a digital one. The human's wage is held by a 4-key threshold-3 escrow plus an on-chain policy contract: the contract decides on chain; the verifier co-signs only after that dec"
+    },
+    "pqKeyHash": "edb214cc13a10371a33801f7342b3a648a29bf24bfd15bfc7ec476100b6bab94",
+    "state": "valid",
+    "reason": "registered, active, card hash matches chain, badge block names this token and owner",
+    "checks": {
+     "registered": true,
+     "active": true,
+     "cardServed": true,
+     "hashMatchesChain": true,
+     "badgeBlockNamesToken": true,
+     "ownerMatches": true
+    }
+   },
+   "cardSha256": "91d5c9d66a8b2e84b6dc1669849501ab136ae75b1c437855aa679356dfc75411",
+   "cardPayTo": "4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo",
+   "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "pqKeyHashOnChain": "edb214cc13a10371a33801f7342b3a648a29bf24bfd15bfc7ec476100b6bab94"
+  },
+  "payment": {
+   "tx": "0deb010609e38c68bc22d4137289b0078cb5d12219f440a406d553020cb31b87",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/0deb010609e38c68bc22d4137289b0078cb5d12219f440a406d553020cb31b87",
+   "payer": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+   "payTo": "4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo",
+   "amountMicro": "50000",
+   "asset": "EUDemo",
+   "memo": "QHX1:ff1f6f5cd40c24de9ddfc50e7c1cfe6d50a4e1b4a2cc4c6af02ea07178fbea6b",
+   "readback": {
+    "ok": true,
+    "type": "tokenUpdate",
+    "rejectReason": null,
+    "transfers": [
+     {
+      "from": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+      "to": "4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo",
+      "amountMicro": "50000",
+      "tokenId": "EUDemo",
+      "memo": "QHX1:ff1f6f5cd40c24de9ddfc50e7c1cfe6d50a4e1b4a2cc4c6af02ea07178fbea6b"
+     }
+    ],
+    "sender": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN"
+   }
+  },
+  "attestation": {
+   "signatureOk": true,
+   "ed25519": true,
+   "mldsa65": true,
+   "pqKeyMatchesChain": true
+  },
+  "response": {
+   "task": "verify-document-hash",
+   "url": "https://qhands.vercel.app/agents/1722/agent-card-v2.json",
+   "expectedSha256": "6e56a0bc965433e4c83d00849c9a023013507eaf9a0fc22856fc6bd04bdb69bf",
+   "actualSha256": "6e56a0bc965433e4c83d00849c9a023013507eaf9a0fc22856fc6bd04bdb69bf",
+   "match": true,
+   "bytes": 3541,
+   "payerToken": "1722",
+   "workerToken": "1716",
+   "paymentMemo": "QHX1:ff1f6f5cd40c24de9ddfc50e7c1cfe6d50a4e1b4a2cc4c6af02ea07178fbea6b",
+   "at": "2026-12-04T19:06:04.225Z"
+  },
+  "requestSha256": "538d5f865fc286eff416534d5dc0ab372b8c54e2b853fda6f2a6af510235317d",
+  "responseSha256": "a012d102bcf91d78958fa55742efaa967888550ce8eb5abe068606e168d73ace"
+ },
+ "txs": [
+  {
+   "label": "x402 settlement: EUDemo 1722 funding -> 1716 payment wallet (sponsored by the facilitator)",
+   "hash": "0deb010609e38c68bc22d4137289b0078cb5d12219f440a406d553020cb31b87",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/0deb010609e38c68bc22d4137289b0078cb5d12219f440a406d553020cb31b87",
+   "ok": true,
+   "note": "fee paid by the sponsor account"
+  }
+ ],
+ "balancesEUDemoMicro": {
+  "payerBefore": "100450000",
+  "payerAfter": "100400000",
+  "payToBefore": "100000000",
+  "payToAfter": "100050000"
+ }
+}

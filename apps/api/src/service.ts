@@ -276,7 +276,7 @@ export class Hands {
       if (!wv.ok && wv.reject !== 'WorkerNotFound') throw new HandsError('policy_unknown', 503, 'The policy contract could not be read right now. Retry shortly.', { error: wv.error ?? wv.reject });
       if (!wv.ok) {
         const dev = await this.workers.verify(b.workerAccount);
-        if (!dev.ok) throw new HandsError('worker_not_verified', 403, `No worker record on the policy contract and the DEV allow-list refuses this account (${dev.reason ?? dev.level}).`, { level: dev.level });
+        if (!dev.ok) throw new HandsError('worker_not_verified', 403, `No worker record on the policy contract and this account is not a TEAM DEMO account; verify with Concordium Verify & Access at /w/me (${dev.reason ?? dev.level}).`, { level: dev.level });
         const rec = await this.verifier.recordWorker({ workerAccount: b.workerAccount, mode: 'DEV_DEMO', residence: t.country && t.country !== '00' ? t.country : 'DK' });
         recordTx = rec.recordTx;
         check = { level: 'DEV_DEMO', label: 'TEAM DEMO worker record (labelled demo VAA, not a verified identity)' };

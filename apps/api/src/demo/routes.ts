@@ -32,10 +32,10 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
         if (w.value.vaaTx === DEMO_VAA) return { ok: live, level: 'DEV_DEMO', label: `TEAM DEMO worker record until ${until} (labelled demo value, not a verified identity)`, reason: live ? undefined : 'record expired', record: rec, source: 'LIVE read of view_worker on qhands_policy' };
         return { ok: live, level: live ? 'V1' : 'V1_EXPIRED', label: `V1 record until ${until}, residence ${w.value.residence}`, reason: live ? undefined : 'record expired: verify again', record: rec, source: 'LIVE read of view_worker on qhands_policy' };
       }
-      if (w.reject !== 'WorkerNotFound') { const dev = await h.workers.verify(a); return { ...dev, source: 'policy contract unreadable right now; DEV allow-list shown' }; }
+      if (w.reject !== 'WorkerNotFound') { const dev = await h.workers.verify(a); return { ...dev, source: 'policy contract unreadable right now; TEAM DEMO account list shown' }; }
     }
     const dev = await h.workers.verify(a);
-    return { ...dev, source: h.policy ? 'no record on qhands_policy; DEV allow-list' : 'DEV allow-list (no policy contract wired)' };
+    return { ...dev, source: h.policy ? 'no record on qhands_policy yet; TEAM DEMO account (gets a labelled demo record at its first accept)' : 'TEAM DEMO account list (no policy contract wired)' };
   };
 
   // ---------------- read-only
