@@ -6,7 +6,7 @@ import { api, plain, ApiError } from '../lib/api';
 import { TaskSchema, WhoSchema } from '../lib/types';
 import { eudemo, timeLeft, short, EXPLORER_ACCOUNT } from '../lib/format';
 import { getCreds, getWorkerAccount, putCreds } from '../lib/worker';
-import { loadOrCreateWorkerKey, sealPhoto, signDigest } from '../lib/crypto';
+import { loadOrCreateWorkerKey, sealPhoto, signDigest, captureDigest } from '../lib/crypto';
 import { verifyBeforeSign, verifyWalletTx, type Pending } from '../lib/verifySign';
 import { sendSponsoredWithWallet, walletPresent } from '../lib/wallet';
 import { TaskState, nextAction } from '../components/TaskState';
@@ -80,6 +80,16 @@ export default function WorkerTask() {
   }, [t?.status, t?.escrowAccount, !!creds, refusal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const escrow = useQuery({ queryKey: ['escrow', id], enabled: !!t?.txs.fund, retry: 0, refetchInterval: 15_000, queryFn: () => api(`/tasks/${id}/escrow`, z.object({ account: z.string().nullable(), eudemo: z.string(), ccd: z.string(), readAt: z.string() }).passthrough()) });
+  const cap = useQuery({ queryKey: ['capture-info', id], enabled: !!creds, retry: 0, refetchInterval: 4000, queryFn: () => api(`/tasks/${id}/capture-info`, undefined) as Promise<any> });
+  const handOver = useMutation({
+    mutationFn: async () => {
+      const c = cap.data; if (!c?.phoneSession || !c.acceptTx || !creds) throw new Error('No phone session or no accept transaction yet.');
+      const key = loadOrCreateWorkerKey();
+      const digest = captureDigest(id, c.acceptTx.hash, c.sessionId); // recomputed here, never taken from the server
+      return api(`/tasks/${id}/capture-grant`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { signature: signDigest(digest, key.secret) } });
+    },
+    onSuccess: () => cap.refetch(),
+  });
   const [shot, setShot] = useState<Captured | null>(null);
   const submit = useMutation({
     mutationFn: async () => {
@@ -131,7 +141,16 @@ export default function WorkerTask() {
           <TaskState task={t} />
           {note && <p className="mt-2 text-xs text-muted">{note}</p>}
           {refusal && <div className="mt-3"><ErrorBox>{refusal}</ErrorBox></div>}
-          {t.status === 'escrow_funded' && creds && (
+          {t.status === 'escrow_funded' && creds && cap.data?.phoneSession && (
+            <div className="mt-4 rounded-xl border border-signal p-4" data-testid="phone-handover">
+              <h3 className="font-semibold">Photo on the phone</h3>
+              <p className="mt-1 text-sm text-muted">This task was placed at a phone's location. Instead of using this browser's camera, sign a hand-over: your task key signs the task, your accept transaction {cap.data.acceptTx ? <Mono>{short(cap.data.acceptTx.hash, 8, 6)}</Mono> : '(pending)'} and the phone session. That signature opens a one-time capture link on the phone.</p>
+              {cap.data.handOver ? <p className="mt-2 text-sm text-ok-text" role="status">Hand-over signed. The phone can take the photo now (once).</p>
+                : <Btn tone="primary" className="mt-3" busy={handOver.isPending} disabled={!cap.data.acceptTx} onClick={() => handOver.mutate()}>Hand the photo step to the phone</Btn>}
+              {handOver.isError && <div className="mt-2"><ErrorBox>{plain(handOver.error)}</ErrorBox></div>}
+            </div>
+          )}
+          {t.status === 'escrow_funded' && creds && !cap.data?.phoneSession && (
             <div className="mt-4 border-t border-line pt-4">
               {!shot ? <Capture taskId={t.id} nonceWord={creds.nonceWord} place={t.place} radiusM={t.radiusM} onCaptured={setShot} /> : (
                 <div className="space-y-3">

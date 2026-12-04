@@ -10,6 +10,7 @@ import { short } from '../lib/format';
 import { WalletRun } from '../components/WalletRun';
 import { WALLET_RUN } from '../lib/walletRun';
 import { PolicyTxs } from '../components/PolicyTxs';
+import { CaptureInfoCard } from '../components/CaptureInfoCard';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
 export default function Proof() {
@@ -36,6 +37,7 @@ export default function Proof() {
         </Card>
         <p className="text-xs text-muted">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
         {taskId === WALLET_RUN.taskId && <WalletRun compact />}
+        <CaptureInfoCard taskId={taskId} />
         <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <SectionTitle aside={<Source />}>The task</SectionTitle>

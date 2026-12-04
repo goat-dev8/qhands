@@ -1,4 +1,5 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { fromHex, toHex, sealProof, openProof, type SealedProof } from '@qhands/receipt';
 
 export { fromHex, toHex };
@@ -21,3 +22,6 @@ export const verifyDigestSig = (digestHex: string, sigHex: string, pubHex: strin
 /** Seals the photo in the browser to the agent's ML-KEM-768 + X25519 public key. The plaintext never leaves this function. */
 export const sealPhoto = (photo: Uint8Array, agentKemPublicKeyHex: string, taskId: string): SealedProof => sealProof(photo, fromHex(agentKemPublicKeyHex), taskId);
 export const openPhoto = (sealed: SealedProof, kemSecretKeyHex: string, taskId: string): Uint8Array => openProof(sealed, fromHex(kemSecretKeyHex), taskId);
+
+/** The digest the worker signs to hand the photo step to a phone: task, the worker's own accept transaction, and the phone session. */
+export const captureDigest = (taskId: string, acceptTx: string, sid: string): string => toHex(sha256(new TextEncoder().encode(`qhands-capture-grant/v1|${taskId}|${acceptTx}|${sid}`)));

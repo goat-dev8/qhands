@@ -71,10 +71,12 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService) {
   // public: what a proof page shows about how the photo was taken
   app.get('/tasks/:id/capture-info', c => {
     const id = c.req.param('id'); const r = byTask(id);
-    if (!r) return c.json({ phoneSession: false });
-    const check = r.check_json ? JSON.parse(r.check_json) as { tx?: string; match?: boolean; attestationOk?: boolean; payTo?: string; amountMicro?: string; sha256?: string; status?: string; reason?: string } : null;
+    const pc = (() => { try { return db.prepare('SELECT rec_json FROM photo_checks WHERE task_id = ?').get(id) as { rec_json: string } | undefined; } catch { return undefined; } })();
+    const fmtCheck = (j: string) => { const x = JSON.parse(j); return { ...x, tx: x.tx ? tx(x.tx) : null }; };
+    if (!r) return c.json({ phoneSession: false, photoCheck: pc ? fmtCheck(pc.rec_json) : null });
+    const check = (pc ? JSON.parse(pc.rec_json) : r.check_json ? JSON.parse(r.check_json) : null) as { tx?: string; match?: boolean; attestationOk?: boolean; payTo?: string; amountMicro?: string; sha256?: string; status?: string; reason?: string } | null;
     return c.json({
-      phoneSession: true, assignedWorker: r.assigned_worker, locationSharedBy: 'the phone that opened the session link, with its consent', locationSharedAt: r.shared_at,
+      phoneSession: true, sessionId: r.sid, assignedWorker: r.assigned_worker, locationSharedBy: 'the phone that opened the session link, with its consent', locationSharedAt: r.shared_at,
       acceptTx: acceptTxOf(id) ? tx(acceptTxOf(id)!) : null,
       handOver: r.grant_at ? { at: r.grant_at, acceptTx: r.grant_accept_tx ? tx(r.grant_accept_tx) : null, workerPublicKey: h.book.getTask(id)?.workerPublicKey ?? null, signature: r.grant_sig, digest: captureDigest(id, r.grant_accept_tx ?? '', r.sid) } : null,
       photo: r.used_at ? { takenAt: r.used_at, device: 'a separate device (the phone), through a one-time capture link bound to the worker\'s signed hand-over', plaintextSha256: r.photo_sha } : null,
@@ -120,6 +122,7 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService) {
       const res = await demo.runProofCheck({ url, sha256: hash, taskId: r.task_id });
       const rec = res.status === 'paid' ? { status: 'paid', tx: res.tx, match: res.match, attestationOk: res.attestationOk, payTo: res.payTo, amountMicro: res.amountMicro, sha256: hash, at: h.now().toISOString() } : { status: 'unavailable', reason: res.reason, sha256: hash, at: h.now().toISOString() };
       db.prepare('UPDATE phone_sessions SET check_json = ? WHERE sid = ?').run(JSON.stringify(rec), r.sid);
+      if (rec.status === 'paid') db.prepare('INSERT OR REPLACE INTO photo_checks (task_id, rec_json) VALUES (?,?)').run(r.task_id, JSON.stringify({ ...rec, photo: 'the phone photo of this task (shown to agent 1722 only for the check, then deleted)' }));
       return c.json(rec);
     } finally { photos.delete(r.sid); }
   });

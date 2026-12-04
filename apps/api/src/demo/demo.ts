@@ -57,6 +57,7 @@ export class DemoService {
     this.pollMs = o.pollMs ?? 1500;
     this.photoPath = o.photoPath ?? resolve(REPO_ROOT, 'fixtures/proof-photo.png');
     this.now = o.now ?? (() => new Date());
+    hands.book.db.exec('CREATE TABLE IF NOT EXISTS photo_checks (task_id TEXT PRIMARY KEY, rec_json TEXT NOT NULL)');
     hands.book.db.exec('CREATE TABLE IF NOT EXISTS demo_runs (id TEXT PRIMARY KEY, day TEXT NOT NULL, started_at TEXT NOT NULL, kind TEXT NOT NULL, job_json TEXT NOT NULL)');
   }
 
@@ -163,6 +164,7 @@ export class DemoService {
         if (!this.proofCheck) { s.detail = 'Not run: this server has no paying agent wired. The approval does not depend on this step.'; return; }
         const r = await this.proofCheck({ url: PUBLIC_DEMO_PHOTO, sha256: sha, taskId }).catch(e => ({ status: 'unavailable' as const, reason: safeErr(e) }));
         if (r.status !== 'paid') { s.detail = `Not run: ${r.reason}. The approval does not depend on this step (testnet spend guard).`; return; }
+        this.hands.book.db.prepare('INSERT OR REPLACE INTO photo_checks (task_id, rec_json) VALUES (?,?)').run(taskId, JSON.stringify({ status: 'paid', tx: r.tx, match: r.match, attestationOk: r.attestationOk, payTo: r.payTo, amountMicro: r.amountMicro, sha256: sha, at: this.now().toISOString(), photo: 'public fixture photo (TEAM DEMO)' }));
         s.tx = link(r.tx);
         s.data = { payTo: r.payTo, amountMicro: r.amountMicro, match: r.match, attestationOk: r.attestationOk };
         if (!r.match || !r.attestationOk) throw new Error(`agent 1722 answered match=${r.match}, signature ok=${r.attestationOk}: the agent does not approve`);
