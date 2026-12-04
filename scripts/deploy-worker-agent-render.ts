@@ -1,5 +1,5 @@
 /**
- * Creates (or updates) the hosted TEAM worker-agent (token 1722) on Render's FREE plan.
+ * Hosts the TEAM worker-agent (token 1722) on Render's FREE plan (mounted at /x402/worker in qhands-api; see below).
  * It receives ONLY its attestation keys (Render secret env WORKER_KEYS_JSON, read in memory from a 600-perm file outside the repo)
  * and public settings. No seed, no account key: payments are settled and sponsored by the QHands facilitator inside qhands-api.
  *   pnpm tsx scripts/deploy-worker-agent-render.ts <keys-file>            create if missing, set env, deploy
@@ -21,18 +21,12 @@ try {
     QHANDS_HOSTED: '1', NODE_VERSION: '22', WORKER_TOKEN: '1722', WORKER_PAY_TO: await roleAddress('workerAgentPay'), WORKER_PRICE_MICRO: '100000',
     WORKER_FACILITATOR_URL: 'https://qhands-api.onrender.com/x402/facilitator', WORKER_KEYS_JSON: keysJson,
   };
-  const owners = await render('GET', '/owners?limit=1'); const ownerId = owners.json[0]?.owner?.id;
-  const name = 'qhands-worker-agent';
-  let svc = (await render('GET', `/services?name=${name}&limit=5`)).json.map((x: any) => x.service).find((s: any) => s.name === name);
-  if (!svc) {
-    const r = await render('POST', '/services', { type: 'web_service', name, ownerId, repo: 'https://github.com/goat-dev8/qhands', branch: 'main', autoDeploy: 'no', envVars: Object.entries(env).map(([k, value]) => ({ key: k, value })),
-      serviceDetails: { runtime: 'node', plan: 'free', region: 'oregon', healthCheckPath: '/health', envSpecificDetails: { buildCommand: 'npx --yes pnpm@10.34.5 install --frozen-lockfile', startCommand: 'node_modules/.bin/tsx apps/worker-agent/src/hosted.ts' } } });
-    if (r.status >= 300) throw new Error(`create failed: ${r.status} ${JSON.stringify(r.json).slice(0, 300)}`);
-    svc = r.json.service; console.log('created', svc.id, svc.serviceDetails?.url, 'plan', svc.serviceDetails?.plan);
-  } else {
-    const r = await render('PUT', `/services/${svc.id}/env-vars`, Object.entries(env).map(([k, value]) => ({ key: k, value })));
-    if (r.status >= 300) throw new Error('env update failed ' + r.status);
-    const d = await render('POST', `/services/${svc.id}/deploys`, { clearCache: 'do_not_clear' });
-    console.log('exists', svc.id, svc.serviceDetails?.url, 'deploy', d.status, d.json.id ?? '');
-  }
+  // The Render workspace is at its free-tier service cap (25), so 1722 runs as its own app mounted at /x402/worker inside qhands-api.
+  // Only its attestation keys and public settings are added (one env var each, other env vars untouched).
+  const name = process.env.WORKER_HOST_SERVICE ?? 'qhands-api';
+  const svc = (await render('GET', `/services?name=${name}&limit=5`)).json.map((x: any) => x.service).find((s: any) => s.name === name);
+  if (!svc) throw new Error(name + ' not found');
+  for (const [k, value] of Object.entries(env)) { if (k === 'QHANDS_HOSTED' || k === 'NODE_VERSION') continue; const r = await render('PUT', `/services/${svc.id}/env-vars/${k}`, { value }); if (r.status >= 300) throw new Error(`env ${k} failed ${r.status}`); }
+  const d = await render('POST', `/services/${svc.id}/deploys`, { clearCache: 'do_not_clear' });
+  console.log(name, svc.id, 'worker env set; deploy', d.status, d.json.id ?? '');
 } catch (e) { console.error(safeErr(e)); process.exit(1); }

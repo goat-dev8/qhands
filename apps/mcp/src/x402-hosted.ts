@@ -10,13 +10,14 @@ export const AGENT_PAY_WALLET = '4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQW
 /**
  * x402 inside the hosted API (no new key copies):
  *   /x402/facilitator/*  the QHands facilitator (GET /supported, POST /verify, POST /settle); sponsors fees with the API's existing sponsor key (cred 1)
+ *   /x402/worker/*       the TEAM reference worker-agent 1722 (own keys WORKER_KEYS_JSON, own payment wallet WORKER_PAY_TO)
  *   /x402/agent/*        QHands' OWN paid service: agent token 1716 sells "verify a document hash" for EUDemo, paid to its payment wallet,
  *                        attested with 1716's own keys; it checks the paying agent's badge and controller proof before taking money.
  * Both TEAM-operated; a payer must be another registered agent.
  */
 export async function mountX402(o: { token: string; priceMicro?: string; keyFile?: string }) {
   const app = new Hono();
-  const status: { facilitator: string; agentService: string; sponsor?: string } = { facilitator: 'off', agentService: 'off' };
+  const status: { facilitator: string; agentService: string; workerAgent: string; sponsor?: string } = { facilitator: 'off', agentService: 'off', workerAgent: 'off' };
   let f: Awaited<ReturnType<typeof createFacilitator>> | undefined;
   try {
     f = await createFacilitator();
@@ -31,6 +32,16 @@ export async function mountX402(o: { token: string; priceMicro?: string; keyFile
     app.route('/x402/agent', svc);
     status.agentService = 'on';
   } catch (e) { status.agentService = `off: ${safeErr(e)}`; }
+  // the TEAM worker-agent 1722 as its own app: its own attestation keys (WORKER_KEYS_JSON) and payment wallet, nothing shared with 1716 but the facilitator
+  try {
+    const kj = process.env.WORKER_KEYS_JSON, tok = process.env.WORKER_TOKEN, payTo = process.env.WORKER_PAY_TO;
+    if (!f || !kj || !tok || !payTo) throw new Error('worker-agent env not set');
+    const k = JSON.parse(kj); const b = (h: string) => new Uint8Array(Buffer.from(h, 'hex'));
+    const w = await createWorkerAgentApp({ token: tok, payTo, priceMicro: process.env.WORKER_PRICE_MICRO ?? '100000', facilitator: localFacilitatorClient(f) as never,
+      keys: { ed25519: { secretKey: b(k.ed.sk), publicKey: b(k.ed.pk) }, mldsa65: { secretKey: b(k.pq.sk), publicKey: b(k.pq.pk) } } });
+    app.route('/x402/worker', w);
+    status.workerAgent = 'on';
+  } catch (e) { status.workerAgent = `off: ${safeErr(e)}`; }
   app.get('/x402/status', c => c.json(status));
   app.all('/x402/*', c => c.json({ error: 'x402_unavailable', ...status }, 503));
   return { app, status };
