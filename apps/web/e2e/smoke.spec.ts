@@ -14,12 +14,12 @@ test('home: hero, live split (recorded in mock mode), three cards, CTAs', async 
   for (const t of ["Who's behind this agent", "The wage waits behind the escrow keys", 'Proof that stays private']) await expect(page.getByRole('heading', { name: t })).toBeVisible();
 });
 
-test('/try: one click runs the ten steps to done (mock API mode, recorded)', async ({ page }) => {
+test('/try: one click runs the eleven steps to done (mock API mode, recorded)', async ({ page }) => {
   await page.goto('/try');
   await expect(page.getByTestId('left-today')).toContainText('left today');
   await page.getByRole('button', { name: /Run the full loop/ }).click();
   await expect(page.getByText(/Done: wage paid/)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByLabel('Run steps').locator('li[data-status=done]')).toHaveCount(10);
+  await expect(page.getByLabel('Run steps').locator('li[data-status=done]')).toHaveCount(11);
   await expect(page.getByRole('link', { name: /Open the public proof page/ })).toBeVisible();
 });
 
@@ -41,7 +41,7 @@ test('/w: nearby tasks and the who-is-behind sheet', async ({ page, context }) =
 test('/quantum redirects to the roadmap, which says PQ is roadmap', async ({ page }) => {
   await page.goto('/quantum');
   await expect(page).toHaveURL(/roadmap$/);
-  await expect(page.getByText(/PQ-ready: a hybrid ML-DSA/)).toBeVisible();
+  await expect(page.getByText(/Ed25519 and ML-DSA-65 together/)).toBeVisible(); await expect(page.getByText(/never claim anything is quantum-safe on chain/)).toBeVisible();
 });
 
 test('/judges: the real Browser Wallet run comes first, with five explorer links and the honest limits', async ({ page }) => {
