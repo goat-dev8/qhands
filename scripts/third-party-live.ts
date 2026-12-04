@@ -4,7 +4,7 @@
  *   1253 Oracle Scout  (MCP)  tools/call check_badge  -> asks it to verify QHands token 1716's badge (a second verified agent verifying ours)
  *   1314 Kuasa Cover   (A2A)  message/send skill verify-evm-agent -> resolves our EVM key (CIS-8 binding) to token 1716 and its badge
  *   981  Sentinel      (A2A)  card read only: a Solana anti-rug oracle with no badge/quote skill that fits; not called beyond the card
- * Tokens that must not be used (a competitor entry, other teams' projects) are passed in QHANDS_EXCLUDE_TOKENS (comma list); the QHands agent itself is always excluded. Reputation scores (1255) are not used.
+ * Registry tokens that must not be contacted or paid are passed in QHANDS_EXCLUDE_TOKENS (comma list); the QHands agent itself is always excluded. Reputation scores (1255) are not used.
  * Writes evidence/third-party-<ts>.json
  */
 import { createHash, randomUUID } from 'node:crypto';

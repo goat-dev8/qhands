@@ -1,5 +1,6 @@
 /**
- * Creates the PRIVATE repo goat-dev8/qhands (gowe's GitHub account, GITHUB_TOKEN from the gowe env file, never printed), verifies private:true,
+ * Creates the repo goat-dev8/qhands (the team GitHub account, GITHUB_TOKEN from the team env file, never printed). It is created PRIVATE and verifies private:true;
+ * the owner then made the repository public after a full-history secret scan (the repo is public now; this script only ever creates it private),
  * pushes the exported clean tree (scripts/make-clean-repo.sh) and verifies branch, author and absence of secret files through the API.
  *   pnpm tsx scripts/publish-private-repo.ts <export-dir>
  */

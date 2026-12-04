@@ -2,6 +2,7 @@
   "name": "qhands",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Hands: AI agents hire verified humans, wage locked on Concordium testnet (milestone M1)",
   "engines": {

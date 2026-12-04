@@ -32,7 +32,7 @@ The seed is never uploaded. Roles are passed as `QHANDS_CRED_KEY_<n>` (signing k
 
 ## Operating it
 
-- `pnpm tsx scripts/deploy-render.ts` creates the three services from the private repo (autoDeploy off) and sends each its secrets straight to Render's API; nothing is printed or written to disk. `--deploy` triggers a deploy of all three.
+- `pnpm tsx scripts/deploy-render.ts` creates the three services from this repository (autoDeploy off) and sends each its secrets straight to Render's API; nothing is printed or written to disk. `--deploy` triggers a deploy of all three.
 - `pnpm check:live` re-runs the machine-checkable claims against the hosted services and the chain and prints PASS, FAIL or UNKNOWN per claim (UNKNOWN = the hosted dependency answered 429 or 5xx).
 - `pnpm tsx scripts/hosted-smoke.ts` rehearses the factory path locally (in-process Postgres, no cloud).
 - `render.yaml` documents the same layout as a Blueprint (secrets are `sync: false`).

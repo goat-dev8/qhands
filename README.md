@@ -143,3 +143,7 @@ Screenshots in `apps/web/screenshots/`, taken from the hosted site (testnet, fre
 - Used agent-control challenges are kept in memory only.
 - Each escrow also holds 100 EUDemo credited by the testnet faucet when it is allow-listed (testnet artifact).
 - No photo provenance (C2PA), no per-person bans, no mainnet.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The repository is public. It contains no keys or seeds; the team seed and every private key file stay outside it, and a full-history secret scan was run before it was made public. Everything here runs on Concordium testnet with a test token only.
