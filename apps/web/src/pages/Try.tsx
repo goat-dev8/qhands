@@ -1,3 +1,4 @@
+import { useDemoStatus } from '../lib/live';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ const JobEnvelope = z.object({ job: JobSchema });
 
 export default function Try() {
   const qc = useQueryClient();
-  const status = useQuery({ queryKey: ['demo-status'], queryFn: () => api('/demo/status', DemoStatusSchema), retry: 0, refetchInterval: 20_000 });
+  const status = useDemoStatus();
   const [jobId, setJobId] = useState<string | null>(() => { try { return sessionStorage.getItem(JOB_KEY); } catch { return null; } });
   const [startError, setStartError] = useState<string | null>(null);
   const job = useQuery({

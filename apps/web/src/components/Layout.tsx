@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
+import { useDemoStatus, useLatest } from '../lib/live';
 import { MOCK } from '../lib/api';
 import { Tag } from './ui';
 import { Icon, Logo } from './Logo';
@@ -6,9 +8,18 @@ import { Icon, Logo } from './Logo';
 /** True on the public free-tier deployment, false when served from this machine. */
 const HOSTED = typeof location !== 'undefined' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
-const NAV = [['/try', 'Quick demo', 'run', 'no wallet'], ['/w/me', 'Real run', 'wallet', 'your Concordium Wallet'], ['/w', 'Tasks near you', 'pin', ''], ['/attack', 'Try to break it', 'keys', '']] as const;
+const NAV = [['/', 'Home', 'home', ''], ['/try', 'Quick demo', 'run', 'no wallet'], ['/w/me', 'Real run', 'wallet', 'your Concordium Wallet'], ['/w', 'Tasks near you', 'pin', ''], ['/attack', 'Try to break it', 'keys', '']] as const;
 const PROOF = [['/judges', 'For judges', 'judge', ''], ['/roadmap', 'Roadmap', 'road', '']] as const;
 const TABS = [['/', 'Home', 'home'], ['/try', 'Demo', 'run'], ['/w/me', 'Real run', 'wallet'], ['/w', 'Tasks', 'pin'], ['/attack', 'Break it', 'keys']] as const;
+type Item = readonly [string, string, string, string];
+/** Proof items that point at real records: the team agent's console and the newest task's proof page, when the API reports them. */
+function useProofNav(): Item[] {
+  const st = useDemoStatus(); const latest = useLatest();
+  const out: Item[] = [];
+  if (st.data?.team.agentToken) out.push([`/agents/${st.data.team.agentToken}`, 'Agent console', 'agent', `agent #${st.data.team.agentToken}, team demo`]);
+  if (latest.data?.id) out.push([`/proof/${latest.data.id}`, 'Latest proof', 'proof', latest.data.id]);
+  return [...out, ...PROOF];
+}
 
 const TestnetTags = () => (
   <>
@@ -28,14 +39,18 @@ const Brand = () => <Link to="/" className="inline-flex items-center gap-2.5 fon
 export function Layout() {
   const { pathname } = useLocation();
   if (pathname === '/') return <LandingFrame />;
-  const item = ([to, label, icon, sub]: readonly [string, string, string, string]) => (
-    <NavLink key={to} to={to} end className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${isActive ? 'bg-raise text-ink shadow-[inset_3px_0_0_var(--color-signal)]' : 'text-muted hover:text-ink'}`}><Icon name={icon} /><span className="leading-tight">{label}{sub && <span className="block text-[12.5px] font-normal text-dim">{sub}</span>}</span></NavLink>
+  const proof = useProofNav();
+  const [more, setMore] = useState(false);
+  useEffect(() => { setMore(false); }, [pathname]);
+  useEffect(() => { if (!more) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMore(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [more]);
+  const item = ([to, label, icon, sub]: Item) => (
+    <NavLink key={to} to={to} end className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${isActive ? 'bg-raise text-ink shadow-[inset_3px_0_0_var(--color-signal)]' : 'text-muted hover:text-ink'}`}><Icon name={icon} /><span className="min-w-0 leading-tight">{label}{sub && <span className="block truncate text-[12.5px] font-normal text-dim">{sub}</span>}</span></NavLink>
   );
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col gap-1 border-r border-line px-3 py-5 lg:flex" aria-label="App">
         <div className="px-2 pb-5"><Brand /></div>
-        <nav className="flex flex-col gap-1" aria-label="Main">{NAV.map(item)}<p className="mx-3 mb-1 mt-5 text-[13px] text-dim">Proof</p>{PROOF.map(item)}</nav>
+        <nav className="flex flex-col gap-1" aria-label="Main">{NAV.map(item)}<p className="mx-3 mb-1 mt-5 text-[13px] text-dim">Proof</p>{proof.map(item)}</nav>
         <div className="mt-auto flex flex-col items-start gap-2 border-t border-line px-2 pt-4"><TestnetTags /><Link to="/" className="text-sm text-muted underline">Back to the site</Link></div>
       </aside>
       <div className="flex min-h-dvh min-w-0 flex-col">
@@ -45,9 +60,18 @@ export function Layout() {
         <main className="w-full max-w-[1240px] flex-1 px-4 pb-28 pt-6 sm:px-8 sm:pt-9 lg:pb-14"><Outlet /></main>
         <footer className="max-w-[1240px] border-t border-line px-4 py-6 pb-28 sm:px-8 lg:pb-6"><Fine /></footer>
       </div>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/95 px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden" aria-label="Tabs">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-card/95 px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden" aria-label="Tabs">
         {TABS.map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `grid min-h-12 justify-items-center gap-0.5 py-1 text-[11.5px] font-semibold ${isActive ? 'text-signal' : 'text-muted'}`}><Icon name={icon} />{label}</NavLink>)}
+        <button type="button" onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog" className={`grid min-h-12 justify-items-center gap-0.5 py-1 text-[11.5px] font-semibold ${more ? 'text-signal' : 'text-muted'}`}><Icon name="more" />More</button>
       </nav>
+      {more && (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/60 lg:hidden" onClick={() => setMore(false)}>
+          <div role="dialog" aria-modal="true" aria-label="All pages" onClick={e => e.stopPropagation()} className="max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl border border-line bg-card px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+            <div className="mb-2 flex items-center justify-between px-3"><p className="headline text-[22px]">All pages</p><button type="button" onClick={() => setMore(false)} className="min-h-11 min-w-11 rounded-lg text-lg font-bold hover:bg-raise" aria-label="Close">✕</button></div>
+            <nav className="flex flex-col gap-1" aria-label="All pages">{NAV.map(item)}<p className="mx-3 mb-1 mt-4 text-[13px] text-dim">Proof</p>{proof.map(item)}</nav>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -59,7 +83,7 @@ function LandingFrame() {
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 px-[clamp(18px,3.4vw,48px)] py-4">
         <Brand />
         <nav className="ml-auto hidden items-center gap-6 font-semibold text-muted md:flex" aria-label="Main">
-          <Link to="/try" className="hover:text-ink">Quick demo</Link><Link to="/w/me" className="hover:text-ink">Real run</Link><Link to="/attack" className="hover:text-ink">Try to break it</Link><Link to="/judges" className="hover:text-ink">For judges</Link>
+          <Link to="/try" className="hover:text-ink">Quick demo</Link><Link to="/w/me" className="hover:text-ink">Real run</Link><Link to="/w" className="hover:text-ink">Tasks near you</Link><Link to="/attack" className="hover:text-ink">Try to break it</Link><Link to="/judges" className="hover:text-ink">For judges</Link>
         </nav>
         <div className="flex flex-wrap gap-1.5 max-md:ml-auto"><TestnetTags /></div>
       </header>

@@ -19,6 +19,9 @@ const PATHS: Record<string, JSX.Element> = {
   keys: <><rect {...P} x="4" y="4" width="7" height="7" rx="1.5" /><rect {...P} x="13" y="4" width="7" height="7" rx="1.5" /><rect {...P} x="4" y="13" width="7" height="7" rx="1.5" /><path {...P} d="M13 20l7-7" /></>,
   judge: <path {...P} d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z M8.5 12l2.5 2.5 4.5-5" />,
   wallet: <><rect {...P} x="3.5" y="6" width="17" height="13" rx="2.5" /><path {...P} d="M3.5 10h17 M16 14.5h2" /></>,
+  agent: <><path {...P} d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9" /></>,
+  proof: <><rect {...P} x="5" y="3.5" width="14" height="17" rx="2" /><path {...P} d="M8.5 12.5l2.5 2.5 4.5-5" /></>,
+  more: <><circle cx="5.5" cy="12" r="1.6" fill="currentColor" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /><circle cx="18.5" cy="12" r="1.6" fill="currentColor" /></>,
   road: <path {...P} d="M5 12h14 M13 6l6 6-6 6" />,
 };
 export const Icon = ({ name }: { name: keyof typeof PATHS | string }) => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>{PATHS[name]}</svg>;
