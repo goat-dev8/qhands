@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { formatEUDemo, safeErr } from '@qhands/chain';
+import { formatEUDemo, safeErr, EXPLORER_TX, DEMO_VAA } from '@qhands/chain';
 import { HandsError } from '../errors.js';
 import type { Hands } from '../service.js';
 import type { DemoService } from './demo.js';
@@ -21,6 +21,23 @@ const fail = (e: unknown): never => {
 
 /** Demo (no wallet) and read-only endpoints used by the web app. None of the read-only ones spends anything. */
 export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
+  /** The worker level from LIVE contract state when a policy contract is wired: V1 = a record whose VAA is a real audit anchor; DEV_DEMO = the labelled team value. */
+  const workerLevel = async (a: string): Promise<{ ok: boolean; level: string; label: string; reason?: string; record?: { vaaTx: string; expiresMs: number; residence: string; vaaExplorer: string } ; source: string }> => {
+    if (h.policy) {
+      const w = await h.policy.viewWorker(a);
+      if (w.ok) {
+        const rec = { vaaTx: w.value.vaaTx, expiresMs: w.value.expiresMs, residence: w.value.residence, vaaExplorer: EXPLORER_TX(w.value.vaaTx) };
+        const until = new Date(w.value.expiresMs).toISOString().slice(0, 10);
+        const live = w.value.expiresMs > h.now().getTime();
+        if (w.value.vaaTx === DEMO_VAA) return { ok: live, level: 'DEV_DEMO', label: `TEAM DEMO worker record until ${until} (labelled demo value, not a verified identity)`, reason: live ? undefined : 'record expired', record: rec, source: 'LIVE read of view_worker on qhands_policy' };
+        return { ok: live, level: live ? 'V1' : 'V1_EXPIRED', label: `V1 record until ${until}, residence ${w.value.residence}`, reason: live ? undefined : 'record expired: verify again', record: rec, source: 'LIVE read of view_worker on qhands_policy' };
+      }
+      if (w.reject !== 'WorkerNotFound') { const dev = await h.workers.verify(a); return { ...dev, source: 'policy contract unreadable right now; DEV allow-list shown' }; }
+    }
+    const dev = await h.workers.verify(a);
+    return { ...dev, source: h.policy ? 'no record on qhands_policy; DEV allow-list' : 'DEV allow-list (no policy contract wired)' };
+  };
+
   // ---------------- read-only
   app.get('/tasks', c => {
     const limit = Math.min(50, Math.max(1, Number(c.req.query('limit') ?? 20)));
@@ -43,18 +60,52 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
   app.get('/worker/:account', async c => {
     const a = c.req.param('account');
     if (a.length !== 50) throw new HandsError('bad_request', 400, 'A Concordium account address has 50 characters.');
-    const v = await h.workers.verify(a);
+    const v = await workerLevel(a);
     let bal: { exists: boolean; ccd: string; eudemo: string; allowListed: boolean } | null = null;
     if (d.accountState) { const s = await d.accountState(a); bal = { exists: s.exists, ccd: (Number(s.ccdMicro) / 1e6).toFixed(6), eudemo: formatEUDemo(s.eudemoMicro), allowListed: s.allowListed }; }
     const tasks = h.book.listTasks().filter(t => t.workerAccount === a).reverse().map(t => ({ ...h.view(t), receipt: t.receiptJson ? JSON.parse(t.receiptJson) : null }));
-    return c.json({ account: a, verification: { level: v.level, ok: v.ok, label: v.label, reason: v.reason ?? null }, balance: bal, balanceSource: bal ? 'LIVE read from a testnet node' : null, tasks });
+    return c.json({ account: a, verification: { level: v.level, ok: v.ok, label: v.label, reason: v.reason ?? null, record: v.record ?? null, source: v.source }, balance: bal, balanceSource: bal ? 'LIVE read from a testnet node' : null, tasks });
   });
-  const verifyReq = z.object({ account: z.string().length(50) });
+  // ---------------- worker identity: Concordium Verify & Access V1 (18+, country of residence; nothing else revealed)
+  // Every request spends testnet CCD from the policy verifier account (VRA anchor), so it is rate limited: 3 per account and 30 in total per UTC day.
+  const V1_PER_ACCOUNT = Number(process.env.QHANDS_V1_PER_ACCOUNT_DAY ?? 3), V1_GLOBAL = Number(process.env.QHANDS_V1_GLOBAL_DAY ?? 30);
+  h.book.db.exec('CREATE TABLE IF NOT EXISTS v1_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, account TEXT NOT NULL, at TEXT NOT NULL)');
+  const v1Day = () => h.now().toISOString().slice(0, 10);
+  const v1Count = (account?: string) => (account
+    ? h.book.db.prepare('SELECT COUNT(*) AS n FROM v1_requests WHERE day = ? AND account = ?').get(v1Day(), account)
+    : h.book.db.prepare('SELECT COUNT(*) AS n FROM v1_requests WHERE day = ?').get(v1Day())) as { n: number };
+  const v1Port = () => {
+    if (!h.verifier.createV1Request || !h.verifier.recordFromPresentation) throw new HandsError('v1_unavailable', 501, 'This API instance has no Verify & Access V1 verifier wired.');
+    return h.verifier as Required<Pick<typeof h.verifier, 'createV1Request' | 'recordFromPresentation'>>;
+  };
+  const refusal = (e: unknown): never => {
+    const x = e as { name?: string; code?: string; message?: string };
+    if (x?.name === 'VerifierRefusal') {
+      const http = x.code === 'request_replayed' ? 409 : x.code === 'request_expired' ? 410 : x.code === 'v1_unavailable' ? 501 : 403;
+      throw new HandsError(x.code ?? 'refused', http, x.message ?? 'refused', { refused: true, chainTxSent: false });
+    }
+    return fail(e);
+  };
+  const tx = (hash: string) => ({ hash, explorer: EXPLORER_TX(hash) });
   app.post('/worker/verification/request', async c => {
-    verifyReq.parse(await c.req.json().catch(() => ({})));
-    return c.json({ status: 'pending', reason: 'verifier not wired: the Concordium Verify & Access V1 verifier service is planned for M3. Until then workers are checked against a DEV allow-list.', level: 'DEV' }, 501);
+    const b = z.object({ account: z.string().length(50) }).parse(await c.req.json().catch(() => ({})));
+    const v = v1Port();
+    if (v1Count(b.account).n >= V1_PER_ACCOUNT) throw new HandsError('rate_limited', 429, `This account already asked for ${V1_PER_ACCOUNT} verification requests today (UTC). Try again tomorrow.`);
+    if (v1Count().n >= V1_GLOBAL) throw new HandsError('rate_limited', 429, `The daily limit of ${V1_GLOBAL} verification requests is used up (resets 00:00 UTC).`);
+    h.book.db.prepare('INSERT INTO v1_requests (day, account, at) VALUES (?,?,?)').run(v1Day(), b.account, h.now().toISOString());
+    try {
+      const r = await v.createV1Request({ workerAccount: b.account });
+      return c.json({ status: 'ready', request: r.requestJson, requestMac: r.requestMac, expiresAtMs: r.expiresAtMs, vraTx: tx(r.vraTx), asks: '18 or older, and your country of residence (revealed). Nothing else.' });
+    } catch (e) { return refusal(e); }
   });
-  app.post('/worker/verification/present', c => c.json({ status: 'pending', reason: 'verifier not wired (M3): a presentation cannot be checked yet, so none is accepted or stored.', level: 'DEV' }, 501));
+  app.post('/worker/verification/present', async c => {
+    const b = z.object({ account: z.string().length(50), request: z.unknown(), requestMac: z.string().max(200), presentation: z.unknown() }).parse(await c.req.json().catch(() => ({})));
+    const v = v1Port();
+    try {
+      const r = await v.recordFromPresentation({ workerAccount: b.account, requestJson: b.request, requestMac: b.requestMac, presentationJson: b.presentation });
+      return c.json({ status: 'recorded', mode: r.mode, residence: r.residence, expiresMs: r.expiresMs, recordTx: tx(r.recordTx), vraTx: tx(r.vraTx), vaaTx: tx(r.vaaTx) });
+    } catch (e) { return refusal(e); }
+  });
 
   // ---------------- evidence
   app.get('/evidence/latest', c => c.json({ ...d.evidence.summary(), readmeProven: d.evidence.readmeProven() }));

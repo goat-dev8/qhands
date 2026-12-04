@@ -6,3 +6,4 @@ export * from './server.js';
 export * from './policy-real.js';
 export * from './v1.js';
 export * from './v1-real.js';
+export * from './v1-mac.js';

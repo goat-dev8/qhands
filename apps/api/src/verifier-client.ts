@@ -1,4 +1,4 @@
-import { signRequest, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type VerifierPort, type CosignDeployRequest, type CosignTransferRequest, type VerifierPublicKeys, type VerifierSigs, VerifierRefusal } from '@qhands/chain';
+import { signRequest, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type VerifierPort, type CosignDeployRequest, type CosignTransferRequest, type VerifierPublicKeys, type VerifierSigs, VerifierRefusal, type CreateV1RequestRequest, type CreateV1RequestResult, type RecordFromPresentationRequest, type RecordFromPresentationResult } from '@qhands/chain';
 
 /** Talks to the verifier process over HTTP with an HMAC over method, path, timestamp and body. The API never holds verifier private keys. */
 export class HttpVerifier implements VerifierPort {
@@ -18,6 +18,6 @@ export class HttpVerifier implements VerifierPort {
   cosignTransfer(req: CosignTransferRequest) { return this.call<VerifierSigs>('/cosign/transfer', req); }
   recordWorker(req: RecordWorkerRequest) { return this.call<RecordWorkerResult>('/record/worker', req); }
   attest(req: AttestRequest) { return this.call<AttestResult>('/attest', req); }
-  createV1Request(req: { workerAccount: string }) { return this.call<{ requestJson: unknown; vraTx: string }>('/v1/request', req); }
-  recordFromPresentation(req: { workerAccount: string; requestJson: unknown; presentationJson: unknown; ttlDays?: number }) { return this.call<any>('/v1/record', req); }
+  createV1Request(req: CreateV1RequestRequest) { return this.call<CreateV1RequestResult>('/v1/request', req); }
+  recordFromPresentation(req: RecordFromPresentationRequest) { return this.call<RecordFromPresentationResult>('/v1/record', req); }
 }

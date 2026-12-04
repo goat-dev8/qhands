@@ -4,14 +4,14 @@ import { z } from 'zod';
 import { api, plain, ApiError } from '../lib/api';
 import { DemoStatusSchema } from '../lib/types';
 import { getWorkerAccount, setWorkerAccount } from '../lib/worker';
-import { detectWallet, verifyWithConcordium, ALLOWED_RESIDENCE, type VerifyOutcome, type WalletInfo } from '../lib/wallet';
+import { detectWallet, verifyWithConcordium, connectWalletAccount, type VerifyOutcome, type WalletInfo } from '../lib/wallet';
 import { checkReceipt } from '../lib/receipt';
 import { short, EXPLORER_ACCOUNT } from '../lib/format';
 import { Btn, Card, ErrorBox, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
 import type { HybridEnvelope } from '@qhands/receipt';
 
 const Me = z.object({
-  account: z.string(), verification: z.object({ level: z.string(), ok: z.boolean(), label: z.string(), reason: z.string().nullable() }),
+  account: z.string(), verification: z.object({ level: z.string(), ok: z.boolean(), label: z.string(), reason: z.string().nullable(), record: z.object({ vaaTx: z.string(), expiresMs: z.number(), residence: z.string() }).passthrough().nullable().optional() }),
   balance: z.object({ exists: z.boolean(), ccd: z.string(), eudemo: z.string(), allowListed: z.boolean() }).nullable(), balanceSource: z.string().nullable(),
   tasks: z.array(z.object({ id: z.string(), status: z.string(), wage: z.string(), txs: z.object({ release: z.object({ hash: z.string() }).nullable() }).passthrough(), receipt: z.any().nullable(), receiptHash: z.string().nullable() }).passthrough()),
 });
@@ -20,7 +20,7 @@ export default function WorkerMe() {
   const [account, setAcc] = useState(getWorkerAccount() ?? ''); const [draft, setDraft] = useState('');
   const demo = useQuery({ queryKey: ['demo-status'], retry: 0, queryFn: () => api('/demo/status', DemoStatusSchema) });
   const me = useQuery({ queryKey: ['me', account], enabled: account.length === 50, retry: 0, queryFn: () => api(`/worker/${account}`, Me) });
-  const [wallet, setWallet] = useState<WalletInfo | null>(null); const [out, setOut] = useState<VerifyOutcome | null>(null); const [busy, setBusy] = useState(false);
+  const [wallet, setWallet] = useState<WalletInfo | null>(null); const [out, setOut] = useState<VerifyOutcome | null>(null); const [busy, setBusy] = useState(false); const [step, setStep] = useState('');
   useEffect(() => { void detectWallet().then(setWallet); }, []);
   const save = (a: string) => { setWorkerAccount(a); setAcc(a); setDraft(''); };
   const verify = async () => {
@@ -28,8 +28,9 @@ export default function WorkerMe() {
     try {
       setOut(await verifyWithConcordium(account, async (path, body) => {
         try { return { status: 200, body: await api(path, undefined, { method: 'POST', body }) }; } catch (e) { return e instanceof ApiError ? { status: e.status, body: e.body } : Promise.reject(e); }
-      }));
-    } catch (e) { setOut({ status: 'error', message: plain(e) }); } finally { setBusy(false); }
+      }, setStep));
+      void me.refetch();
+    } catch (e) { setOut({ status: 'error', message: plain(e) }); } finally { setBusy(false); setStep(''); }
   };
   const level = me.data?.verification.level;
   return (
@@ -41,7 +42,8 @@ export default function WorkerMe() {
           : <p className="mt-1 text-sm text-muted">No account set. Tasks need an account that can receive the EUDemo test token (allow-listed on testnet).</p>}
         {!account && (
           <div className="mt-3 space-y-3">
-            {demo.data && <Btn tone="ink" onClick={() => save(demo.data!.team.workerAccount)}>Use the TEAM DEMO worker account</Btn>}
+            {wallet?.present && <Btn tone="ink" onClick={() => void connectWalletAccount().then(a => a && save(a)).catch(() => undefined)}>Connect wallet (use its account)</Btn>}
+            {demo.data && <Btn tone="quiet" onClick={() => save(demo.data!.team.workerAccount)}>Use the TEAM DEMO worker account</Btn>}
             <div><label className="text-sm font-medium" htmlFor="acc">Or paste a testnet account address</label>
               <div className="mt-1 flex gap-2"><input id="acc" value={draft} onChange={e => setDraft(e.target.value.trim())} className="hash min-h-11 min-w-0 flex-1 rounded-xl border border-control bg-card px-3 text-sm" placeholder="50 characters, starts with 3 or 4" />
                 <Btn tone="quiet" disabled={draft.length !== 50} onClick={() => save(draft)}>Use</Btn></div></div>
@@ -56,14 +58,21 @@ export default function WorkerMe() {
           {me.isError && <div className="mt-2"><ErrorBox>{plain(me.error)}</ErrorBox></div>}
           {me.data && (
             <div className="mt-2 space-y-2 text-sm">
-              <p><Tag kind={level === 'V1' ? 'pass' : 'dev'}>{level === 'V1' ? 'V1 verified' : 'DEV'}</Tag> {me.data.verification.label}. {me.data.verification.ok ? '' : me.data.verification.reason}</p>
-              <p className="text-muted">DEV is an allow-list for this build, not identity verification. V1 (Concordium Verify &amp; Access: 18+ and country of residence, nothing else revealed) replaces it when the verifier is wired.</p>
-              {wallet === null ? <Sk className="h-11 w-full" /> : wallet.present && wallet.supportsV1 ? (
+              <p><Tag kind={level === 'V1' ? 'pass' : 'dev'}>{level === 'V1' ? 'Verified (V1)' : level === 'DEV_DEMO' ? 'TEAM DEMO' : 'Not verified'}</Tag> {me.data.verification.label}. {me.data.verification.ok ? '' : me.data.verification.reason}</p>
+              {me.data.verification.record && <p className="text-muted">Worker record on chain: audit record <TxLink hash={me.data.verification.record.vaaTx} /></p>}
+              {level !== 'V1' && <p className="text-muted">Verify once with Concordium Verify &amp; Access: you prove you are 18 or older and reveal your country of residence. Nothing else leaves your wallet.</p>}
+              {level !== 'V1' && (wallet === null ? <Sk className="h-11 w-full" /> : !wallet.present ? (
+                <p className="rounded-xl border border-line p-2 text-muted">No Concordium Browser Wallet in this browser. <a className="underline" href="https://chromewebstore.google.com/detail/concordium-wallet/mnnkpffndmickbiakofclnpoiajlegmg" target="_blank" rel="noreferrer">Install it ↗</a>, switch it to Testnet, create a testnet identity and account, then reload this page.</p>
+              ) : !wallet.supportsV1 ? (
+                <p className="rounded-xl border border-line p-2 text-muted">{wallet.reason} Update the wallet to 2.9 or newer, then reload.</p>
+              ) : (
                 <Btn tone="ink" busy={busy} onClick={verify}>Verify with Concordium</Btn>
-              ) : <p className="rounded-xl border border-line p-2 text-muted">"Verify with Concordium" appears when Browser Wallet 2.9 or newer is installed. {wallet.reason}</p>}
-              <p className="text-xs text-muted">Asks for: 18 or older, and country of residence in {ALLOWED_RESIDENCE.join(', ')}.</p>
+              ))}
+              {step && <p role="status" className="text-muted">{step}</p>}
               {out?.status === 'pending' && <p role="status" className="rounded-xl border border-line bg-amber-tint p-2 text-amber-text"><strong>Pending:</strong> {out.reason}</p>}
-              {out?.status === 'presented' && <p role="status" className="text-ok-text">Presented: {out.detail}</p>}
+              {out?.status === 'recorded' && <div role="status" className="space-y-1 text-ok-text"><p><strong>Recorded.</strong> V1 record until {new Date(out.expiresMs).toISOString().slice(0, 10)}, residence {out.residence}.</p>
+                <p className="flex flex-wrap gap-2 text-muted">Request <TxLink hash={out.vraTx.hash} /> Audit <TxLink hash={out.vaaTx.hash} /> Worker record <TxLink hash={out.recordTx.hash} /></p></div>}
+              {out?.status === 'refused' && <ErrorBox>Refused ({out.code}): {out.message}</ErrorBox>}
               {out?.status === 'error' && <ErrorBox>{out.message}</ErrorBox>}
             </div>
           )}

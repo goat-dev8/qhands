@@ -127,7 +127,7 @@ describe('read-only endpoints', () => {
     const w = await call(app, 'GET', `/worker/${ADDR.worker}`);
     expect(w.json.verification).toMatchObject({ level: 'DEV', ok: true }); expect(w.json.balance.eudemo).toBe('101.000000'); expect(w.json.balanceSource).toMatch(/LIVE/);
     const v = await call(app, 'POST', '/worker/verification/request', { account: ADDR.worker });
-    expect(v.status).toBe(501); expect(v.json.status).toBe('pending'); expect(v.json.reason).toMatch(/verifier not wired/);
+    expect(v.status).toBe(501); expect(v.json.error).toBe('v1_unavailable'); expect(v.json.chainTxSent).toBe(false);
     const e = await call(app, 'GET', '/evidence/latest');
     expect(e.json.probes.map((p: any) => p.id)).toEqual(['E4b', 'E3']); expect(e.json.txCount).toBe(1);
     const ag = await call(app, 'GET', '/agents/7002'); expect(ag.json.tasks).toHaveLength(1);

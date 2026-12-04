@@ -59,8 +59,9 @@ export function loadSecrets(cfg: ChainConfig = defaultConfig()): Secrets {
   registerSecret(phrase);
   const seedHex = Buffer.from(mnemonicToSeedSync(phrase)).toString('hex');
   registerSecret(seedHex);
-  const idRaw = JSON.parse(readFileSync(cfg.idObjectPath, 'utf8'));
-  cached = { seedHex, idObject: idRaw.value ?? idRaw };
+  // The identity object is only needed to deploy credentials (escrow accounts); role keys derive from the seed alone.
+  const idRaw = existsSync(cfg.idObjectPath) ? JSON.parse(readFileSync(cfg.idObjectPath, 'utf8')) : null;
+  cached = { seedHex, idObject: idRaw ? (idRaw.value ?? idRaw) : null };
   return cached;
 }
 

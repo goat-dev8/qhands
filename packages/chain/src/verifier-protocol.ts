@@ -37,8 +37,12 @@ export interface RecordWorkerRequest { workerAccount: string; mode: 'DEV_DEMO'; 
 export interface RecordWorkerResult { recordTx: string; vaaTx: string; expiresMs: number; mode: string }
 /** V1 path: the worker's wallet produced a VerifiablePresentationV1 for the request the verifier anchored. */
 export interface CreateV1RequestRequest { workerAccount: string }
-export interface CreateV1RequestResult { requestJson: unknown; vraTx: string }
-export interface RecordFromPresentationRequest { workerAccount: string; requestJson: unknown; presentationJson: unknown; ttlDays?: number }
+/**
+ * requestMac: `v1.<issuedMs>.<hex HMAC>` issued by the verifier over the worker account, the issue time and the exact (canonical) request JSON.
+ * The verifier records a worker only for a request it issued itself, for that account, inside the validity window, and only once.
+ */
+export interface CreateV1RequestResult { requestJson: unknown; vraTx: string; requestMac: string; expiresAtMs: number }
+export interface RecordFromPresentationRequest { workerAccount: string; requestJson: unknown; requestMac: string; presentationJson: unknown; ttlDays?: number }
 export interface RecordFromPresentationResult { recordTx: string; vraTx: string; vaaTx: string; expiresMs: number; residence: string; mode: 'V1' }
 export interface AttestRequest {
   taskId: string; policyTaskId: string; kind: 'release' | 'refund'; reason: ReleaseReason | RefundReason;

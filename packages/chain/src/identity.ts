@@ -24,6 +24,7 @@ const attrNames = () => Object.keys(sdk.AttributesKeys).filter(k => isNaN(Number
 
 export function seedIdentitySecrets(cfg: ChainConfig = defaultConfig()): IdentitySecrets {
   const w = hd(cfg), identity = cfg.factoryIdentity;
+  if (!loadSecrets(cfg).idObject) throw new Error('identity object file not found (HANDS_ID_OBJECT); identity secrets are unavailable on this machine');
   const s = {
     identity,
     idCredSec: w.getIdCredSec(0, identity).toString('hex'), prfKey: w.getPrfKey(0, identity).toString('hex'),

@@ -28,3 +28,4 @@ data/
 lab/
 *keys*.json
 !packages/**/keys*.ts
+contracts/qhands_policy/concordium-out/

@@ -10,7 +10,7 @@ export function deriveTaskKey(rootHex: string, taskId: string, which: 'a' | 'b')
 }
 export interface TaskKeys { a: EdKey; b: EdKey }
 interface Entry { iv: string; tag: string; ct: string }
-interface FileShape { v: 1; keys: Record<string, Entry>; decided: Record<string, 'release' | 'refund'> }
+interface FileShape { v: 1; keys: Record<string, Entry>; decided: Record<string, 'release' | 'refund'>; usedV1?: Record<string, number> }
 
 /** Parses VERIFIER_KEK: 64 hex chars (32 bytes). Anything else is refused so a weak key can never be used silently. */
 export function parseKek(v: string | undefined): Buffer {
@@ -53,6 +53,15 @@ export class KeyStore {
     this.data.keys[taskId] = this.seal(taskId, JSON.stringify(k)); this.persist();
     return k;
   }
+  /** A purpose-bound MAC key derived from the KEK (HMAC-SHA256(KEK, label)). The KEK itself never leaves this class. */
+  macKey(label: string): Buffer { return createHmac('sha256', this.kek).update('qhands-verifier-mac|' + label).digest(); }
+  /** One-time use of an issued V1 request: true the first time a request id is consumed, false on any replay. Persisted with the key file. */
+  consumeV1(requestId: string, atMs: number): boolean {
+    const u = (this.data.usedV1 ??= {});
+    if (u[requestId] !== undefined) return false;
+    u[requestId] = atMs; this.persist(); return true;
+  }
+  isV1Used(requestId: string) { return this.data.usedV1?.[requestId] !== undefined; }
   decision(taskId: string) { return this.data.decided[taskId]; }
   decide(taskId: string, kind: 'release' | 'refund') { if (!this.data.decided[taskId]) { this.data.decided[taskId] = kind; this.persist(); } }
 }

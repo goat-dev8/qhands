@@ -1,5 +1,6 @@
-import { createHash } from 'node:crypto';
-import { signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams } from '@qhands/chain';
+import { createHash, randomBytes } from 'node:crypto';
+import { signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type RecordFromPresentationRequest, type RecordFromPresentationResult } from '@qhands/chain';
+import { issueRequestMac, checkRequestMac, V1_REQUEST_TTL_MS } from './v1-mac.js';
 import { KeyStore } from './keystore.js';
 import type { V1Port } from './v1.js';
 
@@ -47,6 +48,7 @@ const refuse = (code: string, msg: string): never => { throw new VerifierRefusal
  */
 export class VerifierCore implements VerifierPort {
   private requirePolicy: boolean;
+  private inFlightV1 = new Set<string>();
   constructor(private store: KeyStore, private chain: ChainView, private opts: VerifierOptions = {}) { this.requirePolicy = opts.requirePolicyAttest ?? true; }
   private now = () => (this.opts.now ?? (() => new Date()))();
 
@@ -133,30 +135,45 @@ export class VerifierCore implements VerifierPort {
    * Reads qhands_policy itself, checks that this task's escrow is one this verifier guards and that the reason fits the on-chain facts,
    * then sends attest_release / attest_refund. Only after a finalized success may cosignTransfer sign.
    */
-  async createV1Request(req: { workerAccount: string }) {
+  async createV1Request(req: { workerAccount: string }): Promise<CreateV1RequestResult> {
     if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
-    return this.opts.v1!.createRequest({ contextString: `qhands-worker-onboarding|${req.workerAccount}`, connectionId: req.workerAccount, nonceHex: createHash('sha256').update(req.workerAccount + '|' + this.now().getTime()).digest('hex') });
+    const issuedMs = this.now().getTime();
+    const r = await this.opts.v1!.createRequest({ contextString: `qhands-worker-onboarding|${req.workerAccount}`, connectionId: req.workerAccount, nonceHex: createHash('sha256').update(req.workerAccount + '|' + issuedMs + '|' + randomBytes(16).toString('hex')).digest('hex') });
+    // The MAC binds the exact request JSON this verifier built and anchored to the worker account and the issue time (security fix: the
+    // verifier never trusts a request JSON sent back by a client; a self-made easier request has no valid MAC).
+    const requestMac = issueRequestMac(this.store.macKey('v1-request'), req.workerAccount, issuedMs, r.requestJson);
+    return { requestJson: r.requestJson, vraTx: r.vraTx, requestMac, expiresAtMs: issuedMs + V1_REQUEST_TTL_MS };
   }
 
   /**
-   * V1 path. The presentation is verified server-side against the anchored request (VRA), the audit record is anchored (VAA), and the
-   * holder credential must belong to the worker account. Only then record_worker is sent, with the VAA tx hash and an expiry
-   * (at most ttlDays, at most the credential's own validity). The worker never asks to be recorded on someone else's presentation.
+   * V1 path. Refuses first, before any chain call, unless the request carries a valid requestMac from this verifier for this account,
+   * inside its window, never used before. Then the presentation is verified server-side against the anchored request (VRA), the
+   * audit record is anchored (VAA), and the holder credential must belong to the worker account. Only then record_worker is sent,
+   * with the VAA tx hash and an expiry (at most ttlDays, at most the credential's own validity).
    */
-  async recordFromPresentation(req: { workerAccount: string; requestJson: unknown; presentationJson: unknown; ttlDays?: number }) {
+  async recordFromPresentation(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult> {
     if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
     const pc = this.policy();
-    const a = await this.opts.v1!.audit({ requestJson: req.requestJson, presentationJson: req.presentationJson });
-    if (!a.ok) return refuse('presentation_refused', 'The presentation was refused by the verifier-side check: ' + a.reason);
-    if (a.holderAccount !== req.workerAccount) refuse('holder_mismatch', 'The presentation was made with a credential of another account than the worker account.');
-    if (!a.residence || !/^[A-Z0-9]{2}$/.test(a.residence)) refuse('no_residence', 'The presentation does not reveal a country of residence.');
-    const now = this.now().getTime();
-    const ttl = (req.ttlDays ?? 90) * 86_400_000;
-    const expiresMs = Math.min(now + ttl, a.validToMs ?? Number.MAX_SAFE_INTEGER);
-    if (expiresMs <= now) refuse('credential_expired', 'The credential is no longer valid.');
-    const tx = await pc.send('record_worker', policyParams.recordWorker({ worker: req.workerAccount, vaaTx: a.vaaTx, expiresMs, residence: a.residence! }).toString('hex'));
-    if (!tx.ok) refuse('policy_refused', `The contract refused record_worker: ${tx.reject ?? 'failed'}.`);
-    return { recordTx: tx.hash, vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const };
+    const mac = checkRequestMac(this.store.macKey('v1-request'), req.workerAccount, req.requestJson, req.requestMac, this.now().getTime());
+    if (!mac.ok) return refuse(mac.code, mac.reason);
+    const id = (mac as { id: string }).id;
+    if (this.store.isV1Used(id) || this.inFlightV1.has(id)) refuse('request_replayed', 'This verification request was already used. Ask for a new one.');
+    this.inFlightV1.add(id);
+    try {
+      const a = await this.opts.v1!.audit({ requestJson: req.requestJson, presentationJson: req.presentationJson });
+      if (!a.ok) return refuse('presentation_refused', 'The presentation was refused by the verifier-side check: ' + a.reason);
+      // from here a VAA exists on chain for this request: it can never be presented again
+      this.store.consumeV1(id, this.now().getTime());
+      if (a.holderAccount !== req.workerAccount) refuse('holder_mismatch', 'The presentation was made with a credential of another account than the worker account.');
+      if (!a.residence || !/^[A-Z0-9]{2}$/.test(a.residence)) refuse('no_residence', 'The presentation does not reveal a country of residence.');
+      const now = this.now().getTime();
+      const ttl = (req.ttlDays ?? 90) * 86_400_000;
+      const expiresMs = Math.min(now + ttl, a.validToMs ?? Number.MAX_SAFE_INTEGER);
+      if (expiresMs <= now) refuse('credential_expired', 'The credential is no longer valid.');
+      const tx = await pc.send('record_worker', policyParams.recordWorker({ worker: req.workerAccount, vaaTx: a.vaaTx, expiresMs, residence: a.residence! }).toString('hex'));
+      if (!tx.ok) refuse('policy_refused', `The contract refused record_worker: ${tx.reject ?? 'failed'}.`);
+      return { recordTx: tx.hash, vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const };
+    } finally { this.inFlightV1.delete(id); }
   }
 
   async attest(req: AttestRequest): Promise<AttestResult> {
