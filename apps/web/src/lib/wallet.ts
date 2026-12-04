@@ -65,3 +65,18 @@ export async function verifyWithConcordium(account: string, post: (path: string,
   if (sent.body?.refused) return { status: 'refused', code: String(sent.body.error), message: String(sent.body.message), vraTx: req.body.vraTx };
   return { status: 'error', message: String(sent.body?.message ?? `HTTP ${sent.status}`) };
 }
+
+/**
+ * The worker's own contract calls (accept, submit_proof) in the Concordium Browser Wallet: QHands' sponsor has already signed this exact
+ * transaction (it pays the fee); the wallet shows it, adds the worker's signature and submits it. Returns the transaction hash.
+ */
+export async function sendSponsoredWithWallet(account: string, txJson: string): Promise<string> {
+  const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers');
+  const { Transaction } = await import('@concordium/web-sdk');
+  const provider: any = await detectConcordiumProvider(3000);
+  const signable = Transaction.fromJSONString(txJson, Transaction.signableFromJSON as never);
+  return provider.sendSponsoredTransaction(account, signable);
+}
+export async function walletPresent(): Promise<boolean> {
+  try { const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers'); await detectConcordiumProvider(1500); return true; } catch { return false; }
+}

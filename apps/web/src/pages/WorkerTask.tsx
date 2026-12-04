@@ -8,6 +8,7 @@ import { eudemo, timeLeft, short, EXPLORER_ACCOUNT } from '../lib/format';
 import { getCreds, getWorkerAccount, putCreds } from '../lib/worker';
 import { loadOrCreateWorkerKey, sealPhoto, signDigest } from '../lib/crypto';
 import { verifyBeforeSign, type Pending } from '../lib/verifySign';
+import { sendSponsoredWithWallet, walletPresent } from '../lib/wallet';
 import { TaskState, nextAction } from '../components/TaskState';
 import { Capture, type Captured } from '../components/Capture';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
@@ -37,7 +38,7 @@ export default function WorkerTask() {
   // signing loop: only for the two requests a worker ever signs, and only after verifying each one
   const busySign = useRef(false); const seen = useRef(new Set<string>());
   useEffect(() => {
-    if (!t || !creds || !['accepted', 'approved'].includes(t.status) || refusal) return;
+    if (!t || !creds || !['accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(t.status) || refusal) return;
     const key = loadOrCreateWorkerKey();
     const tick = async () => {
       if (busySign.current) return; busySign.current = true;
@@ -48,6 +49,20 @@ export default function WorkerTask() {
           const v = await verifyBeforeSign(p, { myPub: key.pub, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount });
           if (!v.ok) { setRefusal(`I refused to sign "${p.kind}": ${v.reason}`); return; }
           if (v.note) setNote(v.note); else setNote(`Verified before signing (${v.deep === 'recomputed' ? 'digest recomputed in your browser' : 'fields checked'}).`);
+          const walletTx = (p as Pending & { walletTx?: string }).walletTx;
+          if (walletTx && await walletPresent()) {
+            // your own account sends this contract call: the Concordium Wallet asks you to sign it; the fee is sponsored
+            seen.current.add(tag);
+            setNote(`Approve "${p.kind === 'policy_accept' ? 'accept' : 'submit proof'}" in your Concordium Wallet (fee covered by QHands)…`);
+            try {
+              const txHash = await sendSponsoredWithWallet(creds.workerAccount, walletTx);
+              setNote('Sent from your wallet. Waiting for the contract to decide on chain…');
+              await api(`/tasks/${id}/wallet-sent`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { actionId: p.actionId, txHash } });
+              setNote(`The contract accepted your transaction: https://ccdexplorer.io/testnet/transaction/${txHash}`);
+            } catch (e) { setNote(`Wallet step not completed: ${(e as Error)?.message ?? String(e)}. Reload the page to try again.`); }
+            qc.invalidateQueries({ queryKey: ['task', id] }); continue;
+          }
+          if (p.kind.startsWith('policy_')) continue; // a contract call from your account needs the Concordium Wallet
           await api(`/tasks/${id}/signatures`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { role: 'worker', actionId: p.actionId, signature: signDigest(p.digest, key.secret) } });
           seen.current.add(tag); qc.invalidateQueries({ queryKey: ['task', id] });
         }

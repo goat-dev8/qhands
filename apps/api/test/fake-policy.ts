@@ -1,3 +1,4 @@
+import { CURRENT_POLICY_INSTANCE } from '@qhands/chain';
 import { createHash, randomBytes } from 'node:crypto';
 import * as sdk from '@concordium/web-sdk';
 import { verifyKeySig, policyCallDigest, decodePolicyParam, type PolicyCallParams, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead } from '@qhands/chain';
@@ -81,7 +82,7 @@ export class FakePolicy implements PolicyPort, PolicyClient {
 
   private record(sender: string, method: string, paramHex: string, ok: boolean, reject: string | null, events: string[]): PolicyTx {
     const hash = createHash('sha256').update(method + paramHex + ++this.nonce + randomBytes(4).toString('hex')).digest('hex');
-    const tx: PolicyTx = { hash, explorer: '', ok, reject, sender, method, paramHex, events, costMicro: '0', sponsorCostMicro: '0', ms: 1 };
+    const tx: PolicyTx = { hash, explorer: '', ok, reject, sender, method, paramHex, events, costMicro: '0', sponsorCostMicro: '0', ms: 1, contract: ok ? (this.contractOverride ?? CURRENT_POLICY_INSTANCE) : null };
     this.txs.set(hash, tx); this.calls.push({ method, sender, ok, reject }); return tx;
   }
   async submit(p: PolicyCallParams, sig: string, digest: string): Promise<PolicyTx> {
@@ -100,6 +101,11 @@ export class FakePolicy implements PolicyPort, PolicyClient {
   }
   async viewTask(id: string): Promise<PolicyRead<PolicyTask>> { const t = this.tasks.get(String(id)); return t ? { ok: true, value: { ...t } } : { ok: false, reject: 'TaskNotFound' }; }
   async viewWorker(a: string): Promise<PolicyRead<PolicyWorker>> { const w = this.workers.get(a); return w ? { ok: true, value: { ...w } } : { ok: false, reject: 'WorkerNotFound' }; }
+  contractOverride: string | null = null;
+  /** wallet path: "sponsor-signed" call as JSON; walletSend plays the user's wallet (adds the sender signature and submits) */
+  async sponsorForWallet(p: PolicyCallParams) { return JSON.stringify(p); }
+  walletSend(json: string, over: Partial<PolicyCallParams> = {}): PolicyTx { const p = { ...JSON.parse(json), ...over } as PolicyCallParams; const r = this.run(p.sender, p.method, p.paramHex); return this.record(p.sender, p.method, p.paramHex, r.ok, r.reject, r.events); }
+  async waitTx(h: string) { return this.readTx(h); }
   async readTx(h: string): Promise<PolicyTx> { const t = this.txs.get(h); if (!t) throw new Error('unknown tx'); return t; }
 }
 function decodeAccount(b: Buffer): string { return sdk.AccountAddress.fromBuffer(b as any).address; }

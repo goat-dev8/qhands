@@ -5,7 +5,7 @@ import {
 import { whoIsBehind } from '@qhands/chain';
 import type { FactoryClient } from './factory-client.js';
 import type { ChainPort as CP, RegistryPort as RP, PolicyPort as PP } from './ports.js';
-import { ROLE_CRED, IDENTITY, preparePolicyCall, policyCallDigest, submitPolicyCall, viewTask, viewWorker, readPolicyTx, viewConfig, policyCall, POLICY } from '@qhands/chain';
+import { ROLE_CRED, IDENTITY, preparePolicyCall, policyCallDigest, submitPolicyCall, viewTask, viewWorker, readPolicyTx, viewConfig, policyCall, POLICY, sponsorPolicyCallForWallet, waitPolicyTx } from '@qhands/chain';
 import { fixedSigner } from '@qhands/chain';
 
 /** Registry metadata key that holds sha256 of the agent's ML-DSA-65 public key (Q1). */
@@ -57,7 +57,7 @@ export function createRealPolicy(o: { budget?: SponsorBudget } = {}): PP {
     digest: policyCallDigest,
     submit: (p, sig, digest) => submitPolicyCall(p, [fixedSigner(0, sig, digest)]),
     preflight: async x => { const r = await policyCall.dryRun(x.method, Buffer.from(x.paramHex, 'hex'), x.sender); return { ok: r.ok, reject: r.reject }; },
-    viewTask, viewWorker, readTx: readPolicyTx,
+    viewTask, viewWorker, readTx: readPolicyTx, sponsorForWallet: p => sponsorPolicyCallForWallet(p), waitTx: h => waitPolicyTx(h),
     verifierAccount: async () => (await viewConfig()).verifier,
   };
 }

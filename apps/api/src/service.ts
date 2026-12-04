@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   EXPLORER_TX, KEY_INDEX, fixedSigner, localKeySigner, signDigestHex, verifyKeySig, registryAgeDays, safeErr, formatEUDemo,
   policyParams, approvalDigestHex, attestMemo, taskIdFromEvents, verifyAttestTx, POLICY, DEMO_VAA, withPolicyInstance, CURRENT_POLICY_INSTANCE, POLICY_INSTANCES,
-  type KeySigner, type PreparedEscrow, type TransferParams, type BadgeReport, type PolicyCallParams,
+  type KeySigner, type PreparedEscrow, type TransferParams, type BadgeReport, type PolicyCallParams, type PolicyTx,
 } from '@qhands/chain';
 import {
   hybridSign, hybridVerifyDetailed, envelopeHash, ReceiptSchema, pqKeyHash,
@@ -326,7 +326,12 @@ export class Hands {
     for (const a of this.book.actionsForTask(id)) {
       if (a.state !== 'open' || !a.rolesNeeded.includes(role) || a.sigs[role]) continue;
       const fresh = await this.refreshIfExpired(t, a);
-      out.push({ actionId: fresh.id, kind: fresh.kind, role, digest: fresh.digest, params: JSON.parse(fresh.paramsJson), rolesNeeded: fresh.rolesNeeded, signed: Object.keys(fresh.sigs) });
+      // wallet path for the worker's own contract calls: the same call, sponsor-signed, for sendSponsoredTransaction in the Concordium Browser Wallet
+      let walletTx: string | undefined;
+      if (role === 'worker' && (fresh.kind === 'policy_accept' || fresh.kind === 'policy_submit_proof') && this.policy?.sponsorForWallet) {
+        try { const { call } = JSON.parse(fresh.paramsJson) as { call: PolicyCallParams }; walletTx = await this.policy.sponsorForWallet(call); } catch { /* the signature path still works */ }
+      }
+      out.push({ actionId: fresh.id, kind: fresh.kind, role, digest: fresh.digest, params: JSON.parse(fresh.paramsJson), rolesNeeded: fresh.rolesNeeded, signed: Object.keys(fresh.sigs), ...(walletTx ? { walletTx } : {}) });
     }
     return out;
   }
@@ -367,6 +372,26 @@ export class Hands {
     return { task: this.view(this.task(id)), executed: true, waitingFor: [] as string[] };
   }
 
+  /**
+   * Wallet path: the worker's wallet signed and sent the sponsored call itself. We wait for finalization and accept it only if the chain shows
+   * exactly this call: same sender, same entrypoint, same parameters, on this task's policy instance. The contract's own answer decides.
+   */
+  async walletSent(id: string, secret: string | undefined, body: { actionId: string; txHash: string }) {
+    const b = z.object({ actionId: z.string(), txHash: hex.length(64) }).parse(body);
+    const t = this.task(id); this.requireAuth(t, 'worker', secret);
+    const a = this.book.getAction(b.actionId);
+    if (!a || a.taskId !== id) throw new HandsError('action_not_found', 404, 'No such action for this task.');
+    if (a.state !== 'open') throw new HandsError('action_closed', 409, `Action is ${a.state}.`);
+    if (a.kind !== 'policy_accept' && a.kind !== 'policy_submit_proof') throw new HandsError('wrong_action', 422, 'Only the worker\'s own contract calls can be sent by the wallet.');
+    if (!this.policy?.waitTx) throw new HandsError('wallet_path_unavailable', 501, 'This service cannot read wallet transactions.');
+    const { call } = JSON.parse(a.paramsJson) as { call: PolicyCallParams };
+    const tx = await withPolicyInstance(this.inst(t), () => this.policy!.waitTx!(b.txHash.toLowerCase()));
+    if (tx.sender !== call.sender) throw new HandsError('wallet_tx_mismatch', 422, 'The transaction was not sent by the worker account of this task.');
+    if (tx.ok && (tx.method !== call.method || (tx.paramHex ?? '') !== call.paramHex || tx.contract !== this.inst(t))) throw new HandsError('wallet_tx_mismatch', 422, 'The transaction is not this task\'s contract call.');
+    await this.execute(this.task(id), { ...a, sigs: { ...a.sigs, worker: 'wallet' } }, tx);
+    return { task: this.view(this.task(id)), executed: true, tx: { hash: tx.hash, explorer: tx.explorer, ok: tx.ok, reject: tx.reject } };
+  }
+
   /** The public key that must have produced the signature for this role and action. */
   private async signerPublicKey(t: TaskRow, a: ActionRow, role: Role): Promise<string> {
     if (a.kind === 'fund' || a.kind === 'policy_post' || a.kind === 'policy_accept' || a.kind === 'policy_submit_proof') {
@@ -383,9 +408,9 @@ export class Hands {
   // ------------------------------------------------------------------ execution of fully signed actions
   private ctx(t: TaskRow) { return { agentId: t.agentToken, workerId: t.workerAccount ?? undefined }; }
 
-  private async execute(t: TaskRow, a: ActionRow): Promise<void> {
+  private async execute(t: TaskRow, a: ActionRow, sent?: PolicyTx): Promise<void> {
     try {
-      if (a.kind === 'policy_post' || a.kind === 'policy_accept' || a.kind === 'policy_submit_proof') return await this.execPolicy(t, a);
+      if (a.kind === 'policy_post' || a.kind === 'policy_accept' || a.kind === 'policy_submit_proof') return await this.execPolicy(t, a, sent);
       if (a.kind === 'escrow_deploy') return await this.execDeploy(t, a);
       if (a.kind === 'fund') return await this.execFund(t, a);
       if (a.kind === 'release') return await this.execRelease(t, a);
@@ -400,9 +425,9 @@ export class Hands {
   }
 
   /** Sends a fully signed, sponsored call to the policy contract and records the result. A contract reject closes the action and, for post and accept, the task. */
-  private async execPolicy(t: TaskRow, a: ActionRow) {
+  private async execPolicy(t: TaskRow, a: ActionRow, sent?: PolicyTx) {
     const { call } = JSON.parse(a.paramsJson) as { call: PolicyCallParams };
-    const tx = await this.policy!.submit(call, a.sigs.agent ?? a.sigs.worker!, a.digest);
+    const tx = sent ?? await this.policy!.submit(call, a.sigs.agent ?? a.sigs.worker!, a.digest);
     if (!tx.ok) {
       this.book.updateAction(a.id, { state: 'failed', resultTx: tx.hash, error: `contract rejected: ${tx.reject}` });
       this.log(t.id, 'policy_rejected', { kind: a.kind, reject: tx.reject, tx: tx.hash });

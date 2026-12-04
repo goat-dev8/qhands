@@ -50,6 +50,8 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
     return c.json(await h.submitSignature(c.req.param('id'), role, key(c, role === 'agent' ? 'x-agent-key' : 'x-worker-key'), body));
   });
 
+  app.post('/tasks/:id/wallet-sent', async c => c.json(await h.walletSent(c.req.param('id'), key(c, 'x-worker-key'), (await json(c)) as never)));
+
   app.post('/tasks/:id/proof', async c => c.json(await h.submitProof(c.req.param('id'), key(c, 'x-worker-key'), await json(c)), 201));
   app.get('/tasks/:id/sealed-proof', c => c.json(h.sealedProof(c.req.param('id'), key(c, 'x-agent-key'))));
   app.post('/tasks/:id/approve', async c => c.json(await h.approve(c.req.param('id'), key(c, 'x-agent-key'), await c.req.json().catch(() => ({})) as never)));

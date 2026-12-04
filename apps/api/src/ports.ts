@@ -55,6 +55,10 @@ export interface PolicyPort {
   viewTask(id: string): Promise<PolicyRead<PolicyTask>>;
   viewWorker(account: string): Promise<PolicyRead<PolicyWorker>>;
   readTx(hash: string): Promise<PolicyTx>;
+  /** Wallet path: the call, already signed by the sponsor, as Transaction JSON for the user's wallet (sendSponsoredTransaction). */
+  sponsorForWallet?(p: PolicyCallParams): Promise<string>;
+  /** Waits until a transaction sent by someone else is finalized and reads it. */
+  waitTx?(hash: string): Promise<PolicyTx>;
   /** The account that holds the verifier role of the contract. */
   verifierAccount(): Promise<string>;
 }

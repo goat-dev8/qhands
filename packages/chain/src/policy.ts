@@ -151,6 +151,8 @@ export async function policyCallDigest(p: PolicyCallParams): Promise<string> {
 export interface PolicyTx {
   hash: string; explorer: string; ok: boolean; reject: string | null; sender: string; method: string | null; paramHex: string | null;
   events: string[]; /** decoded Event tags */ costMicro: string; sponsorCostMicro: string; ms: number;
+  /** the policy instance "<index,subindex>" that emitted the update (null when rejected or not a policy update) */
+  contract?: string | null;
 }
 const microOf = (v: any): string => (v == null ? '0' : typeof v === 'object' && v.microCcdAmount !== undefined ? String(v.microCcdAmount) : /^\d+$/.test(String(v)) ? String(v) : '0');
 const addr = (a: any) => String(a?.address ?? a ?? '');
@@ -168,13 +170,28 @@ export async function readPolicyTx(hash: string): Promise<PolicyTx> {
   const evs: string[] = (upd?.events ?? []).map((e: any) => String(e?.hex ?? e));
   const method = upd?.receiveName ? String(upd.receiveName).replace(`${POLICY.name}.`, '') : (rr?.receiveName ? String(rr.receiveName).replace(`${POLICY.name}.`, '') : null);
   const paramHex = upd?.message ? String(upd.message?.hex ?? upd.message) : (rr?.parameter ? String(rr.parameter?.hex ?? rr.parameter) : null);
-  return { hash, explorer: EXPLORER_TX(hash), ok: item.status === 'finalized' && !rr && String(s.type ?? s.transactionType) !== 'failed', reject, sender: addr(s.sender), method, paramHex, events: evs, costMicro: microOf(s.cost), sponsorCostMicro: microOf(s.sponsor?.cost), ms: 0 };
+  return { hash, explorer: EXPLORER_TX(hash), ok: item.status === 'finalized' && !rr && String(s.type ?? s.transactionType) !== 'failed', reject, sender: addr(s.sender), method, paramHex, events: evs, costMicro: microOf(s.cost), sponsorCostMicro: microOf(s.sponsor?.cost), ms: 0, contract: upd ? `<${upd.address.index},${upd.address.subindex}>` : null };
 }
 
 /** The task id announced by a TaskPosted event (tag 3). */
 export function taskIdFromEvents(events: string[]): string | null {
   for (const e of events) { const b = Buffer.from(e, 'hex'); if (b[0] === 3 && b.length >= 9) return b.readBigUInt64LE(1).toString(); }
   return null;
+}
+
+/**
+ * Wallet path: the sponsor signs FIRST and the result goes to the user's Concordium Browser Wallet (sendSponsoredTransaction),
+ * which adds the sender signature and submits. The sponsor only pays the fee of this exact transaction (sender, nonce, expiry, payload).
+ */
+export async function sponsorPolicyCallForWallet(p: PolicyCallParams, cfg: ChainConfig = defaultConfig()): Promise<string> {
+  if (!p.sponsor) throw new Error('the call is not sponsored');
+  const signed = await sdk.Transaction.sponsor(buildPolicyCall(p) as any, sponsorSigner(cfg));
+  return sdk.Transaction.toJSONString(signed as any);
+}
+/** Waits for a transaction someone else sent (e.g. the user's wallet), then reads it like readPolicyTx. */
+export async function waitPolicyTx(hash: string, timeoutMs = 120_000): Promise<PolicyTx> {
+  await getClient().waitForTransactionFinalization(sdk.TransactionHash.fromHexString(hash), timeoutMs);
+  return readPolicyTx(hash);
 }
 
 /** Signs (sender keys, plus the sponsor when the call is sponsored), sends, waits for finalization and reads the outcome. A contract reject is returned (ok=false, reject=name), not thrown. */
