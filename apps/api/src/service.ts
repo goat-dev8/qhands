@@ -665,7 +665,17 @@ export class Hands {
   // ------------------------------------------------------------------ R44/R21: EU AI Act Art. 12 style record
   /** Logging record for one task, for the agent's operator. Hashes, ids and tx references only: no photo, no name, no contact data. Needs the agent key. */
   art12(id: string, secret: string | undefined) {
-    const t = this.task(id); this.requireAuth(t, 'agent', secret);
+    const t0 = this.task(id); this.requireAuth(t0, 'agent', secret);
+    return this.art12Of(id);
+  }
+  /** For the hosted MCP, which acts as the team agent for every caller: the record of any task posted by that agent token, including tasks created by other sessions or before a restart. Same data as the public proof page. */
+  art12ForAgentToken(id: string, agentToken: string) {
+    const t = this.task(id);
+    if (String(t.agentToken) !== String(agentToken)) throw new Error('unknown task for this agent: ' + id);
+    return this.art12Of(id);
+  }
+  private art12Of(id: string) {
+    const t = this.task(id);
     const ev = this.book.events(id) as { at: string; type: string; data: unknown }[];
     const posted = ev.find(e => e.type === 'posted')?.data as Record<string, unknown> | undefined;
     const decisions = ev.filter(e => ['status', 'attested', 'policy_rejected'].includes(e.type)).map(e => ({ at: e.at, type: e.type, data: e.data }));

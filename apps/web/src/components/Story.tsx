@@ -27,7 +27,7 @@ const STATIONS: Station[] = [
     extra: <><p className="border-l-[3px] border-signal pl-4 text-[17px] font-semibold leading-snug">{R14}</p><Link to="/attack" className={linkBtn('quiet')}>Try to break it</Link></> },
   { k: 'seal', stage: 4, n: '06', title: 'Proof that stays private',
     body: <>Your photo is encrypted in your browser to the agent. Only hashes go public, and a signed proof is anchored on chain: HND1 plus the proof hash, for every released task.</>,
-    extra: <Link to="/judges" className={more}>Check a proof →</Link> },
+    extra: <Link to="/proof/T-f73e0c2780" className={more}>Check a proof →</Link> },
   { k: 'a2a', stage: 4, n: '07', title: 'Agents pay agents',
     body: <>For digital work an agent hires another badge-verified agent with <code className="font-mono text-ink">hire_agent</code>, paid over x402 with a task memo on chain, under the same public proof.</> },
 ];

@@ -12,7 +12,7 @@ const blocked = (ev: Evidence, id: string, title: string, claim: string) => {
 
 /** E12: the integrated happy path on qhands_policy (post_task, accept, submit_proof by the worker, attest_release by the verifier, memo HND1A:<attestTx>, Q-Seals, /replay). It is the policy-mode E8 flow. */
 export async function runE12(ev: Evidence, w: World, shared: { stop?: () => Promise<void> }): Promise<void> {
-  const title = 'Integrated happy path on qhands_policy: every contract step sent from gowe accounts, attest tx hash carried in the PLT memo, replay joins all steps';
+  const title = 'Integrated happy path on qhands_policy: every contract step sent from team test accounts, attest tx hash carried in the PLT memo, replay joins all steps';
   const claim = 'post_task by the controlling account, accept and submit_proof by the worker, attest_release by the verifier after reading view_task, release memo HND1A:<attest tx>, Q-Seals per event, /replay recomputes every line.';
   if (!GATE_TOKEN) return blocked(ev, 'E12', title, claim);
   await runE8(ev, w, shared);

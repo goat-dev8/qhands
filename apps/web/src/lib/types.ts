@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const link = z.object({ hash: z.string(), explorer: z.string() }).nullable();
 export const TaskSchema = z.object({
-  id: z.string(), status: z.string(), agentToken: z.string(), agentAccount: z.string(), ownerAccount: z.string(), question: z.string(),
+  id: z.string(), status: z.string(), displayStatus: z.string().optional(), agentToken: z.string(), agentAccount: z.string(), ownerAccount: z.string(), question: z.string(),
   place: z.object({ lat: z.number(), lon: z.number(), label: z.string() }), radiusM: z.number(), wageMicro: z.string(), wage: z.string(), deadline: z.string(),
   worker: z.string().nullable(), nonceWord: z.string().nullable(), escrowAccount: z.string().nullable(),
   txs: z.object({ deploy: link, fund: link, release: link, refund: link, anchor: link }),

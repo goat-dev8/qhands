@@ -40,7 +40,7 @@ export async function buildServer(o: Parameters<typeof createRuntime>[0] = {}) {
   if (deps.demoDisabledReason) console.log('demo disabled:', deps.demoDisabledReason);
   rt.app = createApp(rt.hands, deps);
   if (state) rt.app = withStateFlush(rt.app, state.sync);
-  return { ...rt, state };
+  return { ...rt, state, demo: deps.demo };
 }
 
 export async function startServer(port = Number(process.env.PORT ?? 8787), o: Parameters<typeof createRuntime>[0] = {}) {

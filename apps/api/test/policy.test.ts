@@ -156,6 +156,17 @@ describe('policy mode: the contract is the source of truth', () => {
     await expect(r.vf.core.attest({ taskId: id, policyTaskId: '1', kind: 'release', reason: 'approved' })).rejects.toMatchObject({ code: 'no_agent_approval' });
   });
 
+  it('release re-checks the worker identity record at release time: an expired or missing record is refused before any attest', async () => {
+    const r = new PRig(); const id = await r.toSubmitted();
+    const [acct, rec] = [...(r.policy as any).workers.entries()][0];
+    (r.policy as any).workers.set(acct, { ...rec, expiresMs: 1 });
+    await expect(r.vf.core.attest({ taskId: id, policyTaskId: '1', kind: 'release', reason: 'approved' })).rejects.toMatchObject({ code: 'worker_record_expired' });
+    (r.policy as any).workers.set(acct, { ...rec, residence: 'XX' });
+    await expect(r.vf.core.attest({ taskId: id, policyTaskId: '1', kind: 'release', reason: 'approved' })).rejects.toMatchObject({ code: expect.stringMatching(/worker_residence_mismatch|no_agent_approval/) });
+    (r.policy as any).workers.delete(acct);
+    await expect(r.vf.core.attest({ taskId: id, policyTaskId: '1', kind: 'release', reason: 'approved' })).rejects.toMatchObject({ code: 'worker_record_missing' });
+  });
+
   it('no-show: refund attested only after deadline + 24 h, memo carries the attest, agent gets the wage back', async () => {
     const r = new PRig(); const id = await r.toFunded({ hours: 1 });
     r.offsetMs = 3 * 3600_000; expect(await r.hands.sweepTimeouts()).toEqual([]); // past the deadline but inside the 24 h grace: the contract would refuse

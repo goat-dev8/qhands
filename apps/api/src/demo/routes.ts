@@ -56,7 +56,7 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
     // the decimal registry token id, or the badge address (base58) that Concordium shows for it
     const token = /^\d{1,18}$/.test(raw) ? raw : tokenFromAddress(raw);
     if (!token) throw new HandsError('bad_request', 400, 'Use the decimal registry token id (for example 1716) or the badge address of a token in the registry <12802,0>.');
-    const tasks = h.book.listTasks({ agentToken: token }).reverse().map(t => h.view(t));
+    const tasks = h.book.listTasks({ agentToken: token }).reverse().map(t => ({ ...h.view(t), ...(t.status === 'posted' && Date.parse(t.deadline) <= Date.now() ? { displayStatus: 'expired, never accepted (not open any more)' } : {}) }));
     return c.json({ agentToken: token, tasks, note: 'Public view of this agent\'s task records. No counts or ratings are shown: QHands shows identity facts, not reputation. The sealed photos are readable only with the owner key file.' });
   });
   app.get('/worker/:account', async c => {

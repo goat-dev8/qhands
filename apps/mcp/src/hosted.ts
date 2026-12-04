@@ -24,6 +24,9 @@ async function main() {
   // the MCP agent talks to this same process over loopback
   const http = new HandsHttp(`http://127.0.0.1:${port}`);
   const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, key) });
+  // art12_record for every hosted task of this agent (the MCP keeps agent keys only for tasks it posted itself, in memory)
+  const art12Own = agent.art12.bind(agent);
+  (agent as { art12: typeof agent.art12 }).art12 = async (id: string) => { try { return await art12Own(id); } catch (e) { if (!/unknown task for this agent/.test(String((e as Error).message))) throw e; return built.hands.art12ForAgentToken(id, token) as never; } };
   // hire_agent on the hosted MCP: 1716 pays other badge-verified agents over x402. Testnet spend guard: price cap and a daily count.
   const owner = await roleAddress('owner');
   const capPerHire = BigInt(process.env.QHANDS_HOSTED_A2A_MAX_MICRO ?? '200000'), perDay = Number(process.env.QHANDS_HOSTED_A2A_PER_DAY ?? '40');
@@ -37,6 +40,15 @@ async function main() {
   const ledger = new ConsentLedger(resolve(defaultConfig().dataDir, 'consent-ledger.json'));
   const payer = { token, fundingAccount: account, fundingSigners: [roleSigner('agent')], ownerAccount: owner, control: { scheme: 'concordium-account' as const, account: owner, signers: [roleSigner('owner')] } };
   const mcp = createMcpHandler({ agent, http, a2a: { payer, hire: guardedHire }, consent: { ownerAccount: owner, ledger } });
+  // the human loop uses the agent loop: before approving, the hirer agent pays 1722 over x402 to check the proof photo's hash
+  if (process.env.WORKER_TOKEN) {
+    const workerEndpoint = `${process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com'}/x402/worker`;
+    built.demo?.setProofCheck(async ({ url, sha256 }) => {
+      const r = await guardedHire(payer, { endpoint: workerEndpoint, workerToken: process.env.WORKER_TOKEN!, task: { url, expectedSha256: sha256 }, maxPriceMicro: capPerHire, deadline: new Date(Date.now() + 10 * 60_000).toISOString(), consentLedger: ledger });
+      if (r.status !== 'paid') return { status: 'unavailable', reason: r.status === 'refused' ? `${r.stage}/${r.code}: ${r.reason}` : 'owner consent needed' };
+      return { status: 'paid', tx: r.payment.tx, explorer: r.payment.explorer, match: (r.response as { match?: boolean } | undefined)?.match === true, attestationOk: r.attestation.signatureOk, payTo: r.payment.payTo, amountMicro: r.payment.amountMicro };
+    });
+  }
   const rest = getRequestListener(built.app.fetch);
   const x402 = await mountX402({ token, demo: (app, workerOn) => { if (workerOn && process.env.WORKER_TOKEN) mountA2aDemo(app, { payer, hire: guardedHire, ledger, endpoint: `${process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com'}/x402/worker`, workerToken: process.env.WORKER_TOKEN, perDay: Number(process.env.QHANDS_DEMO_A2A_PER_DAY ?? '40'), maxPriceMicro: capPerHire }); } });
   console.log('x402', JSON.stringify(x402.status));

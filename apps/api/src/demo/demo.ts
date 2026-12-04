@@ -11,10 +11,10 @@ import { WorkerSide } from '../worker-client.js';
 /** Labelled team accounts used by the no-wallet demo. Never presented as outside users. */
 export interface DemoTeam { agentToken: string; agentAccount: string; workerAccount: string; signFunding: (digestHex: string) => Promise<string>; /** control proof and tx signing of the registry owner account */ control?: ConstructorParameters<typeof AgentSide>[1]['control']; hybridKeys?: ConstructorParameters<typeof AgentSide>[1]['hybridKeys']; /** worker ACCOUNT key (signs accept / submit_proof on the policy contract) */ workerAccountKey?: string }
 
-export type StepKey = 'hire' | 'who' | 'accept' | 'escrow' | 'locked' | 'proof' | 'approve' | 'release' | 'anchor' | 'replay';
+export type StepKey = 'hire' | 'who' | 'accept' | 'escrow' | 'locked' | 'proof' | 'verify' | 'approve' | 'release' | 'anchor' | 'replay';
 export const STEP_LABELS: Record<StepKey, string> = {
   hire: 'Agent hires a human', who: "Check who's behind the agent", accept: 'Worker accepts', escrow: 'Escrow account created (4 keys, threshold 3)',
-  locked: 'Wage locked in escrow', proof: 'Live proof sealed to the agent', approve: 'Agent opens the proof and approves', release: 'Wage released (verifier A + B + worker)',
+  locked: 'Wage locked in escrow', proof: 'Live proof sealed to the agent', verify: 'Agent pays agent 1722 over x402 to check the photo hash', approve: 'Agent opens the proof and approves', release: 'Wage released (verifier A + B + worker)',
   anchor: 'Signed receipt anchored on chain', replay: 'Replay: every check recomputed from the chain',
 };
 export const STEP_ORDER = Object.keys(STEP_LABELS) as StepKey[];
@@ -32,6 +32,10 @@ export const DEMO_PLACE = { lat: 55.6761, lon: 12.5683, label: 'Test place (fixe
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const hex = (u: Uint8Array) => Buffer.from(u).toString('hex');
 
+/** The hirer agent pays a second agent (over x402) to check the proof photo's hash before approving. Wired by the hosted entry, which holds the payer. */
+export type ProofCheck = (i: { url: string; sha256: string; taskId: string }) => Promise<{ status: 'paid'; tx: string; explorer: string; match: boolean; attestationOk: boolean; payTo: string; amountMicro: string } | { status: 'unavailable'; reason: string }>;
+export const PUBLIC_DEMO_PHOTO = 'https://qhands.vercel.app/demo/proof-photo.png';
+
 export interface DemoOpts { dailyLimit?: number; photoPath?: string; pollMs?: number; now?: () => Date; verifyEscrow?: ConstructorParameters<typeof AgentSide>[2] }
 
 /** Runs the full loop against whatever chain the Hands instance is wired to, with the labelled team agent and worker. */
@@ -41,6 +45,8 @@ export class DemoService {
   private activeJobId: string | null = null;
   private http: HandsHttp;
   private pollMs: number; private photoPath: string; private now: () => Date;
+  private proofCheck?: ProofCheck;
+  setProofCheck(f: ProofCheck) { this.proofCheck = f; }
   private autopilots = new Map<string, { stop: () => void }>();
 
   constructor(readonly hands: Hands, readonly team: DemoTeam, private o: DemoOpts = {}) {
@@ -148,6 +154,17 @@ export class DemoService {
         const t = await view();
         const r = await worker.submitProof(photo, kemHex, { capturedAt: this.now().toISOString(), lat: DEMO_PLACE.lat + 0.0001, lon: DEMO_PLACE.lon, dwellSeconds: 60, nonceWord: t.nonceWord });
         s.detail = `Photo encrypted in the worker client to the agent. Only hashes are public: ${r.task.proof.plaintextSha256.slice(0, 12)}… / ${r.task.proof.ciphertextSha256.slice(0, 12)}…. Nonce, radius and dwell checks passed.`;
+      });
+      await run('verify', async s => {
+        const { photo: opened } = await agent.openProof(taskId);
+        const sha = sha256hex(opened);
+        if (!this.proofCheck) { s.detail = 'Not run: this server has no paying agent wired. The approval does not depend on this step.'; return; }
+        const r = await this.proofCheck({ url: PUBLIC_DEMO_PHOTO, sha256: sha, taskId }).catch(e => ({ status: 'unavailable' as const, reason: safeErr(e) }));
+        if (r.status !== 'paid') { s.detail = `Not run: ${r.reason}. The approval does not depend on this step (testnet spend guard).`; return; }
+        s.tx = link(r.tx);
+        s.data = { payTo: r.payTo, amountMicro: r.amountMicro, match: r.match, attestationOk: r.attestationOk };
+        if (!r.match || !r.attestationOk) throw new Error(`agent 1722 answered match=${r.match}, signature ok=${r.attestationOk}: the agent does not approve`);
+        s.detail = `Agent 1716 paid agent 1722 ${Number(r.amountMicro) / 1e6} EUDemo over x402. 1722 fetched the public demo photo, hashed it and signed (Ed25519 + ML-DSA-65) that sha256 ${sha.slice(0, 12)}… equals the sealed proof photo. This run uses the fixed demo photo; real workers' photos stay sealed.`;
       });
       await run('approve', async s => {
         const { photo: opened } = await agent.openProof(taskId);

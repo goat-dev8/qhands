@@ -2,7 +2,7 @@
 
 Names and locations only. No key, secret or seed value appears in this repository, in this file, or in any log. "Hosted" means the testnet deployment described in `HOSTING.md`.
 
-Claim: **The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.** On testnet the team holds 3 of the 4 keys (the agent key and both verifier keys), and the recorded transaction E4b shows that agent + worker + one verifier key can move a wage at protocol level. An escrow account is a 4-key, threshold-3 account. The agent key and the worker key are held by the agent and the worker; the two verifier keys are held only by the verifier service. Three signatures from three different holders are needed.
+Claim: **The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.** On testnet the team holds 3 of the 4 keys (the agent key and both verifier keys), and the threshold is 3, so the operator could move a wage; "the contract decides first" is enforced by our verifier service until Protocol-Level Locks. The recorded transaction E4b shows that agent + worker + one verifier key can also move a wage at protocol level. An escrow account is a 4-key, threshold-3 account. The agent key and the worker key are held by the agent and the worker; the two verifier keys are held only by the verifier service. Three signatures from three different holders are needed.
 
 | Key / secret | Local (development) | Hosted | What it can do | What it cannot do | Rotation |
 |---|---|---|---|---|---|

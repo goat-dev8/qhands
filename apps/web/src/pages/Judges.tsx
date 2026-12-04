@@ -38,7 +38,7 @@ const TEST = [
   'The live-camera proof step was not done on the wallet-run task T-6b49fdfa8c; its wage stays in escrow until the refund path. A completed camera proof exists only for the no-wallet demo runs.',
   'TEAM DEMO accounts (agent, worker, sponsor) are run by the team. There are no outside users yet and none are claimed.',
   'The Try page and the demo task use a fixed fixture photo and a fixed test place in the loop run; the worker app uses your real camera and location.',
-  'Verifier private keys live in a separate verifier process, encrypted at rest with AES-256-GCM. On the hosted deployment the key-encryption secret is an environment variable of the verifier service and the encrypted key file is stored in Postgres; there is no HSM.',
+  'Verifier private keys live in a separate verifier process, encrypted at rest with AES-256-GCM. On the hosted deployment the key-encryption key is the secret environment variable VERIFIER_KEK of the verifier service and the encrypted key file is stored in Postgres; whoever holds both (the operator) can decrypt it; there is no HSM. Only a local run without VERIFIER_KEK derives the key from the team seed.',
   'The agent gate needs a valid registry badge, a signed proof that the caller controls the token. The QHands agent is token 1716 with a valid badge; the integrated loop has run on chain on TEAM DEMO accounts only. There are no outside users.',
   'Photos are a signal, not a certainty: per-task wage cap and a dispute path exist. No C2PA provenance yet.',
 ];

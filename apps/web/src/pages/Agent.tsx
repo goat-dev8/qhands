@@ -61,7 +61,7 @@ function TaskRow({ t, kit }: { t: Task; kit: Kit | null }) {
   };
   return (
     <Card>
-      <div className="flex flex-wrap items-center gap-2"><span className="hash font-semibold">{t.id}</span><Tag kind={t.status === 'released' ? 'pass' : 'neutral'}>{t.status}</Tag><span className="num text-sm">{eudemo(t.wageMicro)} EUDemo</span><button className="ml-auto min-h-11 font-semibold underline" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Open'}</button></div>
+      <div className="flex flex-wrap items-center gap-2"><span className="hash font-semibold">{t.id}</span><Tag kind={t.status === 'released' ? 'pass' : 'neutral'}>{t.displayStatus ?? t.status}</Tag><span className="num text-sm">{eudemo(t.wageMicro)} EUDemo</span><button className="ml-auto min-h-11 font-semibold underline" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Open'}</button></div>
       <p className="text-sm text-muted">{t.question}</p>
       {open && (
         <div className="mt-3 space-y-3 border-t border-line pt-3 text-sm">

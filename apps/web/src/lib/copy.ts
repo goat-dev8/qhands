@@ -8,4 +8,4 @@ export const plainCopy = (s: string): string =>
 
 /** The one security sentence, used verbatim on every page, plus the honest testnet note. */
 export const ENFORCEMENT = 'The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.';
-export const ENFORCEMENT_NOTE = 'On testnet the team holds 3 of the 4 keys (the agent key and both verifier keys), and the recorded transaction E4b shows that agent + worker + one verifier key can move a wage at protocol level.';
+export const ENFORCEMENT_NOTE = 'On testnet the team holds 3 of the 4 keys (the agent key and both verifier keys), and the threshold is 3, so the operator could move a wage; "the contract decides first" is enforced by our verifier service until Protocol-Level Locks. The recorded transaction E4b shows that agent + worker + one verifier key can also move a wage at protocol level.';

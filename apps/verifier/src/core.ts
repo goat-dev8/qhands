@@ -195,6 +195,12 @@ export class VerifierCore implements VerifierPort {
     const now = this.now().getTime();
     if (req.kind === 'release') {
       if (task.status !== 'ProofSubmitted' || !task.proofHash || !task.worker) refuse('bad_policy_state', `Policy task is ${task.status}; a release needs ProofSubmitted with a worker and a proof hash.`);
+      // the worker's identity record is re-read from the contract at release time: it must still exist, be unexpired and match the task's residence rule
+      const wr = await pc.viewWorker(task.worker!);
+      if (!wr.ok) refuse('worker_record_missing', `No worker record on the policy contract at release time (${wr.reject ?? wr.error ?? 'unreadable'}); nothing was attested.`);
+      const rec = (wr as { ok: true; value: { expiresMs: number; residence: string } }).value;
+      if (rec.expiresMs <= now) refuse('worker_record_expired', 'The worker identity record has expired; the verifier does not attest a release to a worker whose record is no longer valid.');
+      if (task.country && task.country !== '00' && rec.residence !== task.country) refuse('worker_residence_mismatch', `The worker record says residence ${rec.residence}, the task requires ${task.country}; nothing was attested.`);
       if (req.reason === 'approved') {
         const sig = req.approvalSig;
         if (!sig || !verifyKeySig(approvalDigestHex(req.policyTaskId, task.proofHash!), sig, esc!.keys[0])) refuse('no_agent_approval', 'The agent has not signed approval of this exact proof hash (checked against the agent key the escrow holds on chain).');

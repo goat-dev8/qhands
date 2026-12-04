@@ -12,7 +12,7 @@ export const BEATS = [
   'An AI agent can read the web. It has no hands.',
   'It hires a verified human, and you see who is behind it.',
   'The wage is locked first, held by four keys. The agent holds one.',
-  'The contract decides on chain before any key counts.',
+  'The contract decides on chain; our verifiers co-sign only after, until Protocol-Level Locks.',
   'Three keys tie the knot. The wage lands on the human.',
 ] as const;
 const REFUSED = 'Agent key alone: refused. One key, or any pair, moves nothing.';

@@ -41,7 +41,7 @@ const call = async (app: ReturnType<typeof createApp>, method: string, path: str
 const waitDone = async (app: ReturnType<typeof createApp>, id: string) => { for (let i = 0; i < 400; i++) { const r = await call(app, 'GET', `/demo/run/${id}`); if (r.json.job.state !== 'running') return r.json.job; await new Promise(r => setTimeout(r, 25)); } throw new Error('demo run timed out'); };
 
 describe('POST /demo/run (TEAM DEMO full loop, fake chain)', () => {
-  it('runs all ten steps in order, each with a tx link where the chain is involved, and ends with a replay that is all ok', async () => {
+  it('runs all eleven steps in order, each with a tx link where the chain is involved, and ends with a replay that is all ok', async () => {
     const { app } = rig();
     const st = await call(app, 'GET', '/demo/status');
     expect(st.json.limit).toMatchObject({ perDay: 20, leftToday: 20 });
@@ -49,7 +49,7 @@ describe('POST /demo/run (TEAM DEMO full loop, fake chain)', () => {
     expect(r.status).toBe(202);
     const job = await waitDone(app, r.json.jobId);
     expect(job.error).toBeUndefined(); expect(job.state).toBe('done');
-    expect(job.steps.map((s: any) => s.key)).toEqual(['hire', 'who', 'accept', 'escrow', 'locked', 'proof', 'approve', 'release', 'anchor', 'replay']);
+    expect(job.steps.map((s: any) => s.key)).toEqual(['hire', 'who', 'accept', 'escrow', 'locked', 'proof', 'verify', 'approve', 'release', 'anchor', 'replay']);
     expect(job.steps.every((s: any) => s.status === 'done' && typeof s.elapsedMs === 'number')).toBe(true);
     for (const k of ['escrow', 'locked', 'release', 'anchor']) expect(job.steps.find((s: any) => s.key === k).tx.explorer).toMatch(/^https:\/\/ccdexplorer\.io\/testnet\/transaction\/[0-9a-f]{64}$/);
     expect(job.team.label).toBe('TEAM DEMO');

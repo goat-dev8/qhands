@@ -44,6 +44,8 @@ export async function mountX402(o: { token: string; priceMicro?: string; keyFile
   } catch (e) { status.workerAgent = `off: ${safeErr(e)}`; }
   try { o.demo?.(app, status.workerAgent === 'on'); } catch (e) { console.error('a2a demo not mounted', safeErr(e)); }
   app.get('/x402/status', c => c.json(status));
+  // the facilitator URL named in the agent card answers with what it is and how to call it (it was a 404)
+  app.get('/x402/facilitator', c => { const origin = new URL(publicUrl(c.req.url, c.req.header('x-forwarded-proto'))).origin; return c.json({ service: 'QHands x402 facilitator for the Concordium exact scheme (testnet, EUDemo)', operator: 'QHands team', on: status.facilitator === 'on', sponsor: status.sponsor ?? null, endpoints: { supported: `${origin}/x402/facilitator/supported`, verify: `POST ${origin}/x402/facilitator/verify`, settle: `POST ${origin}/x402/facilitator/settle` }, doc: 'https://github.com/goat-dev8/qhands/blob/main/docs/X402_FACILITATOR.md' }); });
   // the bare service URLs answer with a descriptor instead of an error, so anyone opening the endpoint named in a card sees what to call
   for (const [path, key] of [['/x402/agent', 'agentService'], ['/x402/worker', 'workerAgent']] as const) {
     app.get(path, c => { const origin = new URL(publicUrl(c.req.url, c.req.header('x-forwarded-proto'))).origin; return c.json({ service: 'verify-document-hash (x402, paid in EUDemo test tokens)', operator: 'QHands team, testnet only', on: (status as Record<string, string>)[key] === 'on', call: `POST ${origin}${path}/verify-document-hash with { url, expectedSha256 }: HTTP 402 challenge first`, descriptor: `${origin}${path}/.well-known/qhands-agent.json`, health: `${origin}${path}/health` }); });

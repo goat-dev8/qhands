@@ -9,6 +9,9 @@ export interface EvidenceSummary {
   aborted: string[]; others: string[];
 }
 
+/** Recorded evidence says "gowe" in older titles; the product speaks of team test accounts. */
+const neutral = (x: unknown): string => String(x ?? '').replace(/\bgowe\b/gi, 'team');
+
 /** Reads the newest evidence/m1-run-*.json. Read only; nothing is cached across file changes. */
 export class EvidenceStore {
   constructor(private dir: string, private readmePath?: string) {}
@@ -30,7 +33,7 @@ export class EvidenceStore {
     }
     const probes: EvidenceProbe[] = [...byId.values()].map((p: any) => {
       const checks = (p.detail?.checks ?? []) as { pass: boolean }[];
-      return { id: p.id, title: p.title, claim: p.claim, status: p.status, checks: { pass: checks.filter(c => c.pass).length, total: checks.length }, txs: (p.txs ?? []).map((t: any) => ({ label: t.label, hash: t.hash, explorer: EXPLORER_TX(t.hash) })) };
+      return { id: p.id, title: neutral(p.title), claim: neutral(p.claim), status: p.status, checks: { pass: checks.filter(c => c.pass).length, total: checks.length }, txs: (p.txs ?? []).map((t: any) => ({ label: t.label, hash: t.hash, explorer: EXPLORER_TX(t.hash) })) };
     });
     return {
       file: n.file, startedAt: n.json.startedAt, finishedAt: n.json.finishedAt, network: n.json.network,

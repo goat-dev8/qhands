@@ -11,6 +11,7 @@ import { Sk, Source, TxLink, linkBtn } from '../components/ui';
 import { HeroFigure } from '../components/HeroFigure';
 import { useLatest } from '../lib/live';
 import { Story } from '../components/Story';
+import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
 const recordedTask: Task = {
   id: R.taskId, status: 'released', agentToken: R.agentToken, agentAccount: '', ownerAccount: R.owner, question: R.question, place: R.place, radiusM: 300, wageMicro: R.wageMicro, wage: '1.000000 EUDemo (test wage token)',
@@ -94,10 +95,11 @@ export default function Home() {
   const h1 = <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
     className={`display text-[54px] sm:text-[80px] lg:text-[clamp(72px,7vw,112px)]`}>Give any AI agent <span className="text-signal">hands.</span></motion.h1>;
   const sub = <p className="max-w-[40ch] text-[19px] font-semibold leading-snug text-muted sm:text-[21px]">You see who's behind the agent. Your wage is locked before you leave.</p>;
+  const plain = <p className="max-w-[52ch] text-[14.5px] leading-snug text-muted">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>;
   return (
     <div className={gut}>
       <section aria-label="QHands" className="grid items-center gap-x-12 gap-y-8 pb-16 pt-6 lg:min-h-[calc(100dvh-76px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pb-10">
-        <div className="flex flex-col items-start gap-6">{h1}{sub}{CTAS}</div>
+        <div className="flex flex-col items-start gap-6">{h1}{sub}{CTAS}{plain}</div>
         <HeroFigure className="w-full max-w-[720px] justify-self-center" />
       </section>
 
