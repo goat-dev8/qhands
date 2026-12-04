@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { newEdKey, signDigestHex, signControl, localKeySigner, REPO_ROOT } from '@qhands/chain';
+import { newEdKey, signDigestHex, signControl, localKeySigner, REPO_ROOT, tokenAddress } from '@qhands/chain';
 import { generateHybridKeys } from '@qhands/receipt';
 import { Hands, TaskBook, createApp, DevVerifier } from '../src/index.js';
 import { DemoService } from '../src/demo/demo.js';
@@ -132,6 +132,11 @@ describe('read-only endpoints', () => {
     expect(e.json.probes.map((p: any) => p.id)).toEqual(['E4b', 'E3']); expect(e.json.txCount).toBe(1);
     const ag = await call(app, 'GET', '/agents/7002'); expect(ag.json.tasks).toHaveLength(1);
     expect((await call(app, 'GET', '/agents/abc')).status).toBe(400);
+    // the badge address Concordium shows for token 7002 opens the same console; a wrong checksum or another registry does not
+    const addr = tokenAddress(7002);
+    const byAddr = await call(app, 'GET', `/agents/${addr}`); expect(byAddr.status).toBe(200); expect(byAddr.json.agentToken).toBe('7002'); expect(byAddr.json.tasks).toHaveLength(1);
+    expect((await call(app, 'GET', `/agents/${addr.slice(0, -1)}${addr.endsWith('z') ? 'y' : 'z'}`)).status).toBe(400);
+    expect((await call(app, 'GET', `/agents/${tokenAddress(7002, 99999)}`)).status).toBe(400);
     expect((await call(app, 'GET', '/tasks?limit=5')).json.tasks).toHaveLength(1);
     void hands;
   });

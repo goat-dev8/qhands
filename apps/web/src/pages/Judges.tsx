@@ -47,7 +47,7 @@ export default function Judges() {
   const steps: [string, string, React.ReactNode][] = [
     ['Run the full loop without a wallet', '/try', <>Ten steps with a transaction link each, on labelled TEAM DEMO accounts. </>],
     ['Try to break the escrow', '/attack', <>Run all live checks: every single key and every pair is rejected by the node, no funds move.</>],
-    ['Open the evidence run', '', e ? <>Newest run of {e.startedAt.slice(0, 10)}: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions, every hash links to the explorer.</> : <>Reading the evidence…</>],
+    ['Open the evidence run', '', e ? <>Newest run of {(e.startedAt ?? '').slice(0, 10)}: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions, every hash links to the explorer.</> : <>Reading the evidence…</>],
     ['Check a real proof in your browser', '/try', <>Run /try, then open its proof page (or any finished task): both signatures, the hash and the on-chain anchor are rechecked in the tab.</>],
     ['Read the roadmap', '/roadmap', <>Protocol-Level Locks and the post-quantum second witness, both clearly marked as not live.</>],
     ["Read who's behind an agent", '/w', <>Open a task, tap "Who's behind this agent": badge, owner, card hash, age, all read live.</>],

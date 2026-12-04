@@ -1,4 +1,4 @@
-import { safeErr } from '@qhands/chain';
+import { safeErr, checkPayee, readAgent, fetchCard } from '@qhands/chain';
 import { hybridSign, hybridVerifyDetailed, ReceiptSchema, pqKeyHash, type HybridEnvelope } from '@qhands/receipt';
 import type { Hands } from '../service.js';
 import { HandsError } from '../errors.js';
@@ -23,6 +23,7 @@ export const ATTACK_CASES: AttackCase[] = [
   { id: 'out-of-radius', group: 'Refused before the chain', title: 'Photo taken 5.6 km from the place', expect: 'Refused, no transaction built', kind: 'live check', evidenceProbe: 'E8' },
   { id: 'stale-capture', group: 'Refused before the chain', title: 'Old photo, taken before the nonce was issued', expect: 'Refused, no transaction built', kind: 'live check', evidenceProbe: 'E8' },
   { id: 'invalid-agent-badge', group: 'Agent gate', title: 'Agent token with no valid badge (999999)', expect: 'HTTP 403 from POST /tasks, nothing stored', kind: 'live check', note: 'Reads the real CIS-8004 registry <12802,0>.', evidenceProbe: 'E9' },
+  { id: 'payee-not-registry-wallet', group: 'Agent pays agent', title: 'Pay a worker agent at a wallet the registry does not bind to it', expect: 'Refused before any payment: hire_agent pays only the registry payment wallet', kind: 'live check', note: 'Reads agent 1722 from the CIS-8004 registry and its card, then runs the same check hire_agent runs.' },
   { id: 'tampered-receipt', group: 'Receipts', title: 'Receipt with the amount edited after signing', expect: 'Hybrid verification fails', kind: 'live check', evidenceProbe: 'E7' },
   { id: 'three-keys-one-verifier', group: 'Honest design finding', title: 'Agent + worker + ONE verifier key', expect: 'Accepted at protocol level (service policy requires both verifiers)', kind: 'recorded tx', note: 'Not a defence: this documents what the chain alone does NOT enforce.', evidenceProbe: 'E4b' },
   { id: 'release-correct-set', group: 'The positive path', title: 'Verifier A + B + worker release the wage', expect: 'Accepted, worker holds 0 CCD', kind: 'recorded tx', evidenceProbe: 'E5' },
@@ -99,6 +100,26 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
       }
       return done({ pass: false, verdict: 'error', verdictText: safeErr(e), simulated: true, movedFunds: false, source: 'Hands.createTask()' });
     }
+  }
+
+  if (c.id === 'payee-not-registry-wallet') {
+    const token = process.env.WORKER_TOKEN ?? '1722';
+    try {
+      const ag = await readAgent(token);
+      if (!ag.ok || !ag.value?.agentUri) return done({ pass: false, verdict: 'unavailable', verdictText: 'The registry could not be read (retry; this is not a pass).', simulated: true, movedFunds: false, source: 'CIS-8004 <12802,0> read' });
+      const card = JSON.parse((await fetchCard(ag.value.agentUri)).body.toString('utf8')); const regW = ag.value.agentWallet, cardW: string | undefined = card?.payment?.payTo;
+      const ctrl = checkPayee({ registryWallet: regW, cardPayTo: cardW, challengePayTo: cardW }, token);
+      const evil = checkPayee({ registryWallet: regW, cardPayTo: cardW, challengePayTo: '4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1' === regW ? '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A' : '4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1' }, token);
+      const cardLie = checkPayee({ registryWallet: regW, cardPayTo: '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A', challengePayTo: '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A' }, token);
+      const vt = (v: ReturnType<typeof checkPayee>) => v.ok ? 'accepted' : `${v.code}: ${v.reason}`;
+      return done({
+        pass: ctrl.ok && !evil.ok && !cardLie.ok, verdict: evil.ok ? 'accepted (unexpected)' : 'refused', verdictText: vt(cardLie),
+        checks: [{ label: `control: registry wallet ${String(regW).slice(0, 8)}…, card payTo and 402 payTo all equal`, verdictText: vt(ctrl), pass: ctrl.ok },
+          { label: '402 asks for another wallet than the card and registry name', verdictText: vt(evil), pass: !evil.ok },
+          { label: 'card and 402 both name a wallet the registry does not bind to the token', verdictText: vt(cardLie), pass: !cardLie.ok }],
+        simulated: true, movedFunds: false, source: `checkPayee(), the function hire_agent runs, on the live registry record of agent ${token}. No payment is made.`,
+      });
+    } catch (e) { return done({ pass: false, verdict: 'error', verdictText: safeErr(e), simulated: true, movedFunds: false, source: 'checkPayee()' }); }
   }
 
   if (c.id === 'tampered-receipt') {

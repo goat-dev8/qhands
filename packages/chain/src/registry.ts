@@ -34,6 +34,27 @@ export function tokenAddress(token: number | bigint | string, index = Number(REG
   return s;
 }
 
+/** The reverse of tokenAddress: the decimal registry token id of a badge address (base58check), or null when it is not a valid address of this registry. */
+export function tokenFromAddress(address: string, index = Number(REGISTRY.index)): string | null {
+  const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  if (!address || address.length > 64) return null;
+  let n = 0n;
+  for (const ch of address) { const i = A.indexOf(ch); if (i < 0) return null; n = n * 58n + BigInt(i); }
+  let hex = n.toString(16); if (hex.length % 2) hex = '0' + hex;
+  let bytes = Buffer.from(hex, 'hex');
+  const zeros = address.length - address.replace(/^1+/, '').length;
+  bytes = Buffer.concat([Buffer.alloc(zeros), bytes]);
+  if (bytes.length < 5) return null;
+  const payload = bytes.subarray(0, bytes.length - 4), sum = bytes.subarray(bytes.length - 4);
+  const sha = (b: Buffer) => createHash('sha256').update(b).digest();
+  if (!sha(sha(payload)).subarray(0, 4).equals(sum)) return null;
+  let pos = 0; if (payload[pos++] !== 2) return null;
+  const leb = (): number | null => { let v = 0, shift = 0; for (;;) { if (pos >= payload.length || shift > 28) return null; const b = payload[pos++]; v |= (b & 0x7f) << shift; if (!(b & 0x80)) return v; shift += 7; } };
+  const idx = leb(), sub = leb();
+  if (idx !== index || sub !== 0 || payload.length - pos !== 8) return null;
+  return payload.readBigUInt64LE(pos).toString();
+}
+
 export interface AgentRecord {
   tokenId: string; // decimal
   ownerAccount: string;

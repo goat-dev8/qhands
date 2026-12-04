@@ -10,6 +10,7 @@ import { detectWallet, verifyWithConcordium, connectWalletAccount, ensureWalletF
 import { checkReceipt } from '../lib/receipt';
 import { short, EXPLORER_ACCOUNT } from '../lib/format';
 import { Btn, Card, ErrorBox, Flap, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
+import { WalletInstall } from '../components/WalletInstall';
 import type { HybridEnvelope } from '@qhands/receipt';
 
 const Me = z.object({
@@ -53,6 +54,7 @@ export default function WorkerMe() {
       <p className="text-sm text-muted">Real run on Concordium testnet with your own wallet account. Steps 3 to 5 happen on <Link className="underline" to="/w">Tasks near you</Link> and the task page.</p>
       <Card>
         <h2 className="headline text-[21px]">Payout account</h2>
+        {wallet && !wallet.present && <div className="mt-2"><WalletInstall /></div>}
         {account ? <p className="mt-1 text-sm">Wages are paid to <a className="hash underline" href={EXPLORER_ACCOUNT(account)} target="_blank" rel="noreferrer">{short(account, 8, 6)} ↗</a> <button className="ml-2 font-semibold underline" onClick={() => save('')}>change</button></p>
           : <p className="mt-1 text-sm text-muted">No account set. Tasks need an account that can receive the EUDemo test token (allow-listed on testnet).</p>}
         {!account && (
@@ -85,7 +87,7 @@ export default function WorkerMe() {
               {me.data.verification.record && <p className="text-muted">Worker record on chain: audit record <TxLink hash={me.data.verification.record.vaaTx} /></p>}
               {level !== 'V1' && <p className="text-muted">Verify once with Concordium Verify &amp; Access: you prove you are 18 or older and reveal your country of residence. Nothing else leaves your wallet.</p>}
               {level !== 'V1' && (wallet === null ? <Sk className="h-11 w-full" /> : !wallet.present ? (
-                <p className="rounded-xl border border-line p-2 text-muted">No Concordium Browser Wallet in this browser. <a className="underline" href="https://chromewebstore.google.com/detail/concordium-wallet/mnnkpffndmickbiakofclnpoiajlegmg" target="_blank" rel="noreferrer">Install it ↗</a>, switch it to Testnet, create a testnet identity and account, then reload this page.</p>
+                <WalletInstall />
               ) : !wallet.supportsV1 ? (
                 <p className="rounded-xl border border-line p-2 text-muted">{wallet.reason} Update the wallet to 2.9 or newer, then reload.</p>
               ) : (

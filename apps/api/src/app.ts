@@ -7,6 +7,15 @@ import type { Hands } from './service.js';
 import { mountDemoRoutes, type DemoRouteDeps } from './demo/routes.js';
 import { mountConsentRoutes, type ConsentRouteDeps } from './consent-routes.js';
 
+/** The one real Browser Wallet run on production (task T-6b49fdfa8c), every value a testnet transaction at https://ccdexplorer.io/testnet/transaction/<hash>. The live-camera proof step was not done on that task. */
+const WALLET_RUN_EVIDENCE = {
+  task: 'T-6b49fdfa8c', worker: '39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3', workerIs: 'TEAM DEMO account from the team\'s own test identity', cameraProofDone: false,
+  v1RequestAnchor: '543bc1c7fad6554c6324b9d015f79566402ea685e0660c29c4108b8489f5cb0b', auditAnchor: 'c866dd33db92e66cca8dc5fdac5d1c58b28764974a35b7585f36ff53bc1010f7',
+  recordWorker: '48fa93d5655a6a4c36c1fac877ed46495a9ca13aa7cb43b4ba3a2e8e3640f07e', recordWorkerFacts: 'residence US, valid to 2027-03-04',
+  walletSignedSponsoredAccept: 'bbedea410696c5ce15972b70531d4ec650f75ca52bf88ee6884caec0b565d57d', walletSignedSponsoredAcceptFacts: 'worker account holds 0 CCD',
+  escrowFunded: 'f637c33cef10990431e8af0f60b1e5868944535246b1d63dc169c7d1f89df162',
+} as const;
+
 /** HTTP surface. Agent and worker calls carry a per-task key in `x-agent-key` / `x-worker-key` (M1 capability tokens, returned once at post/accept). */
 export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRouteDeps) {
   const app = new Hono();
@@ -21,7 +30,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
   const key = (c: { req: { header(n: string): string | undefined } }, n: 'x-agent-key' | 'x-worker-key' | 'x-arbiter-key') => c.req.header(n);
   const json = async (c: { req: { json(): Promise<unknown> } }) => { try { return await c.req.json(); } catch { throw new HandsError('bad_json', 400, 'Body must be JSON.'); } };
 
-  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Concordium Verify & Access V1 (18+, country of residence); labelled TEAM DEMO records for the no-wallet demo' : 'DEV allow-list (no V1 verifier wired)', hires: ['agent hires a verified human (4-key escrow)', 'agent hires a verified agent (x402)'] }));
+  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Verify & Access V1 (18+, country of residence) is wired. It has run live once, through a real Browser Wallet, on a TEAM DEMO worker account made from the team\'s own test identity (evidence below). The no-wallet demo uses labelled TEAM DEMO records, which are not identity verification. No outside users yet.' : 'DEV allow-list (no V1 verifier wired)', walletRunEvidence: WALLET_RUN_EVIDENCE, hires: ['agent hires a verified human (4-key escrow)', 'agent hires a verified agent (x402)'] }));
 
   app.get('/agent-challenge', c => { const t = c.req.query('agentToken'), a = c.req.query('account'); if (!t || !a) throw new HandsError('bad_request', 400, 'agentToken and account are required.'); return c.json(h.issueChallenge(t, a)); });
   app.post('/tasks', async c => c.json(await h.createTask(await json(c)), 201));

@@ -22,3 +22,4 @@ export * from './state-sync.js';
 export * from './registry-mcp.js';
 export * from './cis8.js';
 export * from './consent.js';
+export * from './payee.js';

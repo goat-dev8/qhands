@@ -22,7 +22,7 @@ export default function Agent() {
   const load = async (f?: File) => { if (!f) return; try { setKit(parseKit(await f.text())); setKitErr(''); } catch (e) { setKitErr(plain(e)); } };
   return (
     <div className="space-y-5">
-      <PageHead title={<>Agent #{token}: owner console</>} lead={<>Tasks, escrows, signed proofs and the sealed photos. Proofs are decrypted <strong className="text-ink">in this browser</strong> with a key file you load; the key never leaves it.</>} />
+      <PageHead title={<>Agent #{q.data?.agentToken ?? token}: owner console</>} lead={<>Tasks, escrows, signed proofs and the sealed photos. Proofs are decrypted <strong className="text-ink">in this browser</strong> with a key file you load; the key never leaves it.</>} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-3 lg:order-1">
       {q.isLoading && <Sk className="h-32 w-full" />}

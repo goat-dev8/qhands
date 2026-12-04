@@ -7,7 +7,7 @@ import { Btn, Card, ErrorBox, Mono, SectionTitle, Tag, TxLink } from './ui';
 import { StepTimeline } from './StepTimeline';
 
 const KEY = 'hands.try.a2a';
-const Status = z.object({ team: z.object({ payerToken: z.string(), workerToken: z.string(), endpoint: z.string(), operatedBy: z.string() }), limit: z.object({ perDay: z.number(), leftToday: z.number() }) });
+const Status = z.object({ team: z.object({ payerToken: z.string(), workerToken: z.string(), endpoint: z.string(), operatedBy: z.string() }), limit: z.object({ perDay: z.number(), leftToday: z.number() }), recent: z.array(z.object({ jobId: z.string(), state: z.string(), startedAt: z.string(), elapsedMs: z.number().optional(), tx: z.string().optional() })).optional() });
 const Result = z.object({ tx: z.string(), amountMicro: z.string(), memo: z.string(), readbackOk: z.boolean(), payTo: z.string(), response: z.record(z.unknown()).optional(), attestation: z.object({ signatureOk: z.boolean() }).passthrough() }).passthrough();
 const JobOut = z.object({ job: z.object({ id: z.string(), state: z.enum(['running', 'done', 'failed']), elapsedMs: z.number().optional(), steps: z.array(StepSchema), error: z.string().optional(), result: Result.optional() }) });
 
@@ -52,6 +52,10 @@ export function AgentHireTrack() {
             )}
           </div>
         </div>
+      )}
+      {status.data?.recent && status.data.recent.length > 0 && (
+        <section className="mt-6" aria-label="Recent agent-hires-agent runs"><h3 className="headline mb-2 text-xl">Recent agent-hires-agent runs</h3>
+          <ul className="divide-y divide-line border-y border-line text-sm">{status.data.recent.map(r => <li key={r.jobId} className="flex flex-wrap items-center gap-2 py-2.5"><Tag kind={r.state === 'done' ? 'pass' : 'fail'}>{r.state}</Tag><Mono>{r.jobId}</Mono>{r.tx && <TxLink hash={r.tx} label="payment" />}<span className="text-muted">{new Date(r.startedAt).toLocaleString()}{r.elapsedMs ? ` (${(r.elapsedMs / 1000).toFixed(1)} s)` : ''}</span></li>)}</ul></section>
       )}
     </Card>
   );

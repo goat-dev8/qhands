@@ -23,7 +23,12 @@ export class EvidenceStore {
     const n = this.newest();
     const all = existsSync(this.dir) ? readdirSync(this.dir).filter(f => f.endsWith('.json')) : [];
     if (!n) return { file: null, probes: [], txCount: 0, aborted: all.filter(f => f.startsWith('aborted')), others: [] };
-    const probes: EvidenceProbe[] = (n.json.probes ?? []).map((p: any) => {
+    // probes were run in separate m1-run files: merge them, the newest file wins per probe id
+    const byId = new Map<string, any>();
+    for (const f of readdirSync(this.dir).filter(x => /^m1-run-.*\.json$/.test(x)).sort()) {
+      try { for (const p of JSON.parse(readFileSync(resolve(this.dir, f), 'utf8')).probes ?? []) byId.set(p.id, p); } catch { /* skip an unreadable file */ }
+    }
+    const probes: EvidenceProbe[] = [...byId.values()].map((p: any) => {
       const checks = (p.detail?.checks ?? []) as { pass: boolean }[];
       return { id: p.id, title: p.title, claim: p.claim, status: p.status, checks: { pass: checks.filter(c => c.pass).length, total: checks.length }, txs: (p.txs ?? []).map((t: any) => ({ label: t.label, hash: t.hash, explorer: EXPLORER_TX(t.hash) })) };
     });

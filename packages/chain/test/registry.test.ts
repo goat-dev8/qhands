@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { decodeAgentOf, deriveBadge, tokenAddress, registryAgeDays, tokenIdBytes, type AgentRecord } from '../src/registry.js';
+import { decodeAgentOf, deriveBadge, tokenAddress, tokenFromAddress, registryAgeDays, tokenIdBytes, type AgentRecord } from '../src/registry.js';
 import { BADGE_EXTENSION_URI } from '../src/registry.js';
 
 // Recorded real responses of the official registry <12802,0> for two public third-party tokens (1 and 8) and an unregistered one. Cards are synthetic.
@@ -50,4 +50,14 @@ describe('badge derivation (synthetic cards)', () => {
   it('UNKNOWN when the card fetch threw (network error)', () => { expect(deriveBadge('7001', a, { error: 'ECONNRESET' }).state).toBe('unknown'); });
   it('invalid when the card URL is a definite 404', () => { expect(deriveBadge('7001', a, { status: 404, body: Buffer.from('nope') }).state).toBe('invalid'); });
   it('registry age in days', () => { expect(registryAgeDays(a, Date.parse('2026-12-03T12:00:00Z'))).toBe(8); });
+});
+
+describe('tokenFromAddress', () => {
+  it('reverses tokenAddress for the registry and refuses a bad checksum, another registry and junk', () => {
+    for (const t of ['0', '1', '1716', '1722', '18446744073709551615']) expect(tokenFromAddress(tokenAddress(t))).toBe(t);
+    expect(tokenFromAddress('JyP9XHSN14FyNf5JMmunJ')).toBe('1716');
+    const a = tokenAddress(1716); expect(tokenFromAddress(a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'))).toBeNull();
+    expect(tokenFromAddress(tokenAddress(1716, 99999))).toBeNull();
+    expect(tokenFromAddress('0OIl')).toBeNull(); expect(tokenFromAddress('')).toBeNull(); expect(tokenFromAddress('abc')).toBeNull();
+  });
 });

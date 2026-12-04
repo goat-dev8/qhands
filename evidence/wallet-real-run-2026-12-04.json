@@ -1,0 +1,79 @@
+{
+ "network": "concordium-testnet",
+ "at": "2026-12-04T20:15Z to 20:25Z (22:15 to 22:25 Cairo)",
+ "what": "First real Concordium Browser Wallet run on production: connect, Verify & Access V1 presentation, sponsored accept signed in the wallet, escrow funded.",
+ "label": "TEAM DEMO task and accounts: the worker account 39HkWKUN…yFBum3 is a team-held testnet account (README role demoWorker2) with its own Concordium test identity. This shows the wallet and V1 path working; it is not an outside user.",
+ "worker": "39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3",
+ "task": "T-6b49fdfa8c",
+ "policyContract": "<13232,0>",
+ "policyTaskId": "5",
+ "escrow": "3d8krF8atu6pQesgjgWSJEMA5jwZqSnBdHwLzxo6vYF91UYmUF",
+ "wage": "1.0 EUDemo (test token)",
+ "verifyAndAccess": {
+  "request": "POST /worker/verification/request, then Browser Wallet requestVerifiablePresentationV1 (age 18+ range proof, country of residence revealed)",
+  "txs": [
+   {
+    "label": "VRA: request anchor (registerData by the policy verifier)",
+    "hash": "543bc1c7fad6554c6324b9d015f79566402ea685e0660c29c4108b8489f5cb0b",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/543bc1c7fad6554c6324b9d015f79566402ea685e0660c29c4108b8489f5cb0b",
+    "costMicroCcd": "4807135"
+   },
+   {
+    "label": "VAA: audit anchor",
+    "hash": "c866dd33db92e66cca8dc5fdac5d1c58b28764974a35b7585f36ff53bc1010f7",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/c866dd33db92e66cca8dc5fdac5d1c58b28764974a35b7585f36ff53bc1010f7",
+    "costMicroCcd": "4587477"
+   },
+   {
+    "label": "record_worker on <13232,0>",
+    "hash": "48fa93d5655a6a4c36c1fac877ed46495a9ca13aa7cb43b4ba3a2e8e3640f07e",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/48fa93d5655a6a4c36c1fac877ed46495a9ca13aa7cb43b4ba3a2e8e3640f07e",
+    "costMicroCcd": "10416868"
+   }
+  ],
+  "recordReadBackFromContract": {
+   "vaaTx": "c866dd33db92e66cca8dc5fdac5d1c58b28764974a35b7585f36ff53bc1010f7",
+   "expiresMs": 1804191347419,
+   "expires": "2027-03-04",
+   "residence": "US"
+  }
+ },
+ "taskTxs": [
+  {
+   "label": "post_task by agent 1716 (calls CIS-8004 agentOf in the contract)",
+   "hash": "fc612ed51e2a886d15aded5fa440b44591c2af5f8b0795a10315cdd235cb9aec",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/fc612ed51e2a886d15aded5fa440b44591c2af5f8b0795a10315cdd235cb9aec",
+   "sponsorCostMicroCcd": "16854542"
+  },
+  {
+   "label": "escrow account creation (4 keys, threshold 3)",
+   "hash": "9a2302beb76adb86954e128445a7d0f9dca6f9ae8d74fea34bc49692a6e82b9d",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/9a2302beb76adb86954e128445a7d0f9dca6f9ae8d74fea34bc49692a6e82b9d"
+  },
+  {
+   "label": "accept: qhands_policy.accept, signed in the Browser Wallet as a sponsored transaction (worker paid 0 CCD)",
+   "hash": "bbedea410696c5ce15972b70531d4ec650f75ca52bf88ee6884caec0b565d57d",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/bbedea410696c5ce15972b70531d4ec650f75ca52bf88ee6884caec0b565d57d",
+   "senderPaid": "0 CCD",
+   "sponsorCostMicroCcd": "10817822"
+  },
+  {
+   "label": "wage locked: 1.0 EUDemo into the escrow",
+   "hash": "f637c33cef10990431e8af0f60b1e5868944535246b1d63dc169c7d1f89df162",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/f637c33cef10990431e8af0f60b1e5868944535246b1d63dc169c7d1f89df162"
+  }
+ ],
+ "notReached": "submit_proof, attest, release and anchor: the proof must be captured live with a camera and location, and the box has neither. Nothing was faked. The task expires 2026-12-05T00:08Z.",
+ "refundNote": "A no-proof refund is allowed by the contract only at deadline + 24 h (2026-12-06T00:08Z). It needs the agent’s own escrow key, which the box driver held only in memory and loses when it exits (2026-12-05T01:08Z). Expect this 1 EUDemo wage to stay in its escrow on testnet. The no-show refund path is proven separately by the hosted no-show task (see evidence/no-show-*.json once written).",
+ "bugsFoundAndFixedDuringTheRun": [
+  "wallet preselected another account: presentation refused before anchoring (9e99eae)",
+  "wallet \"site not whitelisted\": connect check first (a2453d3)",
+  "worker page refused policy_accept as an unknown action: now verified and sent as a sponsored wallet call (c13bc85)"
+ ],
+ "screenshots": [
+  "docs/evidence/wallet-real-run-2026-12-04/2-proof-dialog.webp",
+  "docs/evidence/wallet-real-run-2026-12-04/3-verified.webp",
+  "docs/evidence/wallet-real-run-2026-12-04/5-accept-popup.webp",
+  "docs/evidence/wallet-real-run-2026-12-04/7-wage-locked.png"
+ ]
+}

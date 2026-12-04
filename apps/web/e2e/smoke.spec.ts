@@ -43,3 +43,11 @@ test('/quantum redirects to the roadmap, which says PQ is roadmap', async ({ pag
   await expect(page).toHaveURL(/roadmap$/);
   await expect(page.getByText(/PQ-ready: a hybrid ML-DSA/)).toBeVisible();
 });
+
+test('/judges: the real Browser Wallet run comes first, with five explorer links and the honest limits', async ({ page }) => {
+  await page.goto('/judges');
+  await expect(page.getByRole('heading', { name: /Verify & Access with a real Browser Wallet/ })).toBeVisible();
+  await expect(page.locator('a[href^="https://ccdexplorer.io/testnet/transaction/"]').filter({ hasText: '…' }).first()).toBeVisible();
+  await expect(page.getByText(/TEAM DEMO account/).first()).toBeVisible();
+  await expect(page.getByText(/live-camera proof step was/).first()).toBeVisible();
+});

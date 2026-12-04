@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { formatEUDemo, safeErr, EXPLORER_TX, DEMO_VAA } from '@qhands/chain';
+import { formatEUDemo, safeErr, EXPLORER_TX, DEMO_VAA, tokenFromAddress } from '@qhands/chain';
 import { HandsError } from '../errors.js';
 import type { Hands } from '../service.js';
 import type { DemoService } from './demo.js';
@@ -52,8 +52,10 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
     return c.json({ account: t.escrowAccount, exists: s.exists, ccd: (Number(s.ccdMicro) / 1e6).toFixed(6), eudemo: formatEUDemo(s.eudemoMicro), eudemoMicro: s.eudemoMicro.toString(), wageMicro: t.wageMicro, source: 'LIVE read from a testnet node', readAt: new Date().toISOString(), note: 'The testnet faucet credits 100 EUDemo when an account is allow-listed, so the escrow balance is wage + 100 (a testnet artifact).' });
   });
   app.get('/agents/:token', c => {
-    const token = c.req.param('token');
-    if (!/^\d{1,18}$/.test(token)) throw new HandsError('bad_request', 400, 'token is the decimal registry token id.');
+    const raw = c.req.param('token');
+    // the decimal registry token id, or the badge address (base58) that Concordium shows for it
+    const token = /^\d{1,18}$/.test(raw) ? raw : tokenFromAddress(raw);
+    if (!token) throw new HandsError('bad_request', 400, 'Use the decimal registry token id (for example 1716) or the badge address of a token in the registry <12802,0>.');
     const tasks = h.book.listTasks({ agentToken: token }).reverse().map(t => h.view(t));
     return c.json({ agentToken: token, tasks, note: 'Public view of this agent\'s task records. No counts or ratings are shown: QHands shows identity facts, not reputation. The sealed photos are readable only with the owner key file.' });
   });

@@ -17,7 +17,7 @@ try {
   if (!TOKEN || !ROLE || !PATH) throw new Error('--token, --owner-role and --path are required');
   const URL_ = `https://qhands.vercel.app/${PATH}`;
   const local = readFileSync(resolve(REPO_ROOT, 'apps/web/public', PATH)), want = sha(local);
-  const served = Buffer.from(await (await fetch(URL_, { cache: 'no-store' })).arrayBuffer());
+  const served = Buffer.from(await (await fetch(URL_ + '?v=' + Date.now())).arrayBuffer());
   if (sha(served) !== want) throw new Error(`the served bytes (${sha(served)}) differ from the local card (${want}): deploy the card first`);
   const owner = await roleAddress(ROLE), c = getClient();
   const cur = await readAgent(TOKEN); if (!cur.ok || !cur.value) throw new Error('cannot read the agent'); if (cur.value.ownerAccount !== owner) throw new Error('owner role is not the registry owner');

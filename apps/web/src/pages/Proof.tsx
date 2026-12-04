@@ -7,10 +7,13 @@ import { Card, Check, ErrorBox, Mono, PageHead, SectionTitle, Sk, Source, Tag, T
 import { RingsArt, RingsFacts, type RingsStage } from '../components/QuorumRings';
 import { useProofFields } from '../lib/proofFields';
 import { short } from '../lib/format';
+import { WalletRun } from '../components/WalletRun';
+import { WALLET_RUN } from '../lib/walletRun';
+import { PolicyTxs } from '../components/PolicyTxs';
 
 export default function Proof() {
   const { taskId = '' } = useParams();
-  const { q, fields } = useProofFields(taskId);
+  const { q, fields, workerAccount } = useProofFields(taskId);
   const p = q.data;
   const stage: RingsStage = !p ? 0 : p.txs?.anchor ? 4 : p.txs?.release ? 3 : p.receipt?.envelope?.receipt?.verdict === 'approved' ? 2 : p.txs?.fund ? 1 : 0;
   const env = p?.receipt?.envelope;
@@ -30,13 +33,16 @@ export default function Proof() {
             {fields && <RingsFacts f={fields} />}
           </div>
         </Card>
+        {taskId === WALLET_RUN.taskId && <WalletRun compact />}
         <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <SectionTitle aside={<Source />}>The task</SectionTitle>
           <p className="text-sm">Status <Tag kind={p.status === 'released' ? 'pass' : 'neutral'}>{p.status}</Tag> · agent #{p.agentToken} · wage {p.wage}</p>
           <p className="mt-1 text-sm text-muted">{p.escrow.design}</p>
+          <p className="mt-1 text-sm">Worker <Mono>{workerAccount ?? 'nobody has accepted yet'}</Mono></p>
           <p className="mt-1 text-sm">Escrow <Mono>{p.escrow.account ?? 'not created yet'}</Mono></p>
         </Card>
+        {p.policy && <PolicyTxs policy={p.policy} />}
         <Card>
           <SectionTitle>Transactions and signer sets</SectionTitle>
           <ul className="space-y-2 text-sm">
