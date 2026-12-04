@@ -24,6 +24,16 @@ export function holderCredId(presentationJson: any): string | null {
   return /^did:ccd:(?:testnet|mainnet):cred:([0-9a-f]{96})$/.exec(did)?.[1] ?? null;
 }
 
+/**
+ * The worker onboarding statements: 18 or older, and the country of residence revealed. Accepted issuers: every identity provider on
+ * testnet (read from the chain at request time), so a worker may use any testnet identity provider their wallet offers.
+ */
+export function buildWorkerClaims(idpIndexes: number[]) {
+  return VerificationRequestV1.claimsBuilder()
+    .addAccountClaims(idpIndexes.map(i => new IdentityProviderDID('Testnet', i)), (b: any) => b.addMinimumAge(18).revealAttribute(sdk.AttributeKeyString.countryOfResidence))
+    .getClaims();
+}
+
 /** Real Verify & Access V1 on testnet. The verifier policy account pays the anchors (VRA and VAA). */
 export function createRealV1Port(): V1Port {
   const client = getClient();
@@ -31,7 +41,8 @@ export function createRealV1Port(): V1Port {
   return {
     async createRequest(o) {
       const v = await sender();
-      const claims = VerificationRequestV1.claimsBuilder().addAccountClaims([new IdentityProviderDID('Testnet', 0)], (b: any) => b.addMinimumAge(18).revealAttribute(sdk.AttributesKeys.countryOfResidence)).getClaims();
+      const idps: number[] = []; for await (const ip of client.getIdentityProviders()) idps.push(Number((ip as any).ipIdentity));
+      const claims = buildWorkerClaims(idps.length ? idps : [0]);
       const { type: _t, ...context } = VerificationRequestV1.createSimpleContext(Buffer.from(o.nonceHex, 'hex'), o.connectionId, 'qhands-worker-onboarding', o.contextString);
       const request = await VerificationRequestV1.createAndAnchor(client, { sender: v.sender, signer: v.signer }, context, claims, { app: 'qhands', purpose: 'worker-onboarding' });
       await client.waitForTransactionFinalization(request.transactionRef, 180000);

@@ -110,3 +110,13 @@ describe('recordFromPresentation (V1 path, port faked: the live run is in eviden
     expect(revealedResidence(pj)).toBe('DK'); expect(holderCredId(pj)).toBe('ab'.repeat(48)); expect(revealedResidence({})).toBeNull();
   });
 });
+
+describe('buildWorkerClaims (real SDK builder, no chain)', () => {
+  it('asks for 18+ (dob range) and reveals countryOfResidence, accepting every listed testnet identity provider', async () => {
+    const { buildWorkerClaims } = await import('../src/v1-real.js');
+    const c = JSON.parse(JSON.stringify(buildWorkerClaims([0, 1, 2])));
+    const s = JSON.stringify(c);
+    expect(s).toContain('countryOfResidence'); expect(s).toContain('RevealAttribute'); expect(s).toContain('AttributeInRange'); expect(s).toContain('dob');
+    expect(s).toContain('did:ccd:testnet:idp:1');
+  });
+});
