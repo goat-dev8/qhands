@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { Hono } from 'hono';
 import { defaultConfig, safeErr } from '@qhands/chain';
-import { createFacilitator, createFacilitatorApp, localFacilitatorClient, createWorkerAgentApp, loadHybridKeys } from '@qhands/worker-agent';
+import { createFacilitator, createFacilitatorApp, localFacilitatorClient, createWorkerAgentApp, loadHybridKeys, publicUrl } from '@qhands/worker-agent';
 
 /** 1716's payment wallet (CIS-8004 agentWallet, set by setAgentWallet e6223e38…): the x402 payTo of QHands' own paid service. */
 export const AGENT_PAY_WALLET = '4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo';
@@ -46,7 +46,7 @@ export async function mountX402(o: { token: string; priceMicro?: string; keyFile
   app.get('/x402/status', c => c.json(status));
   // the bare service URLs answer with a descriptor instead of an error, so anyone opening the endpoint named in a card sees what to call
   for (const [path, key] of [['/x402/agent', 'agentService'], ['/x402/worker', 'workerAgent']] as const) {
-    app.get(path, c => c.json({ service: 'verify-document-hash (x402, paid in EUDemo test tokens)', operator: 'QHands team, testnet only', on: (status as Record<string, string>)[key] === 'on', call: `POST ${new URL(c.req.url).origin}${path}/verify-document-hash with { url, expectedSha256 }: HTTP 402 challenge first`, descriptor: `${new URL(c.req.url).origin}${path}/.well-known/qhands-agent.json`, health: `${new URL(c.req.url).origin}${path}/health` }));
+    app.get(path, c => { const origin = new URL(publicUrl(c.req.url, c.req.header('x-forwarded-proto'))).origin; return c.json({ service: 'verify-document-hash (x402, paid in EUDemo test tokens)', operator: 'QHands team, testnet only', on: (status as Record<string, string>)[key] === 'on', call: `POST ${origin}${path}/verify-document-hash with { url, expectedSha256 }: HTTP 402 challenge first`, descriptor: `${origin}${path}/.well-known/qhands-agent.json`, health: `${origin}${path}/health` }); });
   }
   app.all('/x402/*', c => (Object.values(status).some(v => v === 'on') ? c.json({ error: 'not_found', message: 'Unknown x402 path. See /x402/status.', ...status }, 404) : c.json({ error: 'x402_unavailable', ...status }, 503)));
   return { app, status };
