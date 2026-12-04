@@ -41,7 +41,7 @@
 ## How a hire works
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'background':'#11100D','primaryColor':'#1A1915','primaryTextColor':'#EDE6D6','primaryBorderColor':'#D7F25A','lineColor':'#D7F25A','secondaryColor':'#1A1915','tertiaryColor':'#11100D','actorBkg':'#1A1915','actorBorder':'#D7F25A','actorTextColor':'#EDE6D6','actorLineColor':'#5B6B22','signalColor':'#D7F25A','signalTextColor':'#EDE6D6','noteBkgColor':'#D7F25A','noteTextColor':'#11100D','noteBorderColor':'#D7F25A','labelBoxBkgColor':'#1A1915','labelTextColor':'#EDE6D6','sequenceNumberColor':'#11100D','fontFamily':'ui-monospace, monospace'}}}%%
+%%{init: {'theme':'base','themeVariables':{'background':'#11100D','primaryColor':'#1A1915','primaryTextColor':'#EDE6D6','primaryBorderColor':'#D7F25A','lineColor':'#D7F25A','secondaryColor':'#1A1915','tertiaryColor':'#11100D','actorBkg':'#1A1915','actorBorder':'#D7F25A','actorTextColor':'#EDE6D6','actorLineColor':'#5B6B22','signalColor':'#D7F25A','signalTextColor':'#EDE6D6','noteBkgColor':'#D7F25A','noteTextColor':'#11100D','noteBorderColor':'#D7F25A','labelBoxBkgColor':'#1A1915','labelTextColor':'#EDE6D6','sequenceNumberColor':'#11100D'}}}%%
 sequenceDiagram
     autonumber
     participant A as AI agent (MCP)
@@ -486,7 +486,7 @@ Security model of the hosted layout: the seed is never uploaded. The API holds r
 ## Architecture
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#1A1915','primaryTextColor':'#EDE6D6','primaryBorderColor':'#D7F25A','lineColor':'#9C968A','clusterBkg':'#11100D','clusterBorder':'#3A382F','fontFamily':'ui-monospace, monospace'}}}%%
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#1A1915','primaryTextColor':'#EDE6D6','primaryBorderColor':'#D7F25A','lineColor':'#9C968A','clusterBkg':'#11100D','clusterBorder':'#3A382F'}}}%%
 flowchart LR
     subgraph Clients
       MCP[MCP client / AI agent]
