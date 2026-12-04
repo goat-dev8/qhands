@@ -1,6 +1,6 @@
 /** Human-readable task state for an agent (and its human). Always includes explorer links for every transaction that exists. */
 export interface TaskLike {
-  id: string; status: string; question: string; wage: string; deadline: string; place: { label: string; lat: number; lon: number };
+  custody?: { version: number } | null; id: string; status: string; question: string; wage: string; deadline: string; place: { label: string; lat: number; lon: number };
   escrowAccount: string | null; worker: string | null; nonceWord: string | null; rejectReason: string | null; verdict: string | null;
   txs: Record<string, { hash: string; explorer: string } | null>; proof: { plaintextSha256: string | null; ciphertextSha256: string | null } | null;
 }
@@ -28,7 +28,7 @@ export function describeTask(t: TaskLike, extra: string[] = []): string {
     NEXT[t.status] ?? '',
   ];
   if (t.worker) lines.push(`Worker account: ${t.worker}`);
-  if (t.escrowAccount) lines.push(`Escrow account (4 keys, threshold 3): ${t.escrowAccount}`);
+  if (t.escrowAccount) lines.push(`Escrow account (${t.custody?.version === 2 ? '5 keys, threshold 4' : '4 keys, threshold 3'}): ${t.escrowAccount}`);
   if (t.nonceWord && ['accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(t.status)) lines.push(`Nonce word the photo must show: ${t.nonceWord}`);
   if (t.rejectReason) lines.push(`Rejection reason: ${t.rejectReason}`);
   const links = Object.entries(t.txs).filter(([, v]) => v).map(([k, v]) => `  - ${LABELS[k] ?? k}: ${v!.explorer}`);

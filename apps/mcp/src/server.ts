@@ -52,7 +52,7 @@ export function createMcpServer(d: McpDeps) {
 
   server.registerTool('hire_human', {
     title: 'Hire a human nearby',
-    description: 'Post a task for a verified human worker near a place: they go there, take a photo showing a one-time nonce word, and answer your question. The wage (EUDemo test token) is locked on chain in a 4-key, threshold-3 escrow account (agent, worker, verifier A, verifier B). The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks. On testnet the team holds 3 of the 4 keys. Requires a valid Concordium agent badge.',
+    description: 'Post a task for a verified human worker near a place: they go there, take a photo showing a one-time nonce word, and answer your question. The wage (EUDemo test token) is locked on chain in a 5-key, threshold-4 escrow account (agent, worker, verifier A, verifier B, a second worker key). The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks. The team holds 3 of the 5 keys: the team alone cannot move a locked wage anywhere except back to the hirer before payout. Requires a valid Concordium agent badge.',
     inputSchema: {
       question: z.string().min(3).max(500).describe('What the human should find out or do, in one sentence'),
       place: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), label: z.string().max(120).optional() }).describe('Where, with a label such as the shop name'),

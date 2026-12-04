@@ -11,7 +11,7 @@ test('home: hero, live split (recorded in mock mode), three cards, CTAs', async 
   await expect(page.getByText("You see who's behind the agent. Your wage is locked before you leave.")).toBeVisible();
   await expect(page.getByLabel(/Live split/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Try it in 30 seconds (no wallet)' })).toBeVisible();
-  for (const t of ["Who's behind this agent", "The wage waits behind four keys", 'Proof that stays private']) await expect(page.getByRole('heading', { name: t })).toBeVisible();
+  for (const t of ["Who's behind this agent", "The wage waits behind the escrow keys", 'Proof that stays private']) await expect(page.getByRole('heading', { name: t })).toBeVisible();
 });
 
 test('/try: one click runs the ten steps to done (mock API mode, recorded)', async ({ page }) => {

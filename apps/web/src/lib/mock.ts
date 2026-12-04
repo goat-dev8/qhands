@@ -42,7 +42,7 @@ const attack = (id: string) => {
 
 interface MockJob { id: string; start: number }
 const jobs = new Map<string, MockJob>();
-const STEPS = [['hire', 'Agent hires a human'], ['who', "Check who's behind the agent"], ['accept', 'Worker accepts'], ['escrow', 'Escrow account created (4 keys, threshold 3)'], ['locked', 'Wage locked in escrow'], ['proof', 'Live proof sealed to the agent'], ['verify', 'Agent pays agent 1722 over x402 to check the photo hash'], ['approve', 'Agent opens the proof and approves'], ['release', 'Wage released (verifier A + B + worker)'], ['anchor', 'Signed receipt anchored on chain'], ['replay', 'Replay: every check recomputed from the chain']] as const;
+const STEPS = [['hire', 'Agent hires a human'], ['who', "Check who's behind the agent"], ['accept', 'Worker accepts'], ['escrow', 'Escrow account created (5 keys, threshold 4)'], ['locked', 'Wage locked in escrow'], ['proof', 'Live proof sealed to the agent'], ['verify', 'Agent pays agent 1722 over x402 to check the photo hash'], ['approve', 'Agent opens the proof and approves'], ['release', 'Wage released (worker keys 1 + 4, verifier A + B)'], ['anchor', 'Signed receipt anchored on chain'], ['replay', 'Replay: every check recomputed from the chain']] as const;
 const TXK: Record<string, keyof typeof R.txs> = { escrow: 'deploy', locked: 'fund', release: 'release', anchor: 'anchor' };
 const STEP_MS = 450;
 function mockJob(j: MockJob) {

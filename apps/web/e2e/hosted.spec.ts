@@ -10,7 +10,7 @@ test('hosted /: tagline, three cards, exact money wording, no PQ in the hero', a
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Give any AI agent hands');
   await expect(page.getByText('Accountable hands for AI agents.').first()).toBeVisible();
-  for (const t of ["Who's behind this agent", "The wage waits behind four keys", 'Proof that stays private']) await expect(page.getByRole('heading', { name: t })).toBeVisible();
+  for (const t of ["Who's behind this agent", "The wage waits behind the escrow keys", 'Proof that stays private']) await expect(page.getByRole('heading', { name: t })).toBeVisible();
   await expect(page.getByText(R14, { exact: false })).toBeVisible();
   await expect(page.getByText('Testnet').first()).toBeVisible();
   expect(await page.locator('body').innerText()).not.toMatch(/Quantum-sealed/i);

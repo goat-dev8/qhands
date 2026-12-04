@@ -21,7 +21,7 @@ The seed is never uploaded. Roles are passed as `QHANDS_CRED_KEY_<n>` (signing k
 - Authentication: HMAC-SHA256 over method, path, timestamp and body hash, shared only with the API. A timestamp more than 60 s off is refused. Every request body carries a random nonce, accepted once and remembered in Postgres (replays are refused, also after a restart).
 - Limits: 40 reservations a day (one atomic upsert in Postgres) and credential indexes only up to 180 (of 0..200). Beyond either limit the factory answers 429 or 409 with a plain message.
 - The index lives in Postgres, not on disk: `cred_number` is the primary key and `task_id` is unique, so two escrows can never share an index, also when two calls run at the same time. Indexes used by earlier runs are loaded from `FACTORY_USED_INDEXES` at start and skipped; an index whose account already exists on chain is marked taken and skipped.
-- The API checks every payload the factory returns (`verifyEscrowPayload`): exactly the four requested keys in the right order, threshold 3, the reserved address. The agent, worker and verifier check it again before they sign. A compromised factory therefore cannot get a signature on a different account.
+- The API checks every payload the factory returns (`verifyEscrowPayload`): exactly the requested keys in the right order (custody v2: five keys, threshold 4; earlier tasks: four keys, threshold 3), the reserved address. The agent, worker and verifier check it again before they sign. A compromised factory therefore cannot get a signature on a different account.
 
 ## State and free-tier limits
 

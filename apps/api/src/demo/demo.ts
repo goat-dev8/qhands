@@ -13,8 +13,8 @@ export interface DemoTeam { agentToken: string; agentAccount: string; workerAcco
 
 export type StepKey = 'hire' | 'who' | 'accept' | 'escrow' | 'locked' | 'proof' | 'verify' | 'approve' | 'release' | 'anchor' | 'replay';
 export const STEP_LABELS: Record<StepKey, string> = {
-  hire: 'Agent hires a human', who: "Check who's behind the agent", accept: 'Worker accepts', escrow: 'Escrow account created (4 keys, threshold 3)',
-  locked: 'Wage locked in escrow', proof: 'Live proof sealed to the agent', verify: 'Agent pays agent 1722 over x402 to check the photo hash', approve: 'Agent opens the proof and approves', release: 'Wage released (verifier A + B + worker)',
+  hire: 'Agent hires a human', who: "Check who's behind the agent", accept: 'Worker accepts', escrow: 'Escrow account created (5 keys, threshold 4)',
+  locked: 'Wage locked in escrow', proof: 'Live proof sealed to the agent', verify: 'Agent pays agent 1722 over x402 to check the photo hash', approve: 'Agent opens the proof and approves', release: 'Wage released (worker keys 1 + 4, verifier A + B)',
   anchor: 'Signed receipt anchored on chain', replay: 'Replay: every check recomputed from the chain',
 };
 export const STEP_ORDER = Object.keys(STEP_LABELS) as StepKey[];

@@ -1,8 +1,8 @@
 # Custody options: can the team be unable to move a locked wage while a no-show refund still works?
 
-Status: analysis only. Nothing was changed. This is a decision for the owner.
+Status: decided. The owner approved option v2 (5 keys, threshold 4, worker-pre-signed refund) for new tasks; it is live. Research, sources and testnet proof: `CUSTODY_RESEARCH.md`. The analysis below is kept as written before the decision.
 
-## Today (testnet)
+## Before custody v2 (testnet)
 Escrow account per task: keys {agent, worker, verifier A, verifier B}, credential threshold 3, account threshold 1. The team holds agent + verifier A + verifier B, which is 3 of 4, so the operator alone can move a wage. The contract-first order ("the contract decides, then the verifier co-signs") is enforced by our verifier service, not by the protocol, until Protocol-Level Locks. This is stated on the landing page, /judges, /proof, /attack, README and docs.
 
 ## What would have to be true
