@@ -17,12 +17,12 @@ test('hosted /: tagline, three cards, exact money wording, no PQ in the hero', a
   await expect(page.getByRole('link', { name: 'Quantum' })).toHaveCount(0);
 });
 
-test('hosted /try: one click runs the ten steps to done on the live testnet', async ({ page }) => {
+test('hosted /try: one click runs the eleven steps to done on the live testnet', async ({ page }) => {
   await page.goto('/try');
   await expect(page.getByTestId('left-today')).toContainText('left today', { timeout: 120_000 });
   await page.getByRole('button', { name: /Run the full loop/ }).click();
   await expect(page.getByText(/Done: wage paid/)).toBeVisible({ timeout: 480_000 });
-  await expect(page.getByLabel('Run steps').locator('li[data-status=done]')).toHaveCount(10);
+  await expect(page.getByLabel('Run steps').locator('li[data-status=done]')).toHaveCount(11);
   const tx = await page.$$eval('a[href*="ccdexplorer.io/testnet/transaction"]', as => as.length);
   expect(tx).toBeGreaterThanOrEqual(4);
 });
@@ -36,7 +36,7 @@ test('hosted /attack: every live check behaves as expected', async ({ page }) =>
 test('hosted /roadmap and the /quantum redirect', async ({ page }) => {
   await page.goto('/quantum');
   await expect(page).toHaveURL(/roadmap$/);
-  await expect(page.getByText(/PQ-ready: a hybrid ML-DSA/)).toBeVisible();
+  await expect(page.getByText(/Ed25519 and ML-DSA-65 together/)).toBeVisible();
   await expect(page.getByText(R14, { exact: false })).toBeVisible();
 });
 
