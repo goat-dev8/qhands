@@ -9,20 +9,20 @@ export function WhoBehindSheet({ who, loading, error, onClose, title = "Who's be
   useEffect(() => { ref.current?.focus(); const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const valid = who?.badge.state === 'valid';
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl">
+        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_30px_80px_rgba(0,0,0,.6)] sm:rounded-3xl">
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden />
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="font-display text-xl font-bold">{title}</h2>
-          <button onClick={onClose} className="min-h-11 min-w-11 rounded-lg text-lg font-bold hover:bg-ink-tint" aria-label="Close">✕</button>
+          <h2 className="headline text-[26px]">{title}</h2>
+          <button onClick={onClose} className="min-h-11 min-w-11 rounded-lg text-lg font-bold hover:bg-raise" aria-label="Close">✕</button>
         </div>
         {loading && <div className="space-y-3" aria-label="Loading"><Sk className="h-6 w-2/3" /><Sk className="h-5 w-full" /><Sk className="h-5 w-5/6" /><Sk className="h-5 w-3/4" /></div>}
         {error && <p role="alert" className="rounded-xl border border-bad bg-bad-tint p-3 text-sm text-bad-text">{error}</p>}
         {who && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-display text-2xl font-bold">Agent #{who.agentToken}</span>
+              <span className="headline text-[34px]">Agent #{who.agentToken}</span>
               <Source title="Read from the CIS-8004 agent registry <12802,0> and the agent card host just now" />
             </div>
             <ul className="space-y-2">

@@ -1,41 +1,80 @@
 @import "tailwindcss";
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/500.css";
-@import "@fontsource/inter/600.css";
-@import "@fontsource/inter-tight/600.css";
-@import "@fontsource/inter-tight/700.css";
-@import "@fontsource/jetbrains-mono/400.css";
-@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource-variable/archivo/standard.css";
+@import "@fontsource-variable/hanken-grotesk/index.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
+/* QHands dark system. Same hex values as src/lib/tokens.ts (checked by test/tokens.test.ts).
+   Names are roles: paper = page ground, card = raised surface, ink = main text, signal = the one accent. */
 @theme {
-  --font-display: "Inter Tight", "Inter", system-ui, sans-serif;
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-paper: #F7F5F0;
-  --color-card: #FFFFFF;
-  --color-ink: #101828;
-  --color-muted: #475467;
-  --color-line: #E4E1D8;
-  --color-control: #667085;
-  --color-signal: #FF5A1F;
-  --color-ok: #12B76A;
-  --color-ok-text: #067647;
-  --color-ok-tint: #DCFAE6;
-  --color-bad: #D92D20;
-  --color-bad-text: #B42318;
-  --color-bad-tint: #FEE4E2;
-  --color-amber-text: #93370D;
-  --color-amber-tint: #FEF0C7;
-  --color-ink-tint: #EAECF0;
+  --font-display: "Archivo Variable", "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --font-sans: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-paper: #14120E;
+  --color-card: #1C1A15;
+  --color-raise: #25221C;
+  --color-ink: #EDE6D6;
+  --color-muted: #A89F8E;
+  --color-dim: #7D7565;
+  --color-line: #3A352C;
+  --color-control: #7D7565;
+  --color-signal: #D7F25A;
+  --color-ok: #6BD49A;
+  --color-ok-text: #7FDDA8;
+  --color-ok-tint: #1D2B21;
+  --color-bad: #F08A6E;
+  --color-bad-text: #F4A28C;
+  --color-bad-tint: #36201A;
+  --color-amber-text: #F2C46B;
+  --color-amber-tint: #322818;
+  --color-ink-tint: #25221C;
+  --ease-out-expo: cubic-bezier(.16, 1, .3, 1);
 }
 
-html { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
-body { margin: 0; min-height: 100dvh; font-size: 16px; line-height: 1.5; }
-h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+html { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; color-scheme: dark; overflow-x: clip; }
+body { margin: 0; min-height: 100dvh; font-size: 16px; line-height: 1.55; overflow-x: clip; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.03em; font-stretch: 108%; text-wrap: balance; }
+::selection { background: var(--color-signal); color: var(--color-paper); }
 .num, .hash { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 4px; }
-.skeleton { background: linear-gradient(90deg, var(--color-line) 25%, #EFEDE6 50%, var(--color-line) 75%); background-size: 200% 100%; animation: sk 1.4s linear infinite; border-radius: 6px; }
+:focus-visible { outline: 3px solid var(--color-signal); outline-offset: 2px; border-radius: 6px; }
+a { text-underline-offset: 3px; }
+
+/* big display headline */
+.display { font-family: var(--font-display); font-weight: 820; font-stretch: 116%; letter-spacing: -0.045em; line-height: .9; }
+.headline { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; letter-spacing: -0.04em; line-height: .95; }
+
+/* split-flap counter */
+.flap { display: inline-flex; gap: .09em; align-items: center; }
+.flap b { position: relative; display: inline-grid; place-items: center; min-width: .72em; height: 1.08em; padding: 0 .04em; background: var(--color-raise); border: 1px solid var(--color-line); border-radius: .14em; font-family: var(--font-mono); font-weight: 600; line-height: 1; color: var(--color-ink); }
+.flap b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid #000; opacity: .7; }
+.flap i { font-style: normal; color: var(--color-dim); font-family: var(--font-mono); font-size: .7em; padding: 0 .06em; }
+.flap.acc b { color: var(--color-signal); }
+.flap b.turn { animation: flip .5s var(--ease-out-expo) both; }
+@keyframes flip { from { transform: rotateX(80deg); opacity: .2; } to { transform: none; opacity: 1; } }
+
+/* refusal mark: a struck slash, never a stamp */
+.struck { position: relative; }
+.struck::after { content: ""; position: absolute; left: -6%; right: -6%; top: 50%; height: 2px; background: var(--color-bad); transform: rotate(-24deg); }
+
+.skeleton { background: linear-gradient(90deg, var(--color-card) 25%, var(--color-raise) 50%, var(--color-card) 75%); background-size: 200% 100%; animation: sk 1.4s linear infinite; border-radius: 8px; }
 @keyframes sk { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } * { scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; } * { scroll-behavior: auto !important; }
+  .flap b.turn { animation: none; }
+}
 .maplibregl-map { font-family: var(--font-sans); }
+.maplibregl-ctrl-attrib { background: rgba(20, 18, 14, .8) !important; color: var(--color-muted); }
+.maplibregl-ctrl-attrib a { color: var(--color-ink) !important; }
+
+/* stat rows split by hairlines */
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid var(--color-line); }
+.stats > * { padding: 16px 14px 18px 0; }
+.stats > *:nth-child(even) { border-left: 1px solid var(--color-line); padding-left: 16px; }
+.stats > *:nth-child(n+3) { border-top: 1px solid var(--color-line); }
+@media (min-width: 768px) {
+  .stats { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .stats > * { border-top: 0 !important; border-left: 1px solid var(--color-line); padding: 20px 18px 20px 22px; }
+  .stats > *:first-child { border-left: 0; padding-left: 0; }
+}

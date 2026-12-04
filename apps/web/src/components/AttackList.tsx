@@ -9,10 +9,10 @@ export type RunState = { status: 'idle' } | { status: 'running' } | { status: 'd
 export function AttackList({ cases, run, states }: { cases: AttackCase[]; run: (id: string) => void; states: Record<string, RunState> }) {
   const groups = cases.reduce<Record<string, AttackCase[]>>((a, c) => { (a[c.group] ??= []).push(c); return a; }, {});
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {Object.entries(groups).map(([g, list]) => (
         <section key={g} aria-label={g}>
-          <h3 className="mb-2 font-display text-lg font-bold">{g}</h3>
+          <h3 className="headline mb-3 text-[24px]">{g}</h3>
           <ul className="space-y-2">
             {list.map(c => <AttackRow key={c.id} c={c} state={states[c.id] ?? { status: 'idle' }} run={() => run(c.id)} />)}
           </ul>
@@ -29,7 +29,7 @@ function AttackRow({ c, state, run }: { c: AttackCase; state: RunState; run: () 
     <li><Card className="!p-3 sm:!p-4" >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{c.title}</span><Tag kind={live ? 'live' : 'recorded'} title={live ? 'Runs now against the node or the API code. Moves no funds.' : 'A real transaction recorded earlier. Not re-run here.'}>{live ? 'live check' : 'recorded tx'}</Tag></div>
+          <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{c.title}</span><Tag kind={live ? 'live' : 'recorded'} title={live ? 'Runs now against the node or the API code. Moves no funds.' : 'A real transaction recorded earlier. Not re-run here.'}>{live ? 'live check' : 'recorded tx'}</Tag></div>
           <p className="text-sm text-muted">Expected: {c.expect}</p>
         </div>
         {state.status === 'done' && <Tag kind={state.result.pass ? 'pass' : 'fail'}>{state.result.pass ? 'as expected' : 'UNEXPECTED'}</Tag>}
