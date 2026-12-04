@@ -48,13 +48,13 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
     (async () => {
       const ml = await import('maplibre-gl');
       markers.current.forEach(x => x.remove()); markers.current = [];
+      if (me) { const d = document.createElement('div'); d.className = 'size-4 rounded-full border-[3px] border-paper bg-ink shadow-[0_0_0_6px_rgba(215,242,90,.25)]'; d.setAttribute('aria-label', 'You are here'); markers.current.push(new ml.Marker({ element: d }).setLngLat([me.lon, me.lat]).addTo(m)); }
       for (const p of pins) {
         const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Task ${p.label}`); b.textContent = p.label;
         b.className = `rounded-full border-2 border-paper px-2.5 py-1 text-xs font-bold shadow-[0_4px_14px_rgba(0,0,0,.5)] ${p.selected ? 'bg-ink text-paper' : 'bg-signal text-paper'}`;
         b.onclick = e => { e.stopPropagation(); onPick(p.id); };
         markers.current.push(new ml.Marker({ element: b }).setLngLat([p.lon, p.lat]).addTo(m));
       }
-      if (me) { const d = document.createElement('div'); d.className = 'size-4 rounded-full border-[3px] border-paper bg-ink shadow-[0_0_0_6px_rgba(215,242,90,.25)]'; d.setAttribute('aria-label', 'You are here'); markers.current.push(new ml.Marker({ element: d }).setLngLat([me.lon, me.lat]).addTo(m)); }
     })();
   }, [pins, me, onPick, ready]);
   useEffect(() => { map.current?.easeTo({ center: [center.lon, center.lat], duration: 400 }); }, [center.lat, center.lon]);
