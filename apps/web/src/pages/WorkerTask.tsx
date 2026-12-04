@@ -9,6 +9,7 @@ import { getCreds, getWorkerAccount, putCreds } from '../lib/worker';
 import { loadOrCreateWorkerKey, loadOrCreateWorkerKeyB, sealPhoto, signDigest, captureDigest } from '../lib/crypto';
 import { verifyBeforeSign, verifyWalletTx, type Pending } from '../lib/verifySign';
 import { sendSponsoredWithWallet, walletPresent } from '../lib/wallet';
+import { mayHaveLanded, pickUpWalletTx } from '../lib/walletTx';
 import { TaskState, nextAction } from '../components/TaskState';
 import { Capture, type Captured } from '../components/Capture';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
@@ -59,12 +60,20 @@ export default function WorkerTask() {
             if (!w.ok) { setRefusal(`I refused to send "${p.kind}" to your wallet: ${w.reason}`); return; }
             seen.current.add(tag);
             setNote(`Approve "${p.kind === 'policy_accept' ? 'accept' : 'submit proof'}" in your Concordium Wallet (fee covered by QHands)…`);
+            const postTx = async (path: string) => { try { return { status: 200, body: await api(path, undefined, { method: 'POST', body: {} }) }; } catch (e) { return e instanceof ApiError ? { status: e.status, body: e.body } : { status: 0, body: null }; } };
+            // the page may have lost a transaction that already landed (reload, late wallet answer): look on chain before asking the wallet again
+            const landed = await pickUpWalletTx(id, postTx);
+            if (landed) { setNote(`Your transaction was already on chain; recorded: https://ccdexplorer.io/testnet/transaction/${landed}`); qc.invalidateQueries({ queryKey: ['task', id] }); continue; }
             try {
               const txHash = await sendSponsoredWithWallet(creds.workerAccount, walletTx);
               setNote('Sent from your wallet. Waiting for the contract to decide on chain…');
               await api(`/tasks/${id}/wallet-sent`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { actionId: p.actionId, txHash } });
               setNote(`The contract accepted your transaction: https://ccdexplorer.io/testnet/transaction/${txHash}`);
-            } catch (e) { setNote(`Wallet step not completed: ${(e as Error)?.message ?? String(e)}. Reload the page to try again.`); }
+            } catch (e) {
+              const msg = (e as Error)?.message ?? String(e);
+              const found = mayHaveLanded(msg) ? await pickUpWalletTx(id, postTx, { tries: 6, waitMs: 5000 }) : null;
+              setNote(found ? `The wallet said "${msg}", but your transaction is on chain and is now recorded: https://ccdexplorer.io/testnet/transaction/${found}` : `Wallet step not completed: ${msg}. Reload the page to try again.`);
+            }
             qc.invalidateQueries({ queryKey: ['task', id] }); continue;
           }
           if (p.kind.startsWith('policy_')) { // a contract call from your account needs the Concordium Wallet and the service's sponsored transaction
