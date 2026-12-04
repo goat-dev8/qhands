@@ -114,7 +114,7 @@ await claim('L9', 'Every task of the hosted service uses a distinct escrow crede
 await claim('L10', 'No-show refund: a funded task with no proof was refunded to the agent after deadline + 24 h, with the attest tx in the memo (evidence/no-show-*.json)', async () => {
   const { readdirSync } = await import('node:fs');
   const f = readdirSync(resolve(REPO_ROOT, 'evidence')).filter(x => /^no-show-/.test(x)).sort().pop();
-  if (!f) { const st = (() => { try { return JSON.parse(readFileSync(resolve(REPO_ROOT, 'data/no-show/state.private.json'), 'utf8')); } catch { return null; } })(); throw new Unknown(st ? `pending: the contract allows the refund after ${st.refundDueAt}` : 'not run yet (scripts/no-show-live.ts start)'); }
+  if (!f) { const st = (() => { for (const d of [process.env.QHANDS_NOSHOW_DIR, '/workspace/qhands/box-runs/hosted-no-show', resolve(REPO_ROOT, 'data/no-show')]) { try { if (d) return JSON.parse(readFileSync(resolve(d, 'state.private.json'), 'utf8')); } catch { /* next */ } } return null; })(); throw new Unknown(st?.refundDueAt ? `pending: the contract allows the refund after ${st.refundDueAt}` : 'pending: a hosted run is in progress (task T-a67d23b7e6), refund due 2026-12-05 23:08 Cairo time (21:08 UTC); then run scripts/hosted-no-show.ts finish. Not run yet if no such task exists: scripts/hosted-no-show.ts start'); }
   const ev = JSON.parse(readFileSync(resolve(REPO_ROOT, 'evidence', f), 'utf8'));
   const refund = link(ev.txs.refund); need(refund, 'evidence has no refund tx');
   const t = await readTransfer(refund); need(t.ok, `refund tx rejected: ${t.rejectReason}`);
@@ -153,6 +153,16 @@ await claim('L13', 'Agent-to-agent payments over x402 settled on chain with a QH
     out.push(`${ev.payerToken}->${ev.workerToken} ${tx.slice(0, 10)}...`);
   }
   return out.join(', ');
+});
+
+await claim('L14', 'The hosted API tells the truth about worker verification: /health names the one real Browser Wallet run with its hashes, /proof carries the worker, /agents opens by badge address', async () => {
+  const h = await get(LIVE.api + '/health'); const ev = h.json?.walletRunEvidence;
+  need(h.status === 200 && ev?.task === 'T-6b49fdfa8c' && ev.cameraProofDone === false && /^[0-9a-f]{64}$/.test(ev.v1RequestAnchor ?? '') && /^[0-9a-f]{64}$/.test(ev.recordWorker ?? ''), '/health lacks walletRunEvidence (is the API redeployed?)');
+  need(!/Workers verify with Concordium/.test(JSON.stringify(h.json)), '/health still states worker verification as a plain present fact');
+  const p = await get(LIVE.api + '/proof/T-6b49fdfa8c'); need(p.status === 200 && p.json?.worker === ev.worker, '/proof/T-6b49fdfa8c has no worker field equal to the evidence worker');
+  need(!/Workers verify with Concordium Verify & Access V1 \(18\+, country of residence\)\. The TEAM/.test(JSON.stringify(p.json?.limits)), '/proof limits still carry the old present-tense claim');
+  const a = await get(LIVE.api + '/agents/JyP9XHSN14FyNf5JMmunJ'); need(a.status === 200 && a.json?.agentToken === '1716', `/agents/<badge address> answered ${a.status}`);
+  return 'walletRunEvidence ' + ev.recordWorker.slice(0, 10) + '..., proof worker ' + ev.worker.slice(0, 8) + '..., badge address opens agent 1716';
 });
 
 const w = Math.max(...rows.map(r => r.id.length));
