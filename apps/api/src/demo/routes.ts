@@ -55,7 +55,7 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
     const token = c.req.param('token');
     if (!/^\d{1,18}$/.test(token)) throw new HandsError('bad_request', 400, 'token is the decimal registry token id.');
     const tasks = h.book.listTasks({ agentToken: token }).reverse().map(t => h.view(t));
-    return c.json({ agentToken: token, stats: h.book.statsForAgent(token), tasks, note: 'Public view. The sealed photos are readable only with the owner key file.' });
+    return c.json({ agentToken: token, tasks, note: 'Public view of this agent\'s task records. No counts or ratings are shown: QHands shows identity facts, not reputation. The sealed photos are readable only with the owner key file.' });
   });
   app.get('/worker/:account', async c => {
     const a = c.req.param('account');

@@ -21,7 +21,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
   const key = (c: { req: { header(n: string): string | undefined } }, n: 'x-agent-key' | 'x-worker-key' | 'x-arbiter-key') => c.req.header(n);
   const json = async (c: { req: { json(): Promise<unknown> } }) => { try { return await c.req.json(); } catch { throw new HandsError('bad_json', 400, 'Body must be JSON.'); } };
 
-  app.get('/health', c => c.json({ ok: true, service: 'hands-api', milestone: 'M1', network: 'concordium-testnet', workerVerification: 'DEV allow-list' }));
+  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Concordium Verify & Access V1 (18+, country of residence); labelled TEAM DEMO records for the no-wallet demo' : 'DEV allow-list (no V1 verifier wired)', hires: ['agent hires a verified human (4-key escrow)', 'agent hires a verified agent (x402)'] }));
 
   app.get('/agent-challenge', c => { const t = c.req.query('agentToken'), a = c.req.query('account'); if (!t || !a) throw new HandsError('bad_request', 400, 'agentToken and account are required.'); return c.json(h.issueChallenge(t, a)); });
   app.post('/tasks', async c => c.json(await h.createTask(await json(c)), 201));

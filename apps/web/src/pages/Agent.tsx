@@ -16,7 +16,7 @@ export default function Agent() {
   const { token = '' } = useParams(); const [sp] = useSearchParams();
   const [kit, setKit] = useState<Kit | null>(() => { if (sp.get('kit') !== 'session') return null; try { const r = sessionStorage.getItem('hands.kit.' + token); return r ? parseKit(r) : null; } catch { return null; } });
   const [kitErr, setKitErr] = useState('');
-  const q = useQuery({ queryKey: ['agent', token], retry: 0, refetchInterval: 8000, queryFn: () => api(`/agents/${token}`, z.object({ agentToken: z.string(), stats: z.record(z.number()), tasks: z.array(TaskSchema), note: z.string() })) });
+  const q = useQuery({ queryKey: ['agent', token], retry: 0, refetchInterval: 8000, queryFn: () => api(`/agents/${token}`, z.object({ agentToken: z.string(), tasks: z.array(TaskSchema), note: z.string() })) });
   const load = async (f?: File) => { if (!f) return; try { setKit(parseKit(await f.text())); setKitErr(''); } catch (e) { setKitErr(plain(e)); } };
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -30,7 +30,7 @@ export default function Agent() {
       </Card>
       {q.isLoading && <Sk className="h-32 w-full" />}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
-      {q.data && <div className="flex flex-wrap items-center gap-2 text-sm"><Source /><span>{q.data.tasks.length} task(s)</span>{Object.entries(q.data.stats).map(([k, v]) => <Tag key={k}>{k} {v}</Tag>)}{token === '7002' && <TeamDemo />}</div>}
+      {q.data && <div className="flex flex-wrap items-center gap-2 text-sm"><Source />{token === '7002' && <TeamDemo />}</div>}
       {q.data?.tasks.length === 0 && <Card><p className="text-sm text-muted">No tasks for this agent on this server yet.</p></Card>}
       {q.data?.tasks.map(t => <TaskRow key={t.id} t={t} kit={kit} />)}
     </div>
