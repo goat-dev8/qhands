@@ -1,0 +1,37 @@
+{
+  "what": "Real wallet-worker task with the photo taken on a separate phone. Hirer agent 1716 posted the task at the location the owner's phone shared once with consent; the verified worker 39HkWKUN... (Concordium Browser Wallet, 0 CCD) accepted it; the worker signed a hand-over that opened a one-time capture link on the phone; the phone took a live camera photo with the nonce word on paper; 1716 paid agent 1722 over x402 to check the photo hash; the worker's wallet put the proof on the contract; the verifiers co-signed after the contract decided; the wage was released to the worker; the receipt hash was anchored.",
+  "network": "concordium-testnet",
+  "taskId": "T-2fd68914ac",
+  "policyContract": "<13232,0>",
+  "policyTaskId": "10",
+  "custody": "4-key threshold-3 escrow (custody v1, the design live when the task was posted)",
+  "hirerAgentToken": "1716",
+  "worker": "39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3",
+  "escrow": "38vN8Kcip2WoL1wrj3ERWeVR3GwUd3KS9c3FaiRRP5BuWUBvAk",
+  "wage": "1.0 EUDemo (test token)",
+  "place": "Shared by the phone once, with consent. The exact coordinates are not published: the public task view shows them rounded to about 1 km now that the task is over; the place is not on chain.",
+  "radiusM": 300,
+  "deadline": "2026-12-05T23:46:51.728Z",
+  "nonceWord": "ember-puffin-1143",
+  "photo": { "plaintextSha256": "2105f18d710f027687b194c10cf97454636f2ec1b05a755ee69956ba63e469b6", "ciphertextSha256": "96d0ab7601c5f0bf28a3a50ea45296b6e62f04d4b2242b7e8749bac5588ad9e3", "takenOn": "a separate device (the owner's phone), through a one-time capture link bound to the worker's signed hand-over", "distanceAtCaptureM": 3, "dwellSeconds": "58 (20 required)" },
+  "handOver": { "phoneSession": "e52ee4cc86fd820696", "workerTaskKey": "6c3eeaadc396e184f71f74db8ef2ffc80853796f960faacbcc1370948ecf3af1", "digest": "4c7ed5f173bc78433b1e8ffee4ef820ff5e7d3f078c142c75d800064d81960f9", "digestOf": "sha256('qhands-capture-grant/v1|T-2fd68914ac|<accept tx>|e52ee4cc86fd820696')", "signature": "525fb84c8260ec1f35fe02371aa07b00f02d138dc2eb0f35d058df04193c0917b95172a3f376a021944be8710e165a5fb81137261c52552096a37f3167cab706", "at": "2026-12-04T22:50:41.941Z" },
+  "transactions": {
+    "post_task": "d38e92b6a128dc4edfa2aa0c31afd3e167bb6e466a3d9d0ba024b0a8ce17f181",
+    "accept_wallet_signed_sponsored": "f39af5219e688dd2b9fdf3c63fa3b254966d4c1bc1854115fe7f4dd920489bbd",
+    "escrow_deploy": "f1e6893455f56116181202ae5dbd2db21558d7b2fb573fdef85aac5fda8cc265",
+    "wage_lock_fund": "5e41f42cb4251c85c2ae3d55c143c4a66373f84b17d1122bc715d89a3bab95c0",
+    "agent_1722_photo_check_x402_payment": "79c30c3dd93dbcb037986fde63bb07155d62b62fd5e88f968a6d24ac2e0a0f2b",
+    "submit_proof_wallet_signed_sponsored": "c5845cf5641e7603ce77ed617ee91ae3490322f386a2eb482d4e6aa9c3dc4aed",
+    "attest_release": "f7e3210a6dee4d9c522b30a4d1e2fd364ca1b296dc5c2d598d5b8564d55db9e9",
+    "release_to_worker": "25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8",
+    "receipt_anchor": "a487bca5e77ffeaf08173d87f157bad24879882e77e451f5b85d816d900234b4"
+  },
+  "agent1722Check": { "result": "paid; 1722 hashed the photo and signed (Ed25519 + ML-DSA-65) that it matches sha256 2105f18d...; attestation valid", "photoExposure": "the hirer driver showed the decrypted photo at a temporary public link for the duration of the check, then deleted it (consent asked on the phone)" },
+  "escrowAfter": { "eudemo": "100.000000", "ccd": "0.000000", "readAt": "2026-12-04T23:07:15Z", "note": "The 100 EUDemo is the testnet faucet credit every new account receives; it was in the escrow besides the 1.0 wage. Only the wage moved; the credit stays untouched." },
+  "incidents": [
+    { "what": "The first wallet Sign & Submit of submit_proof landed on chain (c5845cf5..., 22:55:07Z) but the page never learned the hash; two more presses were refused by the wallet with 'Duplicate nonce' because the same sponsored transaction was already used.", "fix": "New API route POST /tasks/:id/wallet-tx records a worker contract call found on chain, checked exactly like wallet-sent (sender, method, parameter, contract); deployed as hotfix 07b2187 on the v1 API and used at 22:59:08Z. On main (15762ea) the worker page now asks this route before prompting the wallet and after a Duplicate nonce or timeout." },
+    { "what": "After approval, the worker page refused to sign the release: 'the digest does not match the parameters'. The release carries a memo HND1A:<attest tx>; the deployed page recomputed the transfer digest without the memo.", "fix": "Web hotfix 6cd79ee (branch hotfix-web-release-memo on the deployed web): the page includes the memo when it recomputes the digest, exactly as the chain package builds it. The check is unchanged in strength (amount = wage, recipient = worker, sender = escrow, 3 signatures, digest recomputed)." }
+  ],
+  "screenshots": "Owner's phone screenshots (task posted, nonce word, live capture, seal and send, photo sent, 1722 check, x402 payment, worker paid, phone released) are under docs/evidence/phone-photo-run-T-2fd68914ac/ when added by the README work; originals kept outside the repo.",
+  "proof": "https://qhands.vercel.app/proof/T-2fd68914ac"
+}
