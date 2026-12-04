@@ -1,4 +1,5 @@
 import { ConcordiumGRPCNodeClient } from '@concordium/web-sdk/nodejs';
+import { ConcordiumGRPCWebClient } from '@concordium/web-sdk';
 import { credentials } from '@grpc/grpc-js';
 import { ChainError, safeErr } from './redact.js';
 import { TESTNET } from './config.js';
@@ -7,8 +8,19 @@ export type NodeClient = ConcordiumGRPCNodeClient;
 
 let shared: NodeClient | undefined;
 /** Testnet only, TLS. */
+/**
+ * Testnet only, TLS. When QHANDS_GRPC_WEB_URL is set (a machine whose network allows only HTTPS on 443), the same API runs over gRPC-web
+ * through the qhands-grpc-relay pass-through (apps/grpc-relay; it holds no key, the caller still signs locally). QHANDS_GRPC_RELAY_KEY authenticates.
+ */
 export function getClient(): NodeClient {
-  return (shared ??= new ConcordiumGRPCNodeClient(TESTNET.host, TESTNET.port, credentials.createSsl(), { timeout: 20_000 }));
+  if (shared) return shared;
+  const web = process.env.QHANDS_GRPC_WEB_URL;
+  if (web) {
+    const u = new URL(web);
+    shared = new ConcordiumGRPCWebClient(`${u.protocol}//${u.hostname}`, Number(u.port || 443), { timeout: 60_000, meta: { 'x-relay-key': process.env.QHANDS_GRPC_RELAY_KEY ?? '' } }) as unknown as NodeClient;
+    return shared;
+  }
+  return (shared = new ConcordiumGRPCNodeClient(TESTNET.host, TESTNET.port, credentials.createSsl(), { timeout: 20_000 }));
 }
 
 export const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
