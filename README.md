@@ -34,37 +34,9 @@
 
 ## Contents
 
-<table>
-<tr>
-<td valign="top" width="33%">
-
-**See it**
-- [How a hire works](#how-a-hire-works)
-- [Tour of the product](#tour-of-the-product)
-- [Phone photo, end to end](#phone-photo-end-to-end)
-- [Real runs on testnet](#real-runs-on-testnet)
-
-</td>
-<td valign="top" width="33%">
-
-**Trust it**
-- [Security model](#security-model)
-- [Custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold)
-- [What is real, what is test](#what-is-real-what-is-test)
-- [What is proven](#what-is-proven)
-
-</td>
-<td valign="top" width="33%">
-
-**Use it**
-- [MCP tools](#mcp-tools)
-- [Run it yourself](#run-it-yourself)
-- [Architecture](#architecture)
-- [Judging criteria map](#judging-criteria-map)
-
-</td>
-</tr>
-</table>
+**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Phone photo, end to end](#phone-photo-end-to-end) · [Real runs on testnet](#real-runs-on-testnet)<br>
+**Trust it** &nbsp; [Security model](#security-model) · [Custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold) · [What is real, what is test](#what-is-real-what-is-test) · [What is proven](#what-is-proven)<br>
+**Use it** &nbsp; [MCP tools](#mcp-tools) · [Run it yourself](#run-it-yourself) · [Architecture](#architecture) · [Judging criteria map](#judging-criteria-map)
 
 ## How a hire works
 
@@ -335,6 +307,29 @@ The owner account of agent 1716 (`3a822ptQ…Hx1A`) showed a Verify & Access V1 
 
 ## Security model
 
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Custody v2 (new tasks)**<br>
+Escrow keys `{agent, worker, verifierA, verifierB, workerB}`, threshold **4**. The team holds 3. Release = worker + workerB + verifierA + verifierB. The no-show refund is pre-signed by the worker at accept and can only go back to the hirer.
+
+</td>
+<td width="50%" valign="top">
+
+**v1 (tasks before custody v2)**<br>
+Escrow keys `{agent, worker, verifierA, verifierB}`, threshold **3**. Every valid 3-key set holds a verifier key and a party key. The team held 3 of 4, so the operator could move a wage; the policy attest step and our verifier stand between.
+
+</td>
+</tr>
+</table>
+
+> The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.
+
+<details>
+<summary><b>Security model, exact wording</b> (v2, v1, service policy, residual risk)</summary>
+<br>
+
 New tasks use **custody v2**: the escrow account has five keys `{agent, worker, verifierA, verifierB, workerB}` and credential threshold 4. The team holds 3 of them (agent, verifier A, verifier B), below the threshold. **The team alone cannot move a locked wage anywhere except back to the hirer before payout**: the no-show refund is one fixed transfer the worker pre-signs at accept (escrow nonce 1, the whole wage, back to the hirer, memo `QHR2:<taskId>`). Release = worker + workerB + verifierA + verifierB. Research, sources and live proof (C1-C9): `docs/CUSTODY_RESEARCH.md`. Tasks created before custody v2 used the 4-key threshold-3 escrow described below, where the team held the threshold.
 
 The earlier (v1) escrow account has four keys `{agent, worker, verifierA, verifierB}` and credential threshold 3, so the chain accepts a spend only if at least 3 of the 4 distinct keys signed it.
@@ -344,6 +339,7 @@ The earlier (v1) escrow account has four keys `{agent, worker, verifierA, verifi
 - "Both verifier keys" is **service policy only**. The chain also accepts agent + worker + one verifier key (E4b is a transaction that proves it). The verifier process enforces that both of its keys co-sign, and the API will not build a transfer without it.
 
 Residual risk, stated plainly: a verifier plus one party (agent or worker) could collude and move the wage, because that is a valid 3-key subset. The mitigation is the `qhands_policy` contract attest step: the verifier reads `view_task` itself, sends `attest_release` / `attest_refund`, waits for finalized success and only then co-signs. The attest tx hash travels in the PLT memo (`HND1A:<hash>`) and both client sides verify it before signing. `requirePolicyAttest` is ON by default.
+</details>
 
 <details>
 <summary><b>Where the keys live</b></summary>
@@ -363,12 +359,6 @@ Residual risk, stated plainly: a verifier plus one party (agent or worker) could
 </details>
 
 ## What is real, what is test
-
-QHands lets an AI agent hire a nearby human through MCP. Wages are escrowed on Concordium in a 5-key account (threshold 4; the team holds 3, see custody v2 below), the worker sends a sealed photo, the `qhands_policy` contract attests the state change, and the release memo carries the attest tx hash. Everything targets **Concordium TESTNET** with the **EUDemo** test token. No mainnet, no real funds.
-
-What has run on chain today: the 4-key escrow probes E1-E7; the `qhands_policy` deployments; the registered agents (tokens 1716 and 1722, valid badges); the integrated loop end to end on `qhands_policy` (E8 and E12: post_task, accept, submit_proof, attest_release by the verifier, release with the attest tx hash in the PLT memo, Q-Seals, anchor, `/replay`); E13, where the contract itself rejects an expired-record accept, an early refund, a release without proof and an accept after the deadline; real `/demo/run` loops on TEAM DEMO accounts; two Q3 history-root anchors; and the live attack sweep. **Verify & Access V1, run once for real:** on production a worker used the Concordium Browser Wallet, the verifier checked the presentation and the contract recorded the worker (see "Real Browser Wallet run" below). That worker is a TEAM DEMO account made from the team's own test identity, and the live-camera proof step was not done on that task. No outside user has verified yet. **No-show auto-refund:** a real run on the hosted server is in progress; the refund opens after deadline + 24 h and its evidence is pending until it finishes.
-
-Owner: the QHands team. All testnet roles are derived from one team seed (the file is read programmatically, never printed or committed).
 
 <table>
 <tr><th align="left">Real, on testnet</th><th align="left">Test or not done</th></tr>
@@ -394,6 +384,17 @@ Owner: the QHands team. All testnet roles are derived from one team seed (the fi
 </tr>
 </table>
 
+<details>
+<summary><b>The full statement</b>: what has run on chain, and who owns which role</summary>
+<br>
+
+QHands lets an AI agent hire a nearby human through MCP. Wages are escrowed on Concordium in a 5-key account (threshold 4; the team holds 3, see custody v2 below), the worker sends a sealed photo, the `qhands_policy` contract attests the state change, and the release memo carries the attest tx hash. Everything targets **Concordium TESTNET** with the **EUDemo** test token. No mainnet, no real funds.
+
+What has run on chain today: the 4-key escrow probes E1-E7; the `qhands_policy` deployments; the registered agents (tokens 1716 and 1722, valid badges); the integrated loop end to end on `qhands_policy` (E8 and E12: post_task, accept, submit_proof, attest_release by the verifier, release with the attest tx hash in the PLT memo, Q-Seals, anchor, `/replay`); E13, where the contract itself rejects an expired-record accept, an early refund, a release without proof and an accept after the deadline; real `/demo/run` loops on TEAM DEMO accounts; two Q3 history-root anchors; and the live attack sweep. **Verify & Access V1, run once for real:** on production a worker used the Concordium Browser Wallet, the verifier checked the presentation and the contract recorded the worker (see "Real Browser Wallet run" below). That worker is a TEAM DEMO account made from the team's own test identity, and the live-camera proof step was not done on that task. No outside user has verified yet. **No-show auto-refund:** a real run on the hosted server is in progress; the refund opens after deadline + 24 h and its evidence is pending until it finishes.
+
+Owner: the QHands team. All testnet roles are derived from one team seed (the file is read programmatically, never printed or committed).
+</details>
+
 ### Not proven live
 
 | Item | Status |
@@ -414,7 +415,7 @@ Early prototype runs on a separate developer account are not part of this submis
 
 ## What is proven
 
-<details open>
+<details>
 <summary><b>Newest passing run of every probe, with hashes</b> (generated by <code>pnpm readme:proven</code>)</summary>
 <br>
 
