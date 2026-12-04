@@ -47,6 +47,8 @@ export default function Try() {
   const stage: RingsStage = doneKeys.has('anchor') ? 4 : doneKeys.has('release') ? 3 : doneKeys.has('approve') ? 2 : doneKeys.has('locked') ? 1 : 0;
   const pf = useProofFields(j?.taskId, running);
   const signers: number[] | undefined = pf.proof?.chain?.releaseSignerSet?.senderKeyIndexes ?? pf.proof?.signerSets?.release;
+  // escrow shape: custody v2 runs release with keys 1,2,3,4 of 5; runs from before v2 used keys 1,2,3 of 4. A new run (no signers yet) is v2.
+  const keyTotal = !signers || signers.includes(4) ? 5 : 4;
   const stepsDone = j ? j.steps.filter(s => s.status === 'done').length : 0;
   const secs = j ? (j.state === 'running' ? elapsed : j.elapsedMs ?? 0) / 1000 : 0;
 
@@ -58,15 +60,15 @@ export default function Try() {
       <div className="mt-7"><StatRow n={4}>
         <div><Flap acc value={`${stepsDone}/${j?.steps.length ?? 10}`} className="text-[34px] sm:text-[44px]" label={`${stepsDone} of ${j?.steps.length ?? 10} steps done`} /><p className="mt-2 text-[14.5px] text-muted">steps done{j ? <>, run <span className="num">{j.id}</span></> : ''}</p></div>
         <div><Flap value={`${secs.toFixed(1)}s`} className="text-[34px] sm:text-[44px]" label={`${secs.toFixed(1)} seconds`} /><p className="mt-2 text-[14.5px] text-muted">{j?.state === 'done' ? 'hire to anchored proof' : 'elapsed'}</p></div>
-        <div><Flap value={`${signers?.length ?? 0}/4`} className="text-[34px] sm:text-[44px]" label={`${signers?.length ?? 0} of 4 keys signed the release`} /><p className="mt-2 text-[14.5px] text-muted">keys signed the release{signers ? <>: <span className="num">{signers.join(', ')}</span>, after the contract decided</> : ', none yet'}</p></div>
+        <div><Flap value={`${signers?.length ?? 0}/${keyTotal}`} className="text-[34px] sm:text-[44px]" label={`${signers?.length ?? 0} of ${keyTotal} keys signed the release`} /><p className="mt-2 text-[14.5px] text-muted">keys signed the release{signers ? <>: <span className="num">{signers.join(', ')}</span>, after the contract decided</> : ', none yet'}</p></div>
         <div data-testid="left-today">{left !== undefined ? <><Flap value={left} className="text-[34px] sm:text-[44px]" label={`${left} runs left`} /><p className="mt-2 text-[14.5px] text-muted">of {status.data!.limit.perDay} runs left today</p></> : <><Sk className="h-11 w-24" /><p className="mt-2 text-[14.5px] text-muted">runs left today</p></>}</div>
       </StatRow></div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <Card className="!p-5 sm:!p-6 lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2 className="headline text-[30px] sm:text-[36px]">{stage === 4 ? 'The rings hold.' : stage >= 2 ? 'The contract decided.' : stage === 1 ? 'Wage locked. Gate closed.' : 'Four keys, one wage.'}</h2>
-              <p className="mt-2 max-w-[48ch] text-[15.5px] text-muted">{stage === 4 ? 'Three keys tied the wage after the decision; the agent key alone or in any pair is refused; the hash is anchored on chain.' : 'The contract decides on chain first. Only then can the worker and both verifiers tie the knot that moves the wage.'}</p></div>
+            <div><h2 className="headline text-[30px] sm:text-[36px]">{stage === 4 ? 'The rings hold.' : stage >= 2 ? 'The contract decided.' : stage === 1 ? 'Wage locked. Gate closed.' : (keyTotal === 5 ? 'Five keys, one wage.' : 'Four keys, one wage.')}</h2>
+              <p className="mt-2 max-w-[48ch] text-[15.5px] text-muted">{stage === 4 ? `${keyTotal === 5 ? 'Four keys (both worker keys and both verifiers)' : 'Three keys'} tied the wage after the decision; the agent key alone or in any pair is refused; the hash is anchored on chain.` : `The contract decides on chain first. Only then can ${keyTotal === 5 ? 'both worker keys' : 'the worker'} and both verifiers tie the knot that moves the wage.`}</p></div>
             {pf.fields && <Tag kind="neutral">checked in your browser</Tag>}
           </div>
           <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">

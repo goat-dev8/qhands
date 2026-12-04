@@ -13,10 +13,10 @@ export const RECORDED_RUN = {
     deploy: tx('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), fund: tx('3333333333333333333333333333333333333333333333333333333333333333'),
     release: tx('cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'), anchor: tx('9999999999999999999999999999999999999999999999999999999999999999'),
   },
-  releaseSignerSet: { senderKeyIndexes: [1, 2, 3], sponsorKeyIndexes: [0] },
+  releaseSignerSet: { senderKeyIndexes: [1, 2, 3, 4], sponsorKeyIndexes: [0] }, // custody v2: worker, verifier A, verifier B, worker B
   replay: [
-    'escrow account on chain: credential threshold 3, account threshold 1, 4 keys', 'escrow holds the agent and worker keys announced at accept', 'escrow account paid no CCD (fees are sponsored)',
-    'funding tx: agent account -> escrow, amount equals the wage', 'release tx: escrow -> worker, amount equals the wage', 'release signer set read from chain is exactly keys 1,2,3 (both verifiers + worker)',
+    'escrow account on chain (custody v2): credential threshold 4, account threshold 1, 5 keys; the team holds 3', 'escrow holds the agent and worker keys announced at accept', 'escrow account paid no CCD (fees are sponsored)',
+    'funding tx: agent account -> escrow, amount equals the wage', 'release tx: escrow -> worker, amount equals the wage', 'release signer set read from chain is exactly keys 1,2,3,4 (both worker keys + both verifiers)',
     'receipt hash recomputed from the stored envelope equals the recorded hash', 'receipt verifies: Ed25519 AND ML-DSA-65, with the pinned service key', 'anchor on chain equals "HND1" + receipt hash',
   ],
   elapsedMs: [1800, 900, 1200, 21000, 19000, 700, 800, 16000, 6000, 3200],

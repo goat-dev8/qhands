@@ -82,15 +82,17 @@ export default function Worker() {
   );
 }
 
-const KEYS = [['key 0', 'Agent'], ['key 1', 'You'], ['key 2', 'Verifier A'], ['key 3', 'Verifier B']] as const;
+const KEYS_V1 = [['key 0', 'Agent'], ['key 1', 'You'], ['key 2', 'Verifier A'], ['key 3', 'Verifier B']] as const;
+// custody v2 (new tasks): a fifth key, the worker's second key; threshold 4, the team holds 3
+const KEYS_V2 = [['key 0', 'Agent'], ['key 1', 'You'], ['key 2', 'Verifier A'], ['key 3', 'Verifier B'], ['key 4', 'You']] as const;
 export function TaskCard({ t, onWho }: { t: Task; onWho: () => void }) {
   return (
     <Card className="space-y-4 !p-5">
       <p className="headline text-[22px] sm:text-[24px]">{t.question}</p>
       <div className="flex flex-wrap items-end gap-3"><Flap acc value={eudemo(t.wageMicro)} className="text-[38px]" label={`wage ${eudemo(t.wageMicro)} EUDemo`} /><span className="pb-1 text-[14px] leading-snug text-muted">EUDemo test wage,<br />locked on chain when you accept</span></div>
       <p className="text-sm text-muted"><span className="num">{t.distanceM !== undefined ? km(t.distanceM) : ''}</span>{t.distanceM !== undefined ? ' away · ' : ''}<span className="num">{timeLeft(t.deadline)}</span> · {t.place.label || 'place'} · agent #{t.agentToken}</p>
-      <div className="grid grid-cols-4 gap-1.5" aria-label="Who can release the wage: three of these four keys, after the contract decides">
-        {KEYS.map(([k, n]) => <span key={k} className={`rounded-lg border px-2 py-1.5 text-[12px] leading-tight ${n === 'You' ? 'border-signal text-signal' : 'border-line text-muted'}`}>{k}<b className={`block text-[13px] ${n === 'You' ? '' : 'text-ink'}`}>{n}</b></span>)}
+      <div className={`grid ${t.custody?.version === 2 ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5`} aria-label={t.custody?.version === 2 ? 'Who can release the wage: four of these five keys, after the contract decides; you hold two' : 'Who can release the wage: three of these four keys, after the contract decides (task from before custody v2)'}>
+        {(t.custody?.version === 2 ? KEYS_V2 : KEYS_V1).map(([k, n]) => <span key={k} className={`rounded-lg border px-2 py-1.5 text-[12px] leading-tight ${n === 'You' ? 'border-signal text-signal' : 'border-line text-muted'}`}>{k}<b className={`block text-[13px] ${n === 'You' ? '' : 'text-ink'}`}>{n}</b></span>)}
       </div>
       <p className="text-[14px] text-muted">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
       <div className="flex flex-wrap gap-2">

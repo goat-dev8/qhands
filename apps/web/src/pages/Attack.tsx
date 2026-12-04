@@ -39,12 +39,12 @@ export default function Attack() {
         </Card>
         <Card className="order-first flex flex-col gap-4 !p-5 sm:!p-6 lg:order-none">
           <h2 className="headline text-[28px] sm:text-[32px]">No key alone. No pair.</h2>
-          <p className="text-[15.5px] text-muted">The escrow has four keys and needs three. {ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
+          <p className="text-[15.5px] text-muted">The attack escrow below is the older shape (four keys, needs three); new task escrows have five keys and need four. {ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Btn tone="primary" onClick={runAll} busy={all} disabled={!q.data}>Run all {live.length || ''} live checks</Btn>
             <span className="num text-sm text-muted" data-testid="attack-score">{done.length > 0 ? <><strong className="text-ink">{passed}</strong> of {done.length} behaved as expected</> : 'not run yet'}</span>
           </div>
-          <p className="text-sm text-muted">First node check on a fresh server creates a one-time attack escrow (4 keys, threshold 3, holds nothing), which can take a minute.</p>
+          <p className="text-sm text-muted">First node check on a fresh server creates a one-time attack escrow (older shape: 4 keys, threshold 3, holds nothing), which can take a minute.</p>
         </Card>
       </div>
       <div className="mt-8">

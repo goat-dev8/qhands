@@ -26,7 +26,7 @@ function Cell({ text }: { text: string }) {
 }
 
 const REAL = [
-  'Concordium testnet transactions: escrow account creation (4 keys, threshold 3), EUDemo funding and release, daily history-root anchors (QH1R). Hashes link to the explorer.',
+  'Concordium testnet transactions: escrow account creation (custody v2 for new tasks: 5 keys, threshold 4, the team holds 3; tasks from before v2: 4 keys, threshold 3), EUDemo funding and release, daily history-root anchors (QH1R). Hashes link to the explorer.',
   'A real Concordium Browser Wallet run on production: Verify & Access V1 request, audit anchor, record_worker and a wallet-signed sponsored accept (the first card on this page, every hash links to the explorer).',
   'The qhands_policy contract on testnet: new tasks run on <13232,0> with one policy instance per task; older tasks stay on <13225,0>. Deploy transactions are in the README.',
   'The CIS-8004 registry read for the agent badge (token, owner, card hash, age), read live.',
