@@ -1,0 +1,154 @@
+{
+  "schema": "qhands.art12/v1",
+  "sample": true,
+  "network": "concordium-testnet",
+  "note": "PUBLIC READ-ONLY SAMPLE of the record that GET /records/:taskId/art12.json returns to the agent operator (that route needs the agent key). Built from the public task, event and proof endpoints of a real TEAM DEMO run on testnet. Record-keeping log in the spirit of EU AI Act Article 12 (automatic event logging): evidence of what QHands saw and did, not legal advice and not a conformity assessment.",
+  "task": {
+    "id": "T-f73e0c2780",
+    "question": "Is the shop open right now? Photograph the door sign. (TEAM DEMO task)",
+    "place": {
+      "lat": 55.6761,
+      "lon": 12.5683,
+      "label": "Test place (fixed coordinates, no real venue)"
+    },
+    "radiusM": 300,
+    "deadline": "2026-12-04T21:59:18.042Z",
+    "createdAt": "2026-12-04T20:29:18.788Z",
+    "status": "released"
+  },
+  "agent": {
+    "registryToken": "1716",
+    "agentAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+    "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+    "note": "TEAM DEMO agent run by the QHands team."
+  },
+  "givenBy": {
+    "instruction": "the agent posted this task through the QHands API or MCP server",
+    "agentOperator": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+    "workerAccount": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn"
+  },
+  "authorisation": {
+    "agentBadge": "valid",
+    "policyContract": "<13232,0>",
+    "policyTaskId": "6",
+    "policyTxs": {
+      "post": "7d89ac3b9d2ea922f36ff017bd89735428e79e04b11357eb5f43675a32338c84",
+      "accept": "2885a4a7afd5410dd9814c7649bb735a75b000f6b56e2ff027c2746d818205c4",
+      "submitProof": "cf33c2739b899961c9d0979793f70fd9b8082554992d9de60b394cba34d624aa",
+      "attest": "0bb65929fee2d92e359d424d8d3f875e53ba26c34db8402caf5d4b5966e643de"
+    }
+  },
+  "decisions": [
+    {
+      "at": "2026-12-04T20:29:33.316Z",
+      "type": "policy_posted",
+      "data": {
+        "policyTaskId": "6",
+        "tx": "7d89ac3b9d2ea922f36ff017bd89735428e79e04b11357eb5f43675a32338c84"
+      }
+    },
+    {
+      "at": "2026-12-04T20:29:39.721Z",
+      "type": "status",
+      "data": {
+        "from": "posted",
+        "to": "accepted"
+      }
+    },
+    {
+      "at": "2026-12-04T20:29:45.441Z",
+      "type": "policy_accepted",
+      "data": {
+        "tx": "2885a4a7afd5410dd9814c7649bb735a75b000f6b56e2ff027c2746d818205c4"
+      }
+    },
+    {
+      "at": "2026-12-04T20:30:07.261Z",
+      "type": "status",
+      "data": {
+        "from": "accepted",
+        "to": "escrow_funded"
+      }
+    },
+    {
+      "at": "2026-12-04T20:30:07.635Z",
+      "type": "status",
+      "data": {
+        "from": "escrow_funded",
+        "to": "proof_submitted"
+      }
+    },
+    {
+      "at": "2026-12-04T20:30:19.309Z",
+      "type": "attested",
+      "data": {
+        "kind": "release",
+        "reason": "approved",
+        "tx": "0bb65929fee2d92e359d424d8d3f875e53ba26c34db8402caf5d4b5966e643de"
+      }
+    },
+    {
+      "at": "2026-12-04T20:30:19.328Z",
+      "type": "status",
+      "data": {
+        "from": "proof_submitted",
+        "to": "approved"
+      }
+    },
+    {
+      "at": "2026-12-04T20:30:27.229Z",
+      "type": "status",
+      "data": {
+        "from": "approved",
+        "to": "released"
+      }
+    }
+  ],
+  "payment": {
+    "token": "EUDemo (test wage token)",
+    "amountMicro": "1000000",
+    "amount": "1.000000",
+    "escrowAccount": "2yCjVVNJCdiDuVAs4jhiLqMA2PSixu5KbnFKaMXrun1bVuJZ1H",
+    "recipient": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+    "txs": {
+      "deploy": {
+        "hash": "05d4c630b04d6a09b1a94c78fe94c7036ebd8231aee2580e45e177f4f273888e",
+        "explorer": "https://ccdexplorer.io/testnet/transaction/05d4c630b04d6a09b1a94c78fe94c7036ebd8231aee2580e45e177f4f273888e"
+      },
+      "fund": {
+        "hash": "c61fc218a328d85c087fe3573a96c3f879cb582affef230d0ac82e9f2f8d693a",
+        "explorer": "https://ccdexplorer.io/testnet/transaction/c61fc218a328d85c087fe3573a96c3f879cb582affef230d0ac82e9f2f8d693a"
+      },
+      "release": {
+        "hash": "15148b0cefeff32c4bfa0a48eee289f5706e0a64c1fdc7358f7f66efd3248996",
+        "explorer": "https://ccdexplorer.io/testnet/transaction/15148b0cefeff32c4bfa0a48eee289f5706e0a64c1fdc7358f7f66efd3248996"
+      },
+      "refund": null,
+      "anchor": {
+        "hash": "2b630abd6c21d65a36cd9b49cb32bcf50894467bed8ac95448f6769b83f6951e",
+        "explorer": "https://ccdexplorer.io/testnet/transaction/2b630abd6c21d65a36cd9b49cb32bcf50894467bed8ac95448f6769b83f6951e"
+      }
+    },
+    "releaseMemo": "HND1A:0bb65929fee2d92e359d424d8d3f875e53ba26c34db8402caf5d4b5966e643de"
+  },
+  "proofHashes": {
+    "photoPlaintextSha256": "3f9abc992ff5ac4a008144c363df50e2f65dd970292be59b6e0f679b7f7f6ffd",
+    "photoSealedSha256": "f5e7f54c2dd5bca45c774b2d71a155dd6fcfe65a4c761d4192a38df351ab40ab",
+    "signedProofSha256": "3269f3395cc4ff44d812d64d76685dc21bbc07cc4805e733f41b743d0a2d3d88"
+  },
+  "errors": [],
+  "humanOverrides": [],
+  "rejectReason": null,
+  "timestamps": {
+    "created": "2026-12-04T20:29:18.788Z",
+    "proofSubmitted": "2026-12-04T20:30:07.634Z",
+    "updated": "2026-12-04T20:30:33.262Z"
+  },
+  "retention": {
+    "minimumMonths": 6,
+    "note": "QHands keeps this record for at least six months after the task closes. On the free testnet deployment the database expires on 2027-01-03; export the record if you need it longer."
+  },
+  "personalData": "None. The record holds ids, hashes and transaction references. The photo and any identity documents are not stored here.",
+  "lawfulRouteToOwner": "QHands cannot unmask anyone. The registry owner account above is the on-chain owner of the agent. A lawful route to the person or company behind that account is: the owner account, then the identity provider that issued its Concordium credential, then a court order served through the Privacy Guardians. QHands holds no identity data and takes no part in unmasking.",
+  "liveProofPage": "https://qhands.vercel.app/proof/T-f73e0c2780"
+}
