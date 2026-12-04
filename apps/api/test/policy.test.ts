@@ -298,3 +298,20 @@ describe('proof labels follow the escrow version', () => {
     expect(p1.escrow).toMatchObject({ custodyVersion: 1, keys: 4, credentialThreshold: 3 }); expect(p1.escrow.keyRoles['4']).toBeUndefined();
   });
 });
+
+describe('identity at payment time (API side)', () => {
+  it('the API re-reads the worker record before the release attest, refuses a lapsed record, and the proof page shows the check', async () => {
+    const r = new PRig(); const id = await r.toSubmitted();
+    const [acct, rec] = [...(r.policy as any).workers.entries()][0];
+    (r.policy as any).workers.set(acct, { ...rec, expiresMs: 1 });
+    const attestsBefore = r.policy.calls.filter((c: any) => /^attest_/.test(c.method)).length;
+    await expect((r.hands as any).attestOrThrow(r.hands.taskRow(id), 'release', 'approved', 'ab'.repeat(64))).rejects.toMatchObject({ code: 'worker_identity_lapsed' });
+    expect(r.policy.calls.filter((c: any) => /^attest_/.test(c.method)).length).toBe(attestsBefore);
+    let p: any = await r.hands.proofPage(id, false);
+    expect(p.identityAtRelease).toMatchObject({ ok: false, worker: acct }); expect(p.identityAtRelease.reason).toMatch(/expired/);
+    (r.policy as any).workers.set(acct, rec);
+    await (r.hands as any).recheckWorkerIdentity(r.hands.taskRow(id));
+    p = await r.hands.proofPage(id, false);
+    expect(p.identityAtRelease).toMatchObject({ ok: true, reason: null, residence: rec.residence }); expect(p.identityAtRelease.source).toMatch(/view_worker/);
+  });
+});

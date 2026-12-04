@@ -669,7 +669,25 @@ export class Hands {
 
   // ------------------------------------------------------------------ approve / reject / resolve
   /** Policy mode: the proof must be on the contract (submit_proof), the agent signs an approval with its escrow key, the verifier sends attest_release and only then is the release opened. */
+  /**
+   * Identity at payment time: before any release attest, the API re-reads the worker's WorkerRecord from qhands_policy. It must still exist,
+   * be unexpired and match the task's residence rule. The verifier re-reads it again on its own before it attests (apps/verifier/src/core.ts).
+   */
+  private async recheckWorkerIdentity(t: TaskRow) {
+    if (!this.policy || !t.workerAccount) return;
+    const at = this.iso(); const now = this.now().getTime();
+    const wv = await withPolicyInstance(this.inst(t), () => this.policy!.viewWorker(t.workerAccount!));
+    if (!wv.ok && wv.reject !== 'WorkerNotFound') throw new HandsError('policy_unknown', 503, 'The worker record could not be re-read from the policy contract at release time. Retry shortly.', { error: wv.error ?? wv.reject });
+    const rec = wv.ok ? wv.value : null;
+    const reason = !rec ? 'no worker record on the policy contract' : rec.expiresMs <= now ? `worker record expired ${new Date(rec.expiresMs).toISOString()}` : t.country && t.country !== '00' && rec.residence !== t.country ? `worker record says residence ${rec.residence}, the task requires ${t.country}` : null;
+    const data = { at, worker: t.workerAccount, ok: !reason, reason, source: `qhands_policy view_worker on ${this.inst(t) ?? 'the policy contract'}`,
+      ...(rec ? { expires: new Date(rec.expiresMs).toISOString(), residence: rec.residence, record: rec.vaaTx === DEMO_VAA ? 'TEAM DEMO record (labelled demo VAA)' : 'Verify & Access V1 record', vaaTx: rec.vaaTx } : {}) };
+    this.log(t.id, 'identity_rechecked_at_release', data);
+    if (reason) throw new HandsError('worker_identity_lapsed', 409, `The worker's identity no longer holds at payment time (${reason}); nothing was attested and no wage moved.`, { chainTxSent: false });
+  }
+
   private async attestOrThrow(t: TaskRow, kind: 'release' | 'refund', reason: Parameters<Hands['verifier']['attest']>[0]['reason'], approvalSig?: string): Promise<string> {
+    if (kind === 'release') await this.recheckWorkerIdentity(t);
     try {
       const r = await this.verifier.attest({ taskId: t.id, policyTaskId: t.policyTaskId!, policyInstance: this.inst(t) ?? undefined, kind, reason, ...(approvalSig ? { approvalSig } : {}) });
       this.book.updateTask(t.id, { attestTx: r.attestTx }, this.iso());
@@ -805,6 +823,7 @@ export class Hands {
       escrow: (() => { const c = this.custodyOf(t); return { account: t.escrowAccount, custodyVersion: c.version, keys: c.keys.length, credentialThreshold: c.credentialThreshold, keyRoles: Object.fromEntries(c.keys.map((k, i) => [String(i), k])),
         design: c.version === 2 ? '5 keys [0 agent, 1 worker, 2 verifierA, 3 verifierB, 4 workerB (the worker\'s second key)], credential threshold 4, account threshold 1 (custody v2)' : '4 keys [0 agent, 1 worker, 2 verifierA, 3 verifierB], credential threshold 3, account threshold 1 (custody v1, tasks from before custody v2)' }; })(),
       txs: this.view(t).txs,
+      identityAtRelease: (() => { const e = (this.book.events(t.id) as { at: string; type: string; data: any }[]).filter(x => x.type === 'identity_rechecked_at_release').at(-1); return e ? { ...e.data, alsoByVerifier: 'The verifier re-reads the same record itself before it attests.' } : null; })(),
       hashes: { proofPlaintextSha256: t.proofPlaintextSha256, proofCiphertextSha256: t.proofCiphertextSha256, receiptSha256: t.receiptHash, anchoredData: expected },
       signerSets: { release: t.releaseKeyIndexesJson ? JSON.parse(t.releaseKeyIndexesJson) : null, source: 'recorded by the service; the "chain" section below is read from the node' },
       receipt: env ? { envelope: env, verify: verdict, pqKeyHashPinned: pinned } : null,
