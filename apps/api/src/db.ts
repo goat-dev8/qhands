@@ -14,11 +14,13 @@ export interface TaskRow {
   /** qhands_policy integration (null when the API runs without a policy contract) */
   pqKeyHash: string | null; hireSigJson: string | null;
   controlAccount: string | null; policyTaskId: string | null; policyPostTx: string | null; policyAcceptTx: string | null; policySubmitTx: string | null; attestTx: string | null; workerRecordTx: string | null; country: string | null; policyInstance?: string | null;
+  /** custody v2 (tasks posted from 5 Dec 2026): '2' = 5-key threshold-4 escrow with a worker-pre-signed refund; null = v1 (4 keys, threshold 3) */
+  custodyVersion?: string | null; workerPublicKeyB?: string | null;
   createdAt: string; updatedAt: string;
 }
 
 export interface ActionRow {
-  id: string; taskId: string; kind: 'escrow_deploy' | 'fund' | 'release' | 'refund' | 'policy_post' | 'policy_accept' | 'policy_submit_proof'; paramsJson: string; digest: string;
+  id: string; taskId: string; kind: 'escrow_deploy' | 'fund' | 'release' | 'refund' | 'refund_presign' | 'policy_post' | 'policy_accept' | 'policy_submit_proof'; paramsJson: string; digest: string;
   rolesNeeded: string[]; sigs: Record<string, string>; state: 'open' | 'done' | 'failed'; resultTx: string | null; error: string | null; createdAt: string;
 }
 
@@ -61,7 +63,7 @@ export class TaskBook {
     this.db = new Database(file); this.db.pragma('journal_mode = WAL'); this.db.exec(SCHEMA); this.db.exec(SCHEMA_Q);
     // additive migration: columns for the policy integration
     const have = new Set((this.db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).map(c => c.name));
-    for (const c of ['control_account', 'policy_task_id', 'policy_post_tx', 'policy_accept_tx', 'policy_submit_tx', 'attest_tx', 'worker_record_tx', 'country', 'pq_key_hash', 'hire_sig_json', 'policy_instance']) if (!have.has(c)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${c} TEXT`);
+    for (const c of ['control_account', 'policy_task_id', 'policy_post_tx', 'policy_accept_tx', 'policy_submit_tx', 'attest_tx', 'worker_record_tx', 'country', 'pq_key_hash', 'hire_sig_json', 'policy_instance', 'custody_version', 'worker_public_key_b']) if (!have.has(c)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${c} TEXT`);
   }
   close() { this.db.close(); }
 

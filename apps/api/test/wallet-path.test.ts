@@ -25,7 +25,7 @@ async function posted(r: ReturnType<typeof rig>) {
 describe('wallet path: the worker signs its own contract calls in the Concordium Browser Wallet (sponsored)', () => {
   it('pending offers the sponsor-signed call; the wallet-sent accept is checked on chain and recorded', async () => {
     const r = rig(); const id = await posted(r);
-    const acc: any = await r.hands.accept(id, { workerAccount: ADDR.worker, workerPublicKey: r.workerKey.publicKey });
+    const acc: any = await r.hands.accept(id, { workerAccount: ADDR.worker, workerPublicKey: r.workerKey.publicKey, workerPublicKeyB: newEdKey().publicKey });
     const pend: any[] = await r.hands.pending(id, 'worker', acc.workerKey);
     const pa = pend.find(p => p.kind === 'policy_accept'); expect(pa.walletTx).toBeTruthy();
     expect(pend.find(p => p.kind === 'escrow_deploy').walletTx).toBeUndefined();
@@ -36,7 +36,7 @@ describe('wallet path: the worker signs its own contract calls in the Concordium
   });
   it('refuses a transaction from another sender or on another contract, and needs the worker secret', async () => {
     const r = rig(); const id = await posted(r);
-    const acc: any = await r.hands.accept(id, { workerAccount: ADDR.worker, workerPublicKey: r.workerKey.publicKey });
+    const acc: any = await r.hands.accept(id, { workerAccount: ADDR.worker, workerPublicKey: r.workerKey.publicKey, workerPublicKeyB: newEdKey().publicKey });
     const pa = (await r.hands.pending(id, 'worker', acc.workerKey) as any[]).find(p => p.kind === 'policy_accept');
     const other = r.policy.walletSend(pa.walletTx, { sender: ADDR.agent });
     await expect(r.hands.walletSent(id, acc.workerKey, { actionId: pa.actionId, txHash: other.hash })).rejects.toMatchObject({ code: 'wallet_tx_mismatch' });

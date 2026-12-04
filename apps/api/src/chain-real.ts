@@ -7,6 +7,7 @@ import type { FactoryClient } from './factory-client.js';
 import type { ChainPort as CP, RegistryPort as RP, PolicyPort as PP } from './ports.js';
 import { ROLE_CRED, IDENTITY, preparePolicyCall, policyCallDigest, submitPolicyCall, viewTask, viewWorker, readPolicyTx, viewConfig, policyCall, POLICY, sponsorPolicyCallForWallet, waitPolicyTx } from '@qhands/chain';
 import { fixedSigner } from '@qhands/chain';
+import { sponsorAccount } from '@qhands/chain';
 
 /** Registry metadata key that holds sha256 of the agent's ML-DSA-65 public key (Q1). */
 export const PQ_KEY_METADATA = 'qhands.pq_key_sha256';
@@ -26,9 +27,10 @@ export function createRealChain(o: { budget?: SponsorBudget; anchorCred?: number
     newKey: newEdKey,
     verifyControl: (a, m, sig) => verifyControlOnChain(a, m, sig as never),
     prepareEscrow: x => factory
-      ? factory.prepare({ taskId: x.taskId ?? '', credNumber: x.credNumber, publicKeys: { agent: x.agentPublicKey, worker: x.workerPublicKey, verifierA: x.verifierA.publicKey, verifierB: x.verifierB.publicKey } })
+      ? factory.prepare({ taskId: x.taskId ?? '', credNumber: x.credNumber, publicKeys: { agent: x.agentPublicKey, worker: x.workerPublicKey, verifierA: x.verifierA.publicKey, verifierB: x.verifierB.publicKey, ...(x.workerPublicKeyB ? { workerB: x.workerPublicKeyB } : {}) } })
       : prepareTaskEscrow(x),
     submitEscrow: (p, s) => submitTaskEscrow(p, s),
+    sponsorAddress: async () => (await sponsorAccount()).address,
     ensureAllowListed: async a => ({ alreadyListed: (await ensureAllowListed(a)).alreadyListed }),
     isAllowListed,
     prepareTransfer: x => prepareTransfer(x),

@@ -6,7 +6,7 @@ export const hex64 = z.string().regex(/^[0-9a-f]{64}$/);
 export const ReserveBody = z.object({ op: z.literal('reserve'), taskId: z.string().regex(/^[A-Za-z0-9_-]{3,64}$/), nonce: z.string().regex(/^[0-9a-f]{16,64}$/) });
 export const PrepareBody = z.object({
   op: z.literal('prepare'), taskId: z.string().regex(/^[A-Za-z0-9_-]{3,64}$/), nonce: z.string().regex(/^[0-9a-f]{16,64}$/), credNumber: z.number().int().nonnegative(),
-  publicKeys: z.object({ agent: hex64, worker: hex64, verifierA: hex64, verifierB: hex64 }),
+  publicKeys: z.object({ agent: hex64, worker: hex64, verifierA: hex64, verifierB: hex64, /** custody v2: the worker's second key (5 keys, threshold 4) */ workerB: hex64.optional() }),
 });
 export const EscrowBody = z.discriminatedUnion('op', [ReserveBody, PrepareBody]);
 
@@ -17,7 +17,7 @@ export interface FactoryChain {
 
 /**
  * The factory's only job: derive and prepare credential-deployment payloads of the isolated identity. It never signs a transaction,
- * never broadcasts one, and never sees a private key: the 4 escrow keys sign the digest elsewhere and the API submits the deployment.
+ * never broadcasts one, and never sees a private key: the escrow keys (4 in v1, 5 in v2) sign the digest elsewhere and the API submits the deployment.
  */
 export class FactoryService {
   constructor(private store: FactoryStore, private secrets: IdentitySecrets, private chain: FactoryChain, private prepare = prepareTaskEscrow) {}
@@ -35,7 +35,7 @@ export class FactoryService {
 
   async prepareEscrow(b: z.infer<typeof PrepareBody>): Promise<PreparedEscrow> {
     await this.store.countPrepare(b.taskId, b.credNumber);
-    const p = await this.prepare({ agentPublicKey: b.publicKeys.agent, workerPublicKey: b.publicKeys.worker, verifierA: { publicKey: b.publicKeys.verifierA }, verifierB: { publicKey: b.publicKeys.verifierB }, credNumber: b.credNumber, secrets: this.secrets });
+    const p = await this.prepare({ agentPublicKey: b.publicKeys.agent, workerPublicKey: b.publicKeys.worker, ...(b.publicKeys.workerB ? { workerPublicKeyB: b.publicKeys.workerB } : {}), verifierA: { publicKey: b.publicKeys.verifierA }, verifierB: { publicKey: b.publicKeys.verifierB }, credNumber: b.credNumber, secrets: this.secrets });
     return p;
   }
 }

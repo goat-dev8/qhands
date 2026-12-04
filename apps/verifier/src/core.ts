@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type RecordFromPresentationRequest, type RecordFromPresentationResult, withPolicyInstance } from '@qhands/chain';
+import { presignedRefundMemo, signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type RecordFromPresentationRequest, type RecordFromPresentationResult, withPolicyInstance } from '@qhands/chain';
 import { issueRequestMac, checkRequestMac, V1_REQUEST_TTL_MS } from './v1-mac.js';
 import { KeyStore } from './keystore.js';
 import type { V1Port } from './v1.js';
@@ -65,6 +65,7 @@ export class VerifierCore implements VerifierPort {
     if (req.prep.publicKeys.verifierA !== k.a.publicKey || req.prep.publicKeys.verifierB !== k.b.publicKey) refuse('bad_escrow_payload', 'Escrow does not carry this verifier\'s keys at indexes 2 and 3.');
     if (!verifyKeySig(req.prep.digestHex, req.agentSig, req.prep.publicKeys.agent)) refuse('bad_party_signature', 'Agent signature over the deployment digest does not verify.');
     if (!verifyKeySig(req.prep.digestHex, req.workerSig, req.prep.publicKeys.worker)) refuse('bad_party_signature', 'Worker signature over the deployment digest does not verify.');
+    if (req.prep.publicKeys.workerB && (!req.workerSigB || !verifyKeySig(req.prep.digestHex, req.workerSigB, req.prep.publicKeys.workerB))) refuse('bad_party_signature', 'Custody v2: the worker\'s second-key signature over the deployment digest does not verify.');
     return { verifierA: await signDigestHex(req.prep.digestHex, k.a.signingKey), verifierB: await signDigestHex(req.prep.digestHex, k.b.signingKey) };
   }
 
@@ -77,15 +78,17 @@ export class VerifierCore implements VerifierPort {
     // 1. internal consistency of the request
     const releaseReasons = ['approved', 'auto_release', 'arbiter_release'], refundReasons = ['no_proof_by_deadline', 'arbiter_refund'];
     if (!(isRelease ? releaseReasons : refundReasons).includes(facts.reason)) refuse('bad_reason', `Reason "${facts.reason}" is not valid for a ${req.kind}.`);
-    if (params.numSignatures !== 3) refuse('bad_transfer', 'Transfers out of an escrow must carry exactly 3 signatures.');
+    const s = await this.chain.readEscrowStructure(params.sender).catch(() => refuse('bad_escrow', 'The sender escrow could not be read on chain.'));
+    // custody v1: 4 keys, threshold 3. custody v2: 5 keys [agent, worker, verifierA, verifierB, workerB], threshold 4 (the team's 3 keys are below it).
+    const v2 = s.credentialThreshold === 4 && s.keyIndexes.join(',') === '0,1,2,3,4';
+    if (!v2 && !(s.credentialThreshold === 3 && s.keyIndexes.join(',') === '0,1,2,3')) refuse('bad_escrow', 'Sender is neither a 4-key threshold-3 escrow nor a 5-key threshold-4 (custody v2) escrow.');
+    if (params.numSignatures !== (v2 ? 4 : 3)) refuse('bad_transfer', `Transfers out of this escrow must carry exactly ${v2 ? 4 : 3} signatures.`);
     if (params.recipient !== facts.recipient) refuse('bad_transfer', 'Transfer recipient differs from the declared recipient.');
     if (params.micro !== facts.amountMicro) refuse('bad_transfer', 'Transfer amount differs from the wage.');
     const digest = await this.chain.transferDigest(params);
     if (digest !== req.digest) refuse('bad_digest', 'The digest does not match the transfer parameters.');
 
     // 2. chain truth: the escrow's own keys and balance
-    const s = await this.chain.readEscrowStructure(params.sender);
-    if (s.credentialThreshold !== 3 || s.keyIndexes.join(',') !== '0,1,2,3') refuse('bad_escrow', 'Sender is not a 4-key, threshold-3 escrow.');
     if (s.keys[2] !== k.a.publicKey || s.keys[3] !== k.b.publicKey) refuse('bad_escrow', 'This escrow does not hold this verifier\'s keys at indexes 2 and 3.');
     if (facts.recipient === params.sender) refuse('bad_transfer', 'Recipient cannot be the escrow itself.');
     const bal = await this.chain.eudemoBalanceMicro(params.sender);
@@ -94,9 +97,18 @@ export class VerifierCore implements VerifierPort {
     // 3. the party key: worker for a release, agent for a refund. Read from the chain, not from the request.
     const partyKey = isRelease ? s.keys[1] : s.keys[0];
     if (!partyKey || !verifyKeySig(digest, req.partySignature, partyKey)) refuse('bad_party_signature', `The ${isRelease ? 'worker' : 'agent'} signature does not verify against the key held by the escrow on chain.`);
-
     // 3b. policy mode: the facts come from qhands_policy on chain, not from the API
     if (this.requirePolicy) await this.checkPolicyFacts(req, s.keys);
+
+    // 3c. custody v2 extra signatures (checked after the policy facts so a missing attest is reported first)
+    if (v2) {
+      // release: the worker's second key (4) also signed; refund: the worker's pre-signature (key 1) covers exactly this digest,
+      // and the refund is the fixed one: escrow nonce 1, the whole wage, back to the agent account, with the pre-signed refund memo.
+      const idx = isRelease ? 4 : 1;
+      const extra = req.extraSignatures?.[idx];
+      if (!extra || !s.keys[idx] || !verifyKeySig(digest, extra, s.keys[idx]!)) refuse('bad_party_signature', isRelease ? 'Custody v2: the worker\'s second-key signature does not verify against key 4 of the escrow on chain.' : 'Custody v2: the worker\'s pre-signed refund signature does not verify against key 1 of the escrow on chain.');
+      if (!isRelease && (String(params.nonce) !== '1' || params.memo !== presignedRefundMemo(req.taskId))) refuse('bad_transfer', 'Custody v2: a refund must be the worker-pre-signed transfer (escrow nonce 1, the pre-signed refund memo).');
+    }
 
     // 4. the reason must fit the facts (M1 behaviour, kept when no policy contract is used)
     const hasProof = !!facts.proofCiphertextSha256 && !!facts.proofPlaintextSha256;
@@ -228,7 +240,9 @@ export class VerifierCore implements VerifierPort {
     const pc = this.policy(); const { params, facts } = req;
     const a = req.policyAttest;
     if (!a) refuse('no_attest', 'No attest transaction was provided. The verifier signs only after attest_release / attest_refund succeeded on qhands_policy.');
-    if (params.memo !== attestMemo(a!.attestTx)) refuse('bad_memo', 'The transfer memo must carry the attest transaction hash.');
+    const presigned = req.kind === 'refund' && params.numSignatures === 4 && params.memo === presignedRefundMemo(req.taskId);
+    // custody v2 refunds carry the memo fixed when the worker pre-signed; the attest tx is still required and checked below
+    if (!presigned && params.memo !== attestMemo(a!.attestTx)) refuse('bad_memo', 'The transfer memo must carry the attest transaction hash.');
     const vAcc = await pc.verifierAddress();
     const v = await verifyAttestTx(a!.attestTx, { kind: req.kind, policyTaskId: a!.policyTaskId, verifier: vAcc, read: h => pc.readTx(h) });
     if (!v.ok) refuse('bad_attest', 'Attest transaction check failed: ' + v.reason);

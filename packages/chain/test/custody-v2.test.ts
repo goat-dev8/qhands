@@ -67,7 +67,7 @@ describe('the worker-pre-signed refund', () => {
 describe('structure check per version', () => {
   const k = { agent: 'a'.repeat(64), worker: 'b'.repeat(64), verifierA: 'c'.repeat(64), verifierB: 'd'.repeat(64) };
   it('v1 and v2 are told apart by the second worker key', () => {
-    expect(custodyVersionOf(k)).toBe(1); expect(custodyVersionOf({ ...k, workerB: 'e'.repeat(64) })).toBe(2);
+    expect(custodyVersionOf(k as any)).toBe(1); expect(custodyVersionOf({ ...k, workerB: 'e'.repeat(64) })).toBe(2);
   });
   it('a v2 escrow must be 5 keys at threshold 4', () => {
     const exp = { ...k, workerB: 'e'.repeat(64) };

@@ -1,4 +1,4 @@
-import { newEdKey, signDigestHex, verifyEscrowPayload, verifyTransferRequest, verifyPolicyCall, verifyAttestTx, approvalDigestHex, parseAttestMemo, type EdKey, type PreparedEscrow, type TransferParams, type PolicyCallParams } from '@qhands/chain';
+import { newEdKey, signDigestHex, verifyEscrowPayload, verifyTransferRequest, verifyPolicyCall, verifyAttestTx, approvalDigestHex, parseAttestMemo, presignedRefundMemo, type EdKey, type PreparedEscrow, type TransferParams, type PolicyCallParams } from '@qhands/chain';
 import { generateKemKeypair, openProof, signHire, type KemKeypair, type HybridKeys } from '@qhands/receipt';
 import { HandsHttp } from './client.js';
 
@@ -71,10 +71,12 @@ export class AgentSide {
         if (!v.ok) throw new Error('refusing to sign post_task: ' + v.reason);
         sig = await ctl.signDigest(p.digest);
       } else if (p.kind === 'refund') {
-        const v = await verifyTransferRequest(p.params as TransferParams, p.digest, { sender: task.escrowAccount, recipient: this.cfg.agentAccount, micro: task.wageMicro, numSignatures: 3 });
+        const v2 = task.custody?.version === 2;
+        // custody v2: the refund is the exact transfer the worker pre-signed at accept (fixed memo QHR2:<taskId>, 4 signatures)
+        const v = await verifyTransferRequest(p.params as TransferParams, p.digest, { sender: task.escrowAccount, recipient: this.cfg.agentAccount, micro: task.wageMicro, numSignatures: v2 ? 4 : 3, ...(v2 ? { memo: presignedRefundMemo(task.id) } : {}) });
         if (!v.ok) throw new Error('refusing to sign refund: ' + v.reason);
         if (task.policy) {
-          const m = parseAttestMemo((p.params as TransferParams).memo);
+          const m = v2 ? (task.policy.txs?.attest?.hash ?? null) : parseAttestMemo((p.params as TransferParams).memo);
           if (!m) throw new Error('refusing to sign refund: the transfer memo does not carry an attest tx hash');
           const a = await (this.cfg.verifyAttest ?? ((h, o) => verifyAttestTx(h, o)))(m, { kind: 'refund', policyTaskId: String(task.policy.taskId) });
           if (!a.ok) throw new Error('refusing to sign refund: attest tx check failed: ' + a.reason);

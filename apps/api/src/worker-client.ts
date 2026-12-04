@@ -1,4 +1,4 @@
-import { signDigestHex, verifyEscrowPayload, verifyTransferRequest, verifyPolicyCall, verifyAttestTx, parseAttestMemo, type PreparedEscrow, type TransferParams, type PolicyCallParams } from '@qhands/chain';
+import { signDigestHex, newEdKey, verifyPresignedRefund, verifyEscrowPayload, verifyTransferRequest, verifyPolicyCall, verifyAttestTx, parseAttestMemo, type PreparedEscrow, type TransferParams, type PolicyCallParams } from '@qhands/chain';
 import { sealProof, type SealedProof } from '@qhands/receipt';
 import { HandsHttp } from './client.js';
 
@@ -18,8 +18,10 @@ export class WorkerSide {
   constructor(private http: HandsHttp, readonly account: string, private key: { signingKey: string; publicKey: string }, private verifyEscrow: typeof verifyEscrowPayload = verifyEscrowPayload,
     private opts: { accountKey?: string; verifyAttest?: (attestTx: string, o: { kind: 'release' | 'refund'; policyTaskId: string }) => Promise<{ ok: boolean; reason?: string }> } = {}) {}
 
+  /** Custody v2: the worker's second escrow key (index 4). Generated here, never leaves this object. */
+  readonly keyB = newEdKey();
   async accept(taskId: string) {
-    const r = await this.http.post(`/tasks/${taskId}/accept`, { workerAccount: this.account, workerPublicKey: this.key.publicKey });
+    const r = await this.http.post(`/tasks/${taskId}/accept`, { workerAccount: this.account, workerPublicKey: this.key.publicKey, workerPublicKeyB: this.keyB.publicKey });
     this.taskId = taskId; this.workerKey = r.workerKey; this.nonceWord = r.nonceWord;
     return r;
   }
@@ -30,9 +32,16 @@ export class WorkerSide {
     const done: string[] = [];
     const { pending } = await this.http.get(`/tasks/${this.taskId}/pending?role=worker`, this.hdr());
     for (const p of pending) {
-      if (p.kind === 'escrow_deploy') {
+      if (p.kind === 'refund_presign') {
+        // custody v2: the only refund the escrow can make without me: the whole wage back to the hirer, escrow nonce 1
+        const task = (await this.http.get(`/tasks/${this.taskId}`)).task;
+        const v = await verifyPresignedRefund(p.params as TransferParams, p.digest, { escrow: task.escrowAccount, agentAccount: task.agentAccount, micro: task.wageMicro, taskId: this.taskId });
+        if (!v.ok) throw new Error('refusing to pre-sign the refund: ' + v.reason);
+        await this.http.post(`/tasks/${this.taskId}/signatures`, { role: 'worker', actionId: p.actionId, signature: await signDigestHex(p.digest, this.key.signingKey) }, this.hdr());
+        done.push(p.kind); continue;
+      } else if (p.kind === 'escrow_deploy') {
         const prep = p.params as PreparedEscrow;
-        const v = this.verifyEscrow(prep, { worker: this.key.publicKey });
+        const v = this.verifyEscrow(prep, { worker: this.key.publicKey, ...(p.signatureB ? { workerB: this.keyB.publicKey } : {}) });
         if (!v.ok) throw new Error('refusing to sign escrow deployment: ' + v.reason);
       } else if (p.kind === 'policy_accept' || p.kind === 'policy_submit_proof') {
         if (!this.opts.accountKey) throw new Error(`${p.kind} needs the worker account key`);
@@ -44,7 +53,7 @@ export class WorkerSide {
         done.push(p.kind); continue;
       } else if (p.kind === 'release') {
         const tp = p.params as TransferParams;
-        const v = await verifyTransferRequest(tp, p.digest, { sender: opts.expectRelease?.escrow, recipient: this.account, micro: opts.expectRelease?.micro, numSignatures: 3 });
+        const v = await verifyTransferRequest(tp, p.digest, { sender: opts.expectRelease?.escrow, recipient: this.account, micro: opts.expectRelease?.micro, numSignatures: p.signatureB ? 4 : 3 });
         if (!v.ok) throw new Error('refusing to sign release: ' + v.reason);
         const task = (await this.http.get(`/tasks/${this.taskId}`)).task;
         if (task.policy) {
@@ -54,7 +63,7 @@ export class WorkerSide {
           if (!a.ok) throw new Error('refusing to sign release: attest tx check failed: ' + a.reason);
         }
       } else throw new Error('worker was asked to sign an unexpected action: ' + p.kind);
-      await this.http.post(`/tasks/${this.taskId}/signatures`, { role: 'worker', actionId: p.actionId, signature: await signDigestHex(p.digest, this.key.signingKey) }, this.hdr());
+      await this.http.post(`/tasks/${this.taskId}/signatures`, { role: 'worker', actionId: p.actionId, signature: await signDigestHex(p.digest, this.key.signingKey), ...(p.signatureB ? { signatureB: await signDigestHex(p.digest, this.keyB.signingKey) } : {}) }, this.hdr());
       done.push(p.kind);
     }
     return done;

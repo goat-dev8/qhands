@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import {
-  EXPLORER_TX, KEY_INDEX, fixedSigner, localKeySigner, signDigestHex, verifyKeySig, registryAgeDays, safeErr, formatEUDemo,
+  EXPLORER_TX, KEY_INDEX, KEY_INDEX_V2, presignedRefundParams, presignedRefundMemo, fixedSigner, localKeySigner, signDigestHex, verifyKeySig, registryAgeDays, safeErr, formatEUDemo,
   policyParams, approvalDigestHex, attestMemo, taskIdFromEvents, verifyAttestTx, POLICY, DEMO_VAA, withPolicyInstance, CURRENT_POLICY_INSTANCE, POLICY_INSTANCES,
   type KeySigner, type PreparedEscrow, type TransferParams, type BadgeReport, type PolicyCallParams, type PolicyTx,
 } from '@qhands/chain';
@@ -32,12 +32,14 @@ export interface HandsConfig {
   policyPreflight: boolean;
   /** Refuse hire requests without a valid Ed25519 + ML-DSA-65 hybrid signature (default false: additive, backward compatible). */
   requireAgentPq: boolean;
+  /** Custody v2 for new tasks (default true): 5-key threshold-4 escrow; the team's 3 keys are below the threshold; the worker pre-signs the no-show refund. */
+  custodyV2: boolean;
 }
 export const defaultHandsConfig = (): HandsConfig => ({
   wageCapMicro: 10_000_000n, minDwellSeconds: 20, nonceMaxAgeSeconds: 2 * 3600, autoReleaseGraceHours: 24, maxDeadlineHours: 48,
   arbiterSecret: process.env.HANDS_ARBITER_SECRET ?? randomBytes(16).toString('hex'), requireAgentAccountMatchesRegistry: true,
   challengeSecret: process.env.HANDS_CHALLENGE_SECRET ?? randomBytes(24).toString('hex'), challengeMaxAgeSeconds: 600,
-  policyPreflight: true, requireAgentPq: false,
+  policyPreflight: true, requireAgentPq: false, custodyV2: process.env.QHANDS_CUSTODY_V2 !== '0',
 });
 
 export interface Deps {
@@ -117,12 +119,23 @@ export class Hands {
       id: t.id, status: t.status, agentToken: t.agentToken, agentAccount: t.agentAccount, ownerAccount: t.ownerAccount, question: t.question,
       place: { lat: t.lat, lon: t.lon, label: t.placeLabel }, radiusM: t.radiusM, wageMicro: t.wageMicro, wage: formatEUDemo(BigInt(t.wageMicro)) + ' EUDemo (test wage token)', deadline: t.deadline,
       worker: t.workerAccount, nonceWord: t.nonceWord, escrowAccount: t.escrowAccount,
+      custody: this.custodyOf(t),
       txs: { deploy: link(t.deployTx), fund: link(t.fundTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) },
       proof: t.proofCiphertextSha256 ? { plaintextSha256: t.proofPlaintextSha256, ciphertextSha256: t.proofCiphertextSha256, submittedAt: t.proofSubmittedAt } : null,
       pqSigned: !!t.pqKeyHash, mlDsaKeyHash: t.pqKeyHash,
       policy: this.policy ? { contract: this.inst(t), taskId: t.policyTaskId, country: t.country, controlAccount: t.controlAccount, txs: { post: link(t.policyPostTx), accept: link(t.policyAcceptTx), submitProof: link(t.policySubmitTx), attest: link(t.attestTx), workerRecord: link(t.workerRecordTx) } } : null,
       rejectReason: t.rejectReason, verdict: t.verdict, receiptHash: t.receiptHash, anchorError: t.anchorError, createdAt: t.createdAt, updatedAt: t.updatedAt,
     };
+  }
+
+  /** Who can move this task's wage, stated per custody version. */
+  custodyOf(t: TaskRow) {
+    if (isV2(t)) return {
+      version: 2, keys: ['agent', 'worker', 'verifierA', 'verifierB', 'workerB'], credentialThreshold: 4, teamKeys: 3,
+      release: 'worker + workerB + verifierA + verifierB', refund: 'agent + verifierA + verifierB + the worker\'s pre-signed refund (exact wage, back to the hirer only)',
+      limit: 'The team alone cannot move a locked wage anywhere except back to the hirer before payout.',
+    };
+    return { version: 1, keys: ['agent', 'worker', 'verifierA', 'verifierB'], credentialThreshold: 3, teamKeys: 3, release: 'worker + verifierA + verifierB', refund: 'agent + verifierA + verifierB', limit: 'Task from before custody v2: the team holds 3 of 4 keys at threshold 3.' };
   }
 
   // ------------------------------------------------------------------ Q2: Q-Seal attestations
@@ -195,6 +208,7 @@ export class Hands {
       agentSecretHash: sha(agentKey), workerSecretHash: null,
       pqKeyHash: hireCheck?.pqKeyHash ?? null, hireSigJson: hire ? JSON.stringify(hire) : null,
       controlAccount: null, policyTaskId: null, policyPostTx: null, policyAcceptTx: null, policySubmitTx: null, attestTx: null, workerRecordTx: null, country: null, policyInstance: this.policy ? CURRENT_POLICY_INSTANCE : null,
+      custodyVersion: this.cfg.custodyV2 ? '2' : null, workerPublicKeyB: null,
       createdAt: this.iso(), updatedAt: this.iso(),
     };
     let awaiting: { kind: string; actionId: string; from: Role } | undefined;
@@ -266,10 +280,11 @@ export class Hands {
   readonly acceptGuards: Array<(taskId: string, workerAccount: string) => void> = [];
   /** Checks the worker key secret of a task (used by routes that act for the worker on a separate device after the worker's own signed hand-over). */
   authWorker(id: string, secret: string | undefined) { this.requireAuth(this.task(id), 'worker', secret); }
-  async accept(id: string, body: { workerAccount: string; workerPublicKey: string }) {
-    const b = z.object({ workerAccount: z.string().length(50), workerPublicKey: hex.length(64) }).parse(body);
+  async accept(id: string, body: { workerAccount: string; workerPublicKey: string; workerPublicKeyB?: string }) {
+    const b = z.object({ workerAccount: z.string().length(50), workerPublicKey: hex.length(64), workerPublicKeyB: hex.length(64).optional() }).parse(body);
     for (const g of this.acceptGuards) g(id, b.workerAccount);
     let t = this.task(id);
+    const v2 = isV2(t);
     if (t.status !== 'posted') throw new HandsError('not_open', 409, `Task is ${t.status}, only posted tasks can be accepted.`);
     if (Date.parse(t.deadline) <= this.now().getTime()) throw new HandsError('deadline_passed', 409, 'The task deadline has passed.');
     if (this.policy && !t.policyTaskId) throw new HandsError('policy_pending', 409, 'The task is not on the policy contract yet (the agent has not signed post_task).');
@@ -293,6 +308,9 @@ export class Hands {
       check = { level: dev.level, label: dev.label };
     }
     if (t.agentPublicKey === b.workerPublicKey.toLowerCase()) throw new HandsError('key_reuse', 422, 'Worker key must differ from the agent key.');
+    if (v2 && !b.workerPublicKeyB) throw new HandsError('second_worker_key_required', 422, 'This task uses custody v2: send workerPublicKeyB, a second key of the worker (the escrow has 5 keys at threshold 4, so the team\'s 3 keys cannot move the wage).');
+    const keyB = v2 ? b.workerPublicKeyB!.toLowerCase() : null;
+    if (keyB && (keyB === b.workerPublicKey.toLowerCase() || keyB === t.agentPublicKey)) throw new HandsError('key_reuse', 422, 'The worker\'s two keys must differ from each other and from the agent key.');
     let acceptParamHex = '';
     if (this.policy) {
       acceptParamHex = policyParams.taskId(BigInt(t.policyTaskId!)).toString('hex');
@@ -301,11 +319,17 @@ export class Hands {
     await this.chain.ensureAllowListed(b.workerAccount); // the wage token only accepts allow-listed recipients
     const credNumber = this.policy ? t.escrowCredNumber! : await this.chain.allocateCredNumber(t.id);
     const vk = await this.verifier.provision(t.id); // the verifier process generates and keeps the private keys; we only learn the public keys
-    const prep = await this.chain.prepareEscrow({ agentPublicKey: t.agentPublicKey, workerPublicKey: b.workerPublicKey.toLowerCase(), verifierA: { publicKey: vk.verifierA }, verifierB: { publicKey: vk.verifierB }, credNumber, taskId: t.id });
+    const prep = await this.chain.prepareEscrow({ agentPublicKey: t.agentPublicKey, workerPublicKey: b.workerPublicKey.toLowerCase(), ...(keyB ? { workerPublicKeyB: keyB } : {}), verifierA: { publicKey: vk.verifierA }, verifierB: { publicKey: vk.verifierB }, credNumber, taskId: t.id });
     if (this.policy && prep.address !== t.escrowAccount) throw new HandsError('escrow_address_mismatch', 500, 'The escrow address derived at accept differs from the one posted on the contract.');
     const workerKey = this.rand(24).toString('hex');
-    t = this.setStatus(t, 'accepted', { workerAccount: b.workerAccount, workerPublicKey: b.workerPublicKey.toLowerCase(), nonceWord: newNonceWord(this.rand), nonceIssuedAt: this.iso(), escrowAccount: prep.address, escrowCredNumber: credNumber, workerSecretHash: sha(workerKey), ...(recordTx ? { workerRecordTx: recordTx } : {}) });
+    t = this.setStatus(t, 'accepted', { workerAccount: b.workerAccount, workerPublicKey: b.workerPublicKey.toLowerCase(), nonceWord: newNonceWord(this.rand), nonceIssuedAt: this.iso(), escrowAccount: prep.address, escrowCredNumber: credNumber, workerSecretHash: sha(workerKey), ...(recordTx ? { workerRecordTx: recordTx } : {}), ...(keyB ? { workerPublicKeyB: keyB } : {}) });
     this.book.insertAction({ id: this.id('A-'), taskId: t.id, kind: 'escrow_deploy', paramsJson: JSON.stringify(prep), digest: prep.digestHex, rolesNeeded: ['agent', 'worker'], sigs: {}, state: 'open', resultTx: null, error: null, createdAt: this.iso() });
+    if (v2) {
+      // the worker pre-signs the one no-show refund now, while present: escrow nonce 1, the whole wage, back to the hirer. Nothing is funded before it is signed.
+      if (!this.chain.sponsorAddress) throw new HandsError('custody_v2_unavailable', 501, 'This service cannot build the pre-signed refund.');
+      const rp = presignedRefundParams({ escrow: prep.address, agentAccount: t.agentAccount, micro: t.wageMicro, sponsor: await this.chain.sponsorAddress(), deadline: t.deadline, taskId: t.id });
+      this.book.insertAction({ id: this.id('A-'), taskId: t.id, kind: 'refund_presign', paramsJson: JSON.stringify(rp), digest: await this.chain.transferDigest(rp), rolesNeeded: ['worker'], sigs: {}, state: 'open', resultTx: null, error: null, createdAt: this.iso() });
+    }
     let awaiting: { kind: string; actionId: string; from: Role } | undefined;
     if (this.policy) { const pa = await this.openPolicyAction(t, 'policy_accept', b.workerAccount, 'accept', acceptParamHex, 'worker'); awaiting = { kind: 'policy_accept', actionId: pa.id, from: 'worker' }; }
     this.seal(t, 'accept', b.workerAccount, { worker: b.workerAccount, escrow: prep.address }, { ...(recordTx ? { workerRecordTx: recordTx } : {}) });
@@ -336,7 +360,8 @@ export class Hands {
       if (role === 'worker' && (fresh.kind === 'policy_accept' || fresh.kind === 'policy_submit_proof') && this.policy?.sponsorForWallet) {
         try { const { call } = JSON.parse(fresh.paramsJson) as { call: PolicyCallParams }; walletTx = await this.policy.sponsorForWallet(call); } catch { /* the signature path still works */ }
       }
-      out.push({ actionId: fresh.id, kind: fresh.kind, role, digest: fresh.digest, params: JSON.parse(fresh.paramsJson), rolesNeeded: fresh.rolesNeeded, signed: Object.keys(fresh.sigs), ...(walletTx ? { walletTx } : {}) });
+      const needsB = role === 'worker' && isV2(t) && (fresh.kind === 'escrow_deploy' || fresh.kind === 'release');
+      out.push({ actionId: fresh.id, kind: fresh.kind, role, digest: fresh.digest, params: JSON.parse(fresh.paramsJson), rolesNeeded: fresh.rolesNeeded, signed: Object.keys(fresh.sigs), ...(walletTx ? { walletTx } : {}), ...(needsB ? { signatureB: 'required: also sign this digest with your second key (workerB)' } : {}), ...(fresh.kind === 'refund_presign' ? { note: 'Custody v2: pre-sign the only refund the escrow can make without you: the whole wage back to the hirer, escrow nonce 1. Check sender, recipient, amount, nonce and memo before signing.' } : {}) });
     }
     return out;
   }
@@ -344,6 +369,7 @@ export class Hands {
   private async refreshIfExpired(t: TaskRow, a: ActionRow): Promise<ActionRow> {
     const p = JSON.parse(a.paramsJson);
     const isPolicy = a.kind === 'policy_post' || a.kind === 'policy_accept' || a.kind === 'policy_submit_proof';
+    if (a.kind === 'refund_presign' || (a.kind === 'refund' && isV2(t))) return a; // fixed at accept; never rebuilt (the worker may be gone)
     const exp: number = isPolicy ? (p.call as PolicyCallParams).expirySec : a.kind === 'escrow_deploy' ? (p as PreparedEscrow).expirySec : (p as TransferParams).expirySec;
     if (exp > Math.floor(this.now().getTime() / 1000) + 120) return a;
     if (isPolicy) {
@@ -351,7 +377,7 @@ export class Hands {
       this.book.updateAction(a.id, { paramsJson: JSON.stringify({ call }), digest: await this.policy!.digest(call), sigs: {} });
     } else if (a.kind === 'escrow_deploy') {
       const vk = await this.verifier.provision(t.id);
-      const prep = await this.chain.prepareEscrow({ agentPublicKey: t.agentPublicKey, workerPublicKey: t.workerPublicKey!, verifierA: { publicKey: vk.verifierA }, verifierB: { publicKey: vk.verifierB }, credNumber: t.escrowCredNumber!, taskId: t.id });
+      const prep = await this.chain.prepareEscrow({ agentPublicKey: t.agentPublicKey, workerPublicKey: t.workerPublicKey!, ...(t.workerPublicKeyB ? { workerPublicKeyB: t.workerPublicKeyB } : {}), verifierA: { publicKey: vk.verifierA }, verifierB: { publicKey: vk.verifierB }, credNumber: t.escrowCredNumber!, taskId: t.id });
       this.book.updateAction(a.id, { paramsJson: JSON.stringify(prep), digest: prep.digestHex, sigs: {} });
     } else {
       const np = await this.chain.prepareTransfer({ sender: p.sender, recipient: p.recipient, micro: BigInt(p.micro), numSignatures: p.numSignatures, ...(p.memo ? { memo: p.memo } : {}) });
@@ -360,8 +386,8 @@ export class Hands {
     return this.book.getAction(a.id)!;
   }
 
-  async submitSignature(id: string, role: Role, secret: string | undefined, body: { actionId: string; signature: string }) {
-    const b = z.object({ actionId: z.string(), signature: hex.length(128) }).parse(body);
+  async submitSignature(id: string, role: Role, secret: string | undefined, body: { actionId: string; signature: string; signatureB?: string }) {
+    const b = z.object({ actionId: z.string(), signature: hex.length(128), signatureB: hex.length(128).optional() }).parse(body);
     const t = this.task(id); this.requireAuth(t, role, secret);
     const a = this.book.getAction(b.actionId);
     if (!a || a.taskId !== id) throw new HandsError('action_not_found', 404, 'No such action for this task.');
@@ -369,10 +395,23 @@ export class Hands {
     if (!a.rolesNeeded.includes(role)) throw new HandsError('wrong_role', 403, `Action does not need a ${role} signature.`);
     const pub = await this.signerPublicKey(t, a, role);
     if (!verifyKeySig(a.digest, b.signature, pub)) throw new HandsError('bad_signature', 422, 'Signature does not verify over the action digest with your registered key. (If the request was refreshed, fetch pending again.)');
-    const sigs = { ...a.sigs, [role]: b.signature };
+    const sigs: Record<string, string> = { ...a.sigs, [role]: b.signature };
+    if (role === 'worker' && isV2(t) && (a.kind === 'escrow_deploy' || a.kind === 'release')) {
+      if (!b.signatureB) throw new HandsError('second_signature_required', 422, 'Custody v2: this action also needs signatureB, the same digest signed with your second key (workerB).');
+      if (!verifyKeySig(a.digest, b.signatureB, t.workerPublicKeyB!)) throw new HandsError('bad_signature', 422, 'signatureB does not verify over the action digest with your second key.');
+      sigs.workerB = b.signatureB;
+    }
     this.book.updateAction(a.id, { sigs });
+    if (a.kind === 'refund_presign') {
+      this.book.updateAction(a.id, { state: 'done' });
+      this.log(id, 'refund_presigned', { digest: a.digest });
+      const dep = this.book.actionsForTask(id).find(x => x.kind === 'escrow_deploy' && x.state === 'open' && x.rolesNeeded.every(r => x.sigs[r]));
+      if (dep && (!this.policy || this.task(id).policyAcceptTx)) { await this.execute(this.task(id), dep); return { task: this.view(this.task(id)), executed: true, waitingFor: [] as string[] }; }
+      return { task: this.view(this.task(id)), executed: false, waitingFor: [] as string[] };
+    }
     if (!a.rolesNeeded.every(r => sigs[r])) return { task: this.view(this.task(id)), executed: false, waitingFor: a.rolesNeeded.filter(r => !sigs[r]) };
     if (this.policy && a.kind === 'escrow_deploy' && !this.task(id).policyAcceptTx) return { task: this.view(this.task(id)), executed: false, waitingFor: ['policy_accept'] };
+    if (a.kind === 'escrow_deploy' && !this.presignDone(id)) return { task: this.view(this.task(id)), executed: false, waitingFor: ['refund_presign'] };
     await this.execute(this.task(id), this.book.getAction(a.id)!);
     return { task: this.view(this.task(id)), executed: true, waitingFor: [] as string[] };
   }
@@ -411,6 +450,9 @@ export class Hands {
   }
 
   // ------------------------------------------------------------------ execution of fully signed actions
+  private presign(taskId: string) { return this.book.actionsForTask(taskId).find(x => x.kind === 'refund_presign'); }
+  /** v1 tasks have no pre-signed refund; v2 tasks need it signed before the escrow is created. */
+  private presignDone(taskId: string) { const t = this.task(taskId); if (!isV2(t)) return true; const p = this.presign(taskId); return !!p && p.state === 'done' && !!p.sigs.worker; }
   private ctx(t: TaskRow) { return { agentId: t.agentToken, workerId: t.workerAccount ?? undefined }; }
 
   private async execute(t: TaskRow, a: ActionRow, sent?: PolicyTx): Promise<void> {
@@ -450,7 +492,7 @@ export class Hands {
       this.book.updateTask(t.id, { policyAcceptTx: tx.hash }, this.iso());
       this.log(t.id, 'policy_accepted', { tx: tx.hash });
       const dep = this.book.actionsForTask(t.id).find(x => x.kind === 'escrow_deploy' && x.state === 'open' && x.rolesNeeded.every(r => x.sigs[r]));
-      if (dep) await this.execute(this.task(t.id), dep);
+      if (dep && this.presignDone(t.id)) await this.execute(this.task(t.id), dep);
     } else {
       this.book.updateTask(t.id, { policySubmitTx: tx.hash }, this.iso());
       this.log(t.id, 'policy_proof_submitted', { tx: tx.hash });
@@ -459,8 +501,9 @@ export class Hands {
 
   private async execDeploy(t: TaskRow, a: ActionRow) {
     const prep = JSON.parse(a.paramsJson) as PreparedEscrow;
-    const vs = await this.verifier.cosignDeploy({ taskId: t.id, prep, agentSig: a.sigs.agent, workerSig: a.sigs.worker });
-    const created = await this.chain.submitEscrow(prep, { agent: a.sigs.agent, worker: a.sigs.worker, verifierA: vs.verifierA, verifierB: vs.verifierB });
+    if (!this.presignDone(t.id)) throw new HandsError('refund_not_presigned', 409, 'Custody v2: the worker has not pre-signed the no-show refund yet, so the escrow is not created and nothing is funded.');
+    const vs = await this.verifier.cosignDeploy({ taskId: t.id, prep, agentSig: a.sigs.agent, workerSig: a.sigs.worker, ...(a.sigs.workerB ? { workerSigB: a.sigs.workerB } : {}) });
+    const created = await this.chain.submitEscrow(prep, { agent: a.sigs.agent, worker: a.sigs.worker, verifierA: vs.verifierA, verifierB: vs.verifierB, ...(a.sigs.workerB ? { workerB: a.sigs.workerB } : {}) });
     this.book.updateAction(a.id, { state: 'done', resultTx: created.txHash });
     this.book.updateTask(t.id, { deployTx: created.txHash }, this.iso());
     this.log(t.id, 'escrow_deployed', { escrow: created.address, tx: created.txHash });
@@ -486,17 +529,25 @@ export class Hands {
   }
 
   private async openTransferAction(t: TaskRow, kind: 'release' | 'refund', recipient: string, roles: Role[], memo?: string) {
-    const params = await this.chain.prepareTransfer({ sender: t.escrowAccount!, recipient, micro: BigInt(t.wageMicro), numSignatures: 3, ...(memo ? { memo } : {}) });
+    if (kind === 'refund' && isV2(t)) {
+      // custody v2: the refund is exactly the transfer the worker pre-signed at accept (its memo is fixed; the attest tx is still required by the verifier)
+      const pre = this.presign(t.id);
+      if (!pre || pre.state !== 'done' || !pre.sigs.worker) throw new HandsError('no_presigned_refund', 409, 'Custody v2: no worker-pre-signed refund is stored for this task.');
+      const act: ActionRow = { id: this.id('A-'), taskId: t.id, kind, paramsJson: pre.paramsJson, digest: pre.digest, rolesNeeded: roles, sigs: {}, state: 'open', resultTx: null, error: null, createdAt: this.iso() };
+      this.book.insertAction(act);
+      return act;
+    }
+    const params = await this.chain.prepareTransfer({ sender: t.escrowAccount!, recipient, micro: BigInt(t.wageMicro), numSignatures: isV2(t) ? 4 : 3, ...(memo ? { memo } : {}) });
     const act: ActionRow = { id: this.id('A-'), taskId: t.id, kind, paramsJson: JSON.stringify(params), digest: await this.chain.transferDigest(params), rolesNeeded: roles, sigs: {}, state: 'open', resultTx: null, error: null, createdAt: this.iso() };
     this.book.insertAction(act);
     return act;
   }
 
   /** Asks the verifier process to co-sign. It re-checks the chain and the facts itself and may refuse. */
-  private async verifierSigners(t: TaskRow, a: ActionRow, kind: 'release' | 'refund', partySig: string, reason: TransferFacts['reason']): Promise<KeySigner[]> {
+  private async verifierSigners(t: TaskRow, a: ActionRow, kind: 'release' | 'refund', partySig: string, reason: TransferFacts['reason'], extraSignatures?: Record<number, string>): Promise<KeySigner[]> {
     const params = JSON.parse(a.paramsJson) as TransferParams;
     const vs = await this.verifier.cosignTransfer({
-      taskId: t.id, kind, params, digest: a.digest, partySignature: partySig,
+      taskId: t.id, kind, params, digest: a.digest, partySignature: partySig, ...(extraSignatures ? { extraSignatures } : {}),
       ...(this.policy && t.policyTaskId && t.attestTx ? { policyAttest: { policyTaskId: t.policyTaskId, attestTx: t.attestTx } } : {}),
       facts: { reason, recipient: kind === 'release' ? t.workerAccount! : t.agentAccount, amountMicro: t.wageMicro, deadline: t.deadline, autoReleaseGraceHours: this.cfg.autoReleaseGraceHours, proofCiphertextSha256: t.proofCiphertextSha256, proofPlaintextSha256: t.proofPlaintextSha256 },
     });
@@ -507,24 +558,28 @@ export class Hands {
     await this.requireAgentStillValid(t);
     const params = JSON.parse(a.paramsJson) as TransferParams;
     const reason = t.verdict === 'auto_released' ? 'auto_release' : t.verdict === 'arbiter_released' ? 'arbiter_release' : 'approved';
-    const signers = [...(await this.verifierSigners(t, a, 'release', a.sigs.worker, reason)), fixedSigner(KEY_INDEX.worker, a.sigs.worker, a.digest)];
+    const v2 = isV2(t);
+    const signers = [...(await this.verifierSigners(t, a, 'release', a.sigs.worker, reason, v2 ? { [KEY_INDEX_V2.workerB]: a.sigs.workerB! } : undefined)), fixedSigner(KEY_INDEX.worker, a.sigs.worker, a.digest), ...(v2 ? [fixedSigner(KEY_INDEX_V2.workerB, a.sigs.workerB!, a.digest)] : [])];
     const r = await this.chain.submitTransfer(params, signers, this.ctx(t));
     if (!r.ok) throw new Error('release transaction failed on chain: ' + (r.rejectReason ?? r.status));
     this.book.updateAction(a.id, { state: 'done', resultTx: r.hash });
     this.seal(t, 'release', t.workerAccount!, { amount: t.wageMicro, to: t.workerAccount, verdict: t.verdict }, { releaseTx: r.hash, ...(t.attestTx ? { attestTx: t.attestTx } : {}) });
     const verdict = t.verdict === 'auto_released' || t.verdict === 'arbiter_released' ? t.verdict : 'approved';
-    const next = this.setStatus(this.task(t.id), 'released', { releaseTx: r.hash, releaseKeyIndexesJson: JSON.stringify([1, 2, 3]) });
+    const next = this.setStatus(this.task(t.id), 'released', { releaseTx: r.hash, releaseKeyIndexesJson: JSON.stringify(v2 ? [1, 2, 3, 4] : [1, 2, 3]) });
     await this.issueReceipt(next, verdict as Receipt['verdict']);
   }
 
   private async execRefund(t: TaskRow, a: ActionRow) {
     const params = JSON.parse(a.paramsJson) as TransferParams;
-    const signers = [...(await this.verifierSigners(t, a, 'refund', a.sigs.agent, t.verdict === 'arbiter_refunded' ? 'arbiter_refund' : 'no_proof_by_deadline')), fixedSigner(KEY_INDEX.agent, a.sigs.agent, a.digest)];
+    const v2 = isV2(t);
+    const pre = v2 ? this.presign(t.id) : undefined;
+    if (v2 && (!pre?.sigs.worker || pre.digest !== a.digest)) throw new HandsError('no_presigned_refund', 409, 'Custody v2: the refund must be exactly the worker-pre-signed transfer.');
+    const signers = [...(await this.verifierSigners(t, a, 'refund', a.sigs.agent, t.verdict === 'arbiter_refunded' ? 'arbiter_refund' : 'no_proof_by_deadline', v2 ? { [KEY_INDEX_V2.worker]: pre!.sigs.worker! } : undefined)), fixedSigner(KEY_INDEX.agent, a.sigs.agent, a.digest), ...(v2 ? [fixedSigner(KEY_INDEX_V2.worker, pre!.sigs.worker!, a.digest)] : [])];
     const r = await this.chain.submitTransfer(params, signers, this.ctx(t));
     if (!r.ok) throw new Error('refund transaction failed on chain: ' + (r.rejectReason ?? r.status));
     this.book.updateAction(a.id, { state: 'done', resultTx: r.hash });
     this.seal(t, 'refund', t.agentAccount, { amount: t.wageMicro, to: t.agentAccount, verdict: t.verdict }, { refundTx: r.hash, ...(t.attestTx ? { attestTx: t.attestTx } : {}) });
-    this.setStatus(this.task(t.id), 'refunded', { refundTx: r.hash, releaseKeyIndexesJson: JSON.stringify([0, 2, 3]) });
+    this.setStatus(this.task(t.id), 'refunded', { refundTx: r.hash, releaseKeyIndexesJson: JSON.stringify(v2 ? [0, 1, 2, 3] : [0, 2, 3]) });
   }
 
   /** Builds the hybrid-signed receipt, stores it, and anchors its hash. An anchor failure leaves the task released with anchorError set. */
@@ -762,8 +817,13 @@ export class Hands {
       try {
         if (t.escrowAccount && t.deployTx) {
           const s = await this.chain.readEscrowStructure(t.escrowAccount);
+          if (isV2(t)) {
+            add('escrow account on chain (custody v2): credential threshold 4, account threshold 1, 5 keys; the team holds 3', s.credentialThreshold === 4 && s.accountThreshold === 1 && s.keyIndexes.length === 5, { credentialThreshold: s.credentialThreshold, keys: s.keyIndexes });
+            add('escrow holds the agent key and both worker keys announced at accept', s.keys[0] === t.agentPublicKey && s.keys[1] === t.workerPublicKey && s.keys[4] === t.workerPublicKeyB);
+          } else {
           add('escrow account on chain: credential threshold 3, account threshold 1, 4 keys', s.credentialThreshold === 3 && s.accountThreshold === 1 && s.keyIndexes.length === 4, { credentialThreshold: s.credentialThreshold, keys: s.keyIndexes });
           add('escrow holds the agent and worker keys announced at accept', s.keys[0] === t.agentPublicKey && s.keys[1] === t.workerPublicKey);
+          }
           add('escrow account paid no CCD (fees are sponsored)', s.ccdMicro === '0', s.ccdMicro);
         }
         if (this.policy && t.policyTaskId) await withPolicyInstance(this.inst(t), () => this.replayPolicy(t, add));
@@ -778,10 +838,13 @@ export class Hands {
           add(`${label} tx: escrow -> ${label === 'release' ? 'worker' : 'agent'}, amount equals the wage`, r.ok && r.transfers.some(x => x.from === t.escrowAccount && x.to === to && x.amountMicro === t.wageMicro), { tx, transfers: r.transfers });
           const ss = await this.chain.readSignerSet(tx);
           const idx = ss?.senderKeyIndexes ?? [];
-          const required = label === 'release' ? [1, 2, 3] : [0, 2, 3];
+          const v2 = isV2(t);
+          const required = label === 'release' ? (v2 ? [1, 2, 3, 4] : [1, 2, 3]) : (v2 ? [0, 1, 2, 3] : [0, 2, 3]);
           const memoTx = (r.transfers.find(x => x.from === t.escrowAccount) as any)?.memo as string | undefined;
-          if (this.policy && t.attestTx) add(`${label} transfer memo on chain carries the attest tx hash (${attestMemo(t.attestTx).slice(0, 14)}...)`, memoTx === attestMemo(t.attestTx), { memo: memoTx ?? null });
-          add(`${label} signer set read from chain is exactly keys ${required.join(',')} (both verifiers + ${label === 'release' ? 'worker' : 'agent'})`, idx.join(',') === required.join(','), idx);
+          if (v2 && label === 'refund') add(`refund memo on chain is the worker-pre-signed refund memo (${presignedRefundMemo(t.id)}); the attest tx is checked on the contract`, memoTx === presignedRefundMemo(t.id), { memo: memoTx ?? null });
+          else if (this.policy && t.attestTx) add(`${label} transfer memo on chain carries the attest tx hash (${attestMemo(t.attestTx).slice(0, 14)}...)`, memoTx === attestMemo(t.attestTx), { memo: memoTx ?? null });
+          const who = label === 'release' ? (v2 ? 'both worker keys' : 'worker') : (v2 ? 'agent + the worker\'s pre-signature' : 'agent');
+          add(`${label} signer set read from chain is exactly keys ${required.join(',')} (both verifiers + ${who})`, idx.join(',') === required.join(','), idx);
         }
         { const seals = this.book.sealsForTask(t.id).map(j => JSON.parse(j) as QSeal); if (seals.length) { const okn = seals.filter(q => verifyQSeal(q, { mldsa65PkSha256: pqKeyHash(this.keys.mldsa65.publicKey) }).ok).length; add(`Q-Seals recomputed: ${okn}/${seals.length} verify (Ed25519 AND ML-DSA-65, pinned service key)`, okn === seals.length, seals.map(q => q.receipt.kind)); } }
         if (t.receiptJson && t.receiptHash) {
@@ -881,3 +944,6 @@ export class Hands {
   }
   historyDays() { return { days: this.book.sealDays(), roots: this.book.listDayRoots() }; }
 }
+
+/** Custody v2 task (5-key threshold-4 escrow, worker-pre-signed refund). */
+function isV2(t: Pick<TaskRow, 'custodyVersion'>): boolean { return t.custodyVersion === '2'; }

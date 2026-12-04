@@ -5,7 +5,7 @@ import type { TransferParams } from './tx.js';
 export interface VerifierSigs { verifierA: string; verifierB: string }
 export interface VerifierPublicKeys { verifierA: string; verifierB: string }
 
-export interface CosignDeployRequest { taskId: string; prep: PreparedEscrow; agentSig: string; workerSig: string }
+export interface CosignDeployRequest { taskId: string; prep: PreparedEscrow; agentSig: string; workerSig: string; /** custody v2: the worker's second key */ workerSigB?: string }
 
 export type ReleaseReason = 'approved' | 'auto_release' | 'arbiter_release';
 export type RefundReason = 'no_proof_by_deadline' | 'arbiter_refund';
@@ -27,6 +27,8 @@ export interface CosignTransferRequest {
   digest: string;
   /** Signature of the party (worker for release, agent for refund) over the digest. The verifier checks it against the key read from the chain. */
   partySignature: string;
+  /** Custody v2: further signatures over the same digest, by key index (release: workerB = 4; refund: the worker's pre-signature = 1). Checked against the chain. */
+  extraSignatures?: Record<number, string>;
   facts: TransferFacts;
   /** The attest transaction on qhands_policy that authorises this transfer. Required when the verifier runs with requirePolicyAttest (default). */
   policyAttest?: { policyTaskId: string; attestTx: string };

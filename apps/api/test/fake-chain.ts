@@ -37,20 +37,26 @@ export class FakeChain implements ChainPort {
   async prepareEscrow(o: Parameters<ChainPort['prepareEscrow']>[0]) {
     const address = await this.escrowAddressFor(o.credNumber);
     const expirySec = Math.floor(Date.now() / 1000) + 1800;
-    const digestHex = createHash('sha256').update([o.agentPublicKey, o.workerPublicKey, o.verifierA.publicKey, o.verifierB.publicKey, o.credNumber, expirySec].join('|')).digest('hex');
-    return { identity: 1, credNumber: o.credNumber, address, credId: 'fake', publicKeys: { agent: o.agentPublicKey, worker: o.workerPublicKey, verifierA: o.verifierA.publicKey, verifierB: o.verifierB.publicKey }, digestHex, payloadJson: 'fake', expirySec };
+    const digestHex = createHash('sha256').update([o.agentPublicKey, o.workerPublicKey, o.verifierA.publicKey, o.verifierB.publicKey, o.workerPublicKeyB ?? '', o.credNumber, expirySec].join('|')).digest('hex');
+    return { identity: 1, credNumber: o.credNumber, address, credId: 'fake', publicKeys: { agent: o.agentPublicKey, worker: o.workerPublicKey, verifierA: o.verifierA.publicKey, verifierB: o.verifierB.publicKey, ...(o.workerPublicKeyB ? { workerB: o.workerPublicKeyB } : {}) }, digestHex, payloadJson: 'fake', expirySec };
   }
   async submitEscrow(prep: any, sigs: Record<string, string>) {
-    for (const r of ['agent', 'worker', 'verifierA', 'verifierB']) if (!verifyKeySig(prep.digestHex, sigs[r], prep.publicKeys[r])) throw new ChainError(new Error('Verification failed'), 'node_rejected');
-    this.accounts.set(prep.address, { threshold: 3, keys: { 0: prep.publicKeys.agent, 1: prep.publicKeys.worker, 2: prep.publicKeys.verifierA, 3: prep.publicKeys.verifierB } });
+    const v2 = !!prep.publicKeys.workerB;
+    for (const r of ['agent', 'worker', 'verifierA', 'verifierB', ...(v2 ? ['workerB'] : [])]) if (!verifyKeySig(prep.digestHex, sigs[r], prep.publicKeys[r])) throw new ChainError(new Error('Verification failed'), 'node_rejected');
+    this.accounts.set(prep.address, { threshold: v2 ? 4 : 3, keys: { 0: prep.publicKeys.agent, 1: prep.publicKeys.worker, 2: prep.publicKeys.verifierA, 3: prep.publicKeys.verifierB, ...(v2 ? { 4: prep.publicKeys.workerB } : {}) } });
+    this.escrowNonce.set(prep.address, 1);
     const hash = this.hash('deploy');
     this.txs.push({ hash, kind: 'deploy', transfers: [], keyIndexes: [] });
     return { address: prep.address, credId: 'fake', credNumber: prep.credNumber, identity: 1, txHash: hash, ms: 1 };
   }
   async ensureAllowListed(a: string) { const already = this.listed.has(a); this.listed.add(a); return { alreadyListed: already }; }
   async isAllowListed(a: string) { return this.listed.has(a); }
+  /** next nonce of each escrow (the node refuses a duplicate nonce; that is what kills a pre-signed refund after a release) */
+  escrowNonce = new Map<string, number>();
+  async sponsorAddress() { return ADDR.sponsor; }
   async prepareTransfer(o: any) {
-    return { sender: o.sender, recipient: o.recipient, micro: String(o.micro), nonce: String(++this.nonce), expirySec: Math.floor(Date.now() / 1000) + 1800, numSignatures: o.numSignatures, ...(o.memo ? { memo: o.memo } : {}), sponsor: ADDR.sponsor };
+    const en = this.escrowNonce.get(o.sender);
+    return { sender: o.sender, recipient: o.recipient, micro: String(o.micro), nonce: String(en ?? ++this.nonce), expirySec: Math.floor(Date.now() / 1000) + 1800, numSignatures: o.numSignatures, ...(o.memo ? { memo: o.memo } : {}), sponsor: ADDR.sponsor };
   }
   transferDigest(p: any) { return transferDigest(p); }
   async submitTransfer(p: any, signers: any[], _ctx: any) {
@@ -65,6 +71,8 @@ export class FakeChain implements ChainPort {
     const need = acct ? acct.threshold : 1;
     if (valid.size < need) throw new ChainError(Object.assign(new Error('Verification failed'), { code: 'INVALID_ARGUMENT' }));
     if (!this.listed.has(p.recipient)) throw new Error('recipient not allow-listed');
+    const en = this.escrowNonce.get(p.sender);
+    if (en !== undefined) { if (String(p.nonce) !== String(en)) throw new ChainError(Object.assign(new Error(Number(p.nonce) < en ? 'Duplicate nonce' : 'Nonce too large'), { code: 'INVALID_ARGUMENT' })); this.escrowNonce.set(p.sender, en + 1); }
     const hash = this.hash('transfer');
     this.txs.push({ hash, kind: 'transfer', sender: p.sender, transfers: [{ from: p.sender, to: p.recipient, amountMicro: p.micro, tokenId: 'EUDemo', memo: p.memo } as any], keyIndexes: [...valid].sort() });
     return { hash, explorer: '', status: 'finalized', type: 'tokenUpdate', ok: true, rejectReason: null, senderCostMicro: '0', sponsorCostMicro: '7803349', ms: 1 };
@@ -80,7 +88,7 @@ export class FakeChain implements ChainPort {
   async readSignerSet(tx: string) { const t = this.txs.find(x => x.hash === tx); return t ? { blockHash: 'b', senderKeyIndexes: t.keyIndexes, sponsorKeyIndexes: [0] } : null; }
   async readEscrowStructure(a: string) {
     const acct = this.accounts.get(a);
-    if (acct) return { accountThreshold: 1, credentialThreshold: acct.threshold, keyIndexes: [0, 1, 2, 3], keys: acct.keys, ccdMicro: '0' };
+    if (acct) return { accountThreshold: 1, credentialThreshold: acct.threshold, keyIndexes: Object.keys(acct.keys).map(Number), keys: acct.keys, ccdMicro: '0' };
     const k = this.fundingKeys.get(a); if (!k) throw new Error('no such account');
     return { accountThreshold: 1, credentialThreshold: 1, keyIndexes: [0], keys: { 0: k }, ccdMicro: '0' };
   }

@@ -36,7 +36,7 @@ class Rig {
   async toFunded(over: Parameters<Rig['hire']>[0] = {}) {
     const { task } = await this.hire(over);
     await this.worker.accept(task.id);
-    expect(await this.worker.signPending()).toEqual(['escrow_deploy']);
+    expect(await this.worker.signPending()).toEqual(['escrow_deploy', 'refund_presign']);
     expect(await this.agent.advance(task.id)).toEqual(['escrow_deploy']); // second signature executes the deployment
     expect(await this.agent.advance(task.id)).toEqual(['fund']);
     return task.id as string;
@@ -168,7 +168,7 @@ describe('full happy path', () => {
     expect(hybridVerify(page.receipt.envelope, { mldsa65PkSha256: page.receipt.pqKeyHashPinned })).toBe(true);
     expect(page.chain.anchor.matches).toBe(true); expect(page.chain.receiptHashEqualsAnchor).toBe(true);
     expect(page.chain.bogusHashControl).toMatchObject({ matchesChain: false, pass: true });
-    expect(page.chain.releaseSignerSet.senderKeyIndexes).toEqual([1, 2, 3]);
+    expect(page.chain.releaseSignerSet.senderKeyIndexes).toEqual([1, 2, 3, 4]);
     expect(page.sealed).toMatch(/Only its hashes are public/);
     const day = new Date().toISOString().slice(0, 10);
     const rep = await r.http.get(`/replay?agent=7002&date=${day}`);
@@ -258,7 +258,7 @@ describe('reject, dispute, arbiter, timeouts', () => {
     await r.http.post(`/tasks/${id}/resolve`, { outcome: 'refund' }, { 'x-arbiter-key': ARBITER });
     expect(await r.agent.advance(id)).toEqual(['refund']);
     const t = await r.agent.status(id); expect(t.status).toBe('refunded');
-    const ss = await r.chain.readSignerSet(t.txs.refund.hash); expect(ss!.senderKeyIndexes).toEqual([0, 2, 3]);
+    const ss = await r.chain.readSignerSet(t.txs.refund.hash); expect(ss!.senderKeyIndexes).toEqual([0, 1, 2, 3]); // custody v2: agent + the worker's pre-signature + both verifiers
   });
   it('agent silent past deadline + 24 h: the task auto-releases to the worker', async () => {
     const id = await r.toFunded({ hours: 2 }); await r.submit();
@@ -375,5 +375,33 @@ describe('R44/R21: Art. 12 record and PQ off', () => {
     const b = await r.agent.hire({ question: 'Is the cafe open, and what is the special?', place: PLACE, radiusM: 300, wageMicro: '1000000', deadline: new Date(r.now().getTime() + 2 * 3600_000).toISOString(), agentClient: 'test-client 1.0', agentModel: 'test-model' });
     const rec = await r.agent.art12(b.task.id);
     expect(rec.agent.client).toBe('test-client 1.0'); expect(rec.agent.model).toBe('test-model');
+  });
+});
+
+describe('custody v2: the team alone cannot move a locked wage anywhere except back to the hirer before payout', () => {
+  it('new tasks state the 5-key, threshold-4 shape; accept needs a distinct second worker key', async () => {
+    const r2 = new Rig(); const { task } = await r2.hire();
+    expect(task.custody).toMatchObject({ version: 2, credentialThreshold: 4, teamKeys: 3, keys: ['agent', 'worker', 'verifierA', 'verifierB', 'workerB'] });
+    expect(task.custody.limit).toBe('The team alone cannot move a locked wage anywhere except back to the hirer before payout.');
+    const k = newEdKey();
+    expect(await code(r2.http.post(`/tasks/${task.id}/accept`, { workerAccount: ADDR.worker, workerPublicKey: k.publicKey }))).toBe('second_worker_key_required');
+    expect(await code(r2.http.post(`/tasks/${task.id}/accept`, { workerAccount: ADDR.worker, workerPublicKey: k.publicKey, workerPublicKeyB: k.publicKey }))).toBe('key_reuse');
+  });
+  it('the escrow is deployed only after the worker pre-signs the refund; release carries 4 signatures [1,2,3,4]', async () => {
+    const r2 = new Rig(); const { task } = await r2.hire();
+    await r2.worker.accept(task.id);
+    expect(await r2.agent.advance(task.id)).toEqual(['escrow_deploy']); // the agent signs first: no deploy yet
+    expect((await r2.agent.status(task.id)).txs?.deploy ?? null).toBeNull();
+    expect(r2.chain.txs.length).toBe(0);
+    expect(await r2.worker.signPending()).toEqual(['escrow_deploy', 'refund_presign']); // the last signature (with the pre-signed refund) triggers the deploy
+    const s = await r2.chain.readEscrowStructure((await r2.agent.status(task.id)).escrowAccount);
+    expect(s.credentialThreshold).toBe(4); expect(s.keyIndexes).toEqual([0, 1, 2, 3, 4]);
+  });
+  it('legacy v1 tasks still run when custody v2 is switched off', async () => {
+    const r1 = new Rig({ custodyV2: false }); const { task } = await r1.hire();
+    expect(task.custody.version).toBe(1);
+    await r1.worker.accept(task.id);
+    expect(await r1.worker.signPending()).toEqual(['escrow_deploy']);
+    expect(await r1.agent.advance(task.id)).toEqual(['escrow_deploy']);
   });
 });

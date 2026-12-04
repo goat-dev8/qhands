@@ -23,8 +23,10 @@ export interface ChainPort {
   verifyControl(account: string, message: string, signature: unknown): Promise<{ ok: boolean; reason?: string }>;
   /** Address of the escrow account that credential number `credNumber` will create (it does not depend on the keys). */
   escrowAddressFor(credNumber: number): Promise<string>;
-  prepareEscrow(o: { agentPublicKey: string; workerPublicKey: string; verifierA: Pick<EdKey, 'publicKey'>; verifierB: Pick<EdKey, 'publicKey'>; credNumber: number; taskId?: string }): Promise<PreparedEscrow>;
-  submitEscrow(prep: PreparedEscrow, sigs: { agent: string; worker: string; verifierA: string; verifierB: string }): Promise<CreatedAccount>;
+  prepareEscrow(o: { agentPublicKey: string; workerPublicKey: string; workerPublicKeyB?: string; verifierA: Pick<EdKey, 'publicKey'>; verifierB: Pick<EdKey, 'publicKey'>; credNumber: number; taskId?: string }): Promise<PreparedEscrow>;
+  submitEscrow(prep: PreparedEscrow, sigs: { agent: string; worker: string; verifierA: string; verifierB: string; workerB?: string }): Promise<CreatedAccount>;
+  /** Custody v2: the sponsor account every sponsored transfer names (fixed inside the worker-pre-signed refund). */
+  sponsorAddress?(): Promise<string>;
   ensureAllowListed(address: string): Promise<{ alreadyListed: boolean }>;
   isAllowListed(address: string): Promise<boolean>;
   prepareTransfer(o: { sender: string; recipient: string; micro: bigint; numSignatures: number; memo?: string }): Promise<TransferParams>;

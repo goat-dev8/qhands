@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newEdKey, signDigestHex, signControl, localKeySigner, verifyAttestTx, attestMemo, approvalDigestHex } from '@qhands/chain';
+import { newEdKey, signDigestHex, signControl, localKeySigner, verifyAttestTx, attestMemo, approvalDigestHex, presignedRefundMemo } from '@qhands/chain';
 import { generateHybridKeys, signHire, verifyQSeal, verifyDay, generateHistoryKeys, pqKeyHash, type HybridKeys } from '@qhands/receipt';
 import { Hands, TaskBook, createApp, HandsHttp, ApiError, AgentSide, WorkerSide, DevVerifier } from '../src/index.js';
 import { FakeChain, fakeRegistry, fakeVerifier, ADDR } from './fake-chain.js';
@@ -46,7 +46,7 @@ class PRig {
   async toFunded(over: Parameters<PRig['hire']>[0] = {}) {
     const id = await this.toPosted(over);
     await this.worker.accept(id);
-    expect((await this.worker.signPending()).sort()).toEqual(['escrow_deploy', 'policy_accept']);
+    expect((await this.worker.signPending()).sort()).toEqual(['escrow_deploy', 'policy_accept', 'refund_presign']);
     expect(await this.agent.advance(id)).toEqual(['escrow_deploy']);
     expect(await this.agent.advance(id)).toEqual(['fund']);
     return id;
@@ -178,7 +178,9 @@ describe('policy mode: the contract is the source of truth', () => {
     expect(await r.agent.advance(id)).toEqual(['refund']);
     const t = await r.agent.status(id);
     expect(t.status).toBe('refunded'); expect((await r.policy.viewTask('1') as any).value.status).toBe('Refunded');
-    expect(((await r.chain.readTransfer(t.txs.refund.hash)).transfers[0] as any).memo).toBe(attestMemo(t.policy.txs.attest.hash));
+    // custody v2: the refund is the transfer the worker pre-signed at accept, so its memo is fixed (QHR2:<taskId>); the verifier still required the attest tx
+    expect(t.policy.txs.attest.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(((await r.chain.readTransfer(t.txs.refund.hash)).transfers[0] as any).memo).toBe(presignedRefundMemo(id));
   });
 
   it('the worker client refuses to sign a release whose memo does not point at a valid attest tx', async () => {
