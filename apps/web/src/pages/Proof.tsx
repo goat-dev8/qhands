@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { plain } from '../lib/api';
+import { plainCopy } from '../lib/copy';
 import { checkReceipt, compareHash } from '../lib/receipt';
 import { Card, Check, ErrorBox, Mono, PageHead, SectionTitle, Sk, Source, Tag, TxLink } from '../components/ui';
 import { RingsArt, RingsFacts, type RingsStage } from '../components/QuorumRings';
@@ -69,7 +70,7 @@ export default function Proof() {
             <dt className="text-muted">Anchored</dt><dd><Mono>{p.hashes.anchoredData ?? 'none'}</Mono></dd>
           </dl>
           <p className="mt-2 text-xs text-muted">{p.sealed}</p>
-          <ul className="mt-2 list-disc pl-5 text-xs text-muted">{(p.limits as string[]).map(l => <li key={l}>{l}</li>)}</ul>
+          <ul className="mt-2 list-disc pl-5 text-xs text-muted">{(p.limits as string[]).map(l => <li key={l}>{plainCopy(l)}</li>)}</ul>
           
         </Card>
         </div>

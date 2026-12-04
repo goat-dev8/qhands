@@ -14,7 +14,10 @@ export function useGeo(auto = true, watch = false): { geo: GeoState; ask: () => 
     const ok = (p: GeolocationPosition) => setGeo({ status: 'ok', fix: { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, at: p.timestamp } });
     const err = (e: GeolocationPositionError) => setGeo({ status: e.code === 1 ? 'denied' : 'unavailable', message: e.code === 1 ? 'Location permission was denied.' : 'Your position could not be read.' });
     if (watch) { const id = navigator.geolocation.watchPosition(ok, err, { enableHighAccuracy: true, maximumAge: 5000 }); return () => navigator.geolocation.clearWatch(id); }
+    // Some browsers never call back when the prompt is ignored or blocked by policy: never leave the page on "asking".
+    const t = setTimeout(() => setGeo(g => (g.status === 'asking' ? { status: 'unavailable', message: 'Your location did not answer.' } : g)), 5_000);
     navigator.geolocation.getCurrentPosition(ok, err, { enableHighAccuracy: true, timeout: 10_000 });
+    return () => clearTimeout(t);
   }, [go, watch]);
   return { geo, ask: () => setGo(true) };
 }

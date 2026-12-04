@@ -688,7 +688,7 @@ export class Hands {
       pq: { signedHire: !!t.pqKeyHash, agentMlDsaKeyHash: t.pqKeyHash, serviceMlDsaKeyHash: pinned, note: 'Q1 hire signature and Q2 Q-Seals are Ed25519 + ML-DSA-65 hybrids; the daily history root (Q3) is SLH-DSA.' },
       policy: this.policy ? { contract: this.inst(t), policyTaskId: t.policyTaskId, txs: { post: t.policyPostTx, workerRecord: t.workerRecordTx, accept: t.policyAcceptTx, submitProof: t.policySubmitTx, attest: t.attestTx }, memo: t.attestTx ? attestMemo(t.attestTx) : null } : null,
       sealed: 'The photo is encrypted to the agent. Only its hashes are public.',
-      limits: ['Testnet only. EUDemo is a test wage token.', 'Worker verification in M1 is a DEV allow-list, not real identity verification.', 'Accounts are Ed25519 and not quantum-safe; only the receipt signature and the sealed proof are post-quantum hybrid.'],
+      limits: ['Testnet only. EUDemo is a test wage token.', 'Worker verification in M1 is a DEV allow-list, not real identity verification.', 'Accounts are Ed25519 and not quantum-safe; only the proof signature and the sealed proof are post-quantum hybrid.'],
     };
     if (live) {
       const chain: Record<string, unknown> = {};

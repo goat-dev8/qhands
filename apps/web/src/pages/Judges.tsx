@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, plain } from '../lib/api';
 import { EvidenceSchema } from '../lib/types';
+import { plainCopy } from '../lib/copy';
 import { Card, Check, ErrorBox, Sk, Source, Tag, TxLink, SectionTitle } from '../components/ui';
 
 /** Parses the generated markdown table from the README, so this page shows exactly what the README says. */
@@ -14,7 +15,7 @@ export function parseProvenTable(md: string): { head: string[]; rows: string[][]
 const LINK = /\[([^\]]+)\]\((https:\/\/ccdexplorer\.io\/testnet\/transaction\/[0-9a-f]{64})\)/g;
 function Cell({ text }: { text: string }) {
   const parts: (string | { l: string; h: string })[] = []; let last = 0; let m: RegExpExecArray | null; LINK.lastIndex = 0;
-  const t = text.replace(/<br>/g, '\n');
+  const t = plainCopy(text).replace(/<br>/g, '\n');
   while ((m = LINK.exec(t))) { parts.push(t.slice(last, m.index)); parts.push({ l: m[1], h: m[2].slice(-64) }); last = m.index + m[0].length; }
   parts.push(t.slice(last));
   return <>{parts.map((p, i) => (typeof p === 'string' ? <span key={i} className="whitespace-pre-line">{p}</span> : <span key={i} className="mr-2 inline-block"><TxLink hash={p.h} label={p.l} /></span>))}</>;
@@ -66,7 +67,7 @@ export default function Judges() {
           {table ? (
             <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr>{table.head.map(h => <th key={h} className="border-b border-line py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
               <tbody>{table.rows.map(r => <tr key={r[0]} className="align-top">{r.map((c, i) => <td key={i} className="border-b border-line py-2 pr-3">{i === 1 ? <Tag kind={c === 'PASS' ? 'pass' : 'fail'}>{c}</Tag> : <Cell text={c} />}</td>)}</tr>)}</tbody></table></div>
-          ) : <ul className="mt-3 space-y-2">{e.probes.map(p => <li key={p.id} className="text-sm"><Tag kind={p.status === 'pass' ? 'pass' : 'fail'}>{p.id} {p.status}</Tag> {p.title} <span className="num text-muted">({p.checks.pass}/{p.checks.total})</span> <span className="ml-1">{p.txs.map(t => <span key={t.hash} className="mr-2"><TxLink hash={t.hash} label={t.hash.slice(0, 10) + '…'} /></span>)}</span></li>)}</ul>}
+          ) : <ul className="mt-3 space-y-2">{e.probes.map(p => <li key={p.id} className="text-sm"><Tag kind={p.status === 'pass' ? 'pass' : 'fail'}>{p.id} {p.status}</Tag> {plainCopy(p.title)} <span className="num text-muted">({p.checks.pass}/{p.checks.total})</span> <span className="ml-1">{p.txs.map(t => <span key={t.hash} className="mr-2"><TxLink hash={t.hash} label={t.hash.slice(0, 10) + '…'} /></span>)}</span></li>)}</ul>}
           <p className="mt-2 text-xs text-muted">{table ? 'This table is the README "What is proven" block, generated from the evidence file.' : 'README table not available on this server; probes are read from the evidence file directly.'}</p>
         </>}
       </Card>

@@ -137,7 +137,10 @@ export default function Home() {
     const el = wrap.current?.querySelector('[data-k="rings"]'); if (!el) return;
     if (typeof IntersectionObserver === 'undefined') { setRingsOn(true); return; }
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setRingsOn(true); io.disconnect(); } }, { rootMargin: '0px 0px -25% 0px' });
-    io.observe(el); return () => io.disconnect();
+    io.observe(el);
+    // Full-page captures and scrapers never scroll: draw the rings anyway after the first paint settles.
+    const t = setTimeout(() => setRingsOn(true), 1200);
+    return () => { io.disconnect(); clearTimeout(t); };
   }, []);
   const gut = 'px-[clamp(16px,3.4vw,48px)]';
   return (
