@@ -183,7 +183,7 @@ export class DemoService {
         await worker.signPending({ expectRelease: { escrow: (await view()).escrowAccount, micro: '1000000' } });
         releaseMs = Date.now() - a;
         const t = await view(); if (t.status !== 'released') throw new Error('task is ' + t.status + ', not released');
-        s.tx = link(t.txs.release.hash); s.detail = 'Signed by verifier A, verifier B and the worker. The worker account holds 0 CCD; the fee is sponsored.';
+        s.tx = link(t.txs.release.hash); s.detail = t.custody?.version === 2 ? 'Signed by keys 1 worker, 2 verifier A, 3 verifier B and 4 worker B (custody v2, threshold 4). The worker account holds 0 CCD; the fee is sponsored.' : 'Signed by keys 1 worker, 2 verifier A and 3 verifier B (custody v1, threshold 3). The worker account holds 0 CCD; the fee is sponsored.';
       });
       await run('anchor', async s => {
         const t = await view(); if (!t.txs.anchor) throw new Error('no anchor tx: ' + (t.anchorError ?? 'unknown'));

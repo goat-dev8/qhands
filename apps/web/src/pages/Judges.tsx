@@ -8,6 +8,7 @@ import { Card, Check, ErrorBox, Sk, Source, Tag, TxLink, SectionTitle } from '..
 import { WalletRun } from '../components/WalletRun';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 import { RecordedA2a } from '../components/RecordedA2a';
+import { RealRuns } from '../components/RealRuns';
 
 /** Parses the generated markdown table from the README, so this page shows exactly what the README says. */
 export function parseProvenTable(md: string): { head: string[]; rows: string[][] } | null {
@@ -59,6 +60,7 @@ export default function Judges() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p></div>
+      <RealRuns />
       <WalletRun />
       <OwnerProofCard token="1716" />
       <RecordedA2a heading="Agent-to-agent payments and the consent anchor" />

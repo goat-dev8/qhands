@@ -46,6 +46,8 @@ export class AgentSide {
   }
 
   who(taskId: string) { return this.http.get(`/tasks/${taskId}/who`); }
+  /** The registry owner's own Verify & Access proof for an agent token (VRA, VAA, QHO1 binding anchor), or ownerProof null. */
+  ownerProof(token: string) { return this.http.get(`/agents/${encodeURIComponent(token)}/owner-proof`); }
   art12(taskId: string) { return this.http.get(`/records/${taskId}/art12.json`, this.hdr(taskId)); }
 
   status(taskId: string) { return this.http.get(`/tasks/${taskId}`).then(r => r.task); }

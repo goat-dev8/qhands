@@ -174,10 +174,13 @@ export function createMcpServer(d: McpDeps) {
   }, async a => {
     try {
       const w = await d.agent.who(a.task_id);
+      const op: any = w.agentToken != null && (d.agent as any).ownerProof ? await (d.agent as any).ownerProof(String(w.agentToken)).catch(() => null) : null;
+      const o = op?.ownerProof;
       const lines = [`Agent #${w.agentToken ?? ''} for ${w.taskId}`, `Badge: ${w.badge?.state} (${w.badge?.reason})`,
         `Controls: identity owner ${w.controls?.identityOwner?.account ?? '-'}; signer ${w.controls?.signer?.account ?? '-'}; payment wallet ${w.controls?.paymentWallet?.account ?? '-'}`,
+        o ? `Owner proof (the registry owner proved who they are with Verify & Access V1): owner ${o.owner ?? op.registryOwner ?? '-'}; request anchor (VRA) ${o.vraTx?.hash ?? '-'}; audit anchor (VAA) ${o.vaaTx?.hash ?? '-'}; owner binding anchor (QHO1) ${o.bindingTx?.hash ?? '-'}; valid until ${o.validUntil ?? '-'}${o.expired ? ' (EXPIRED)' : ''}; explorer https://ccdexplorer.io/testnet/transaction/<hash>` : 'Owner proof: none recorded for this agent token',
         `Authority (chain): ${w.authority ? JSON.stringify(w.authority).slice(0, 300) : 'not available'}`, `Convenience (registry MCP): ${w.convenience ? JSON.stringify(w.convenience).slice(0, 300) : 'not available'}`];
-      return text(lines.join(String.fromCharCode(10)), { taskId: a.task_id, who: w });
+      return text(lines.join(String.fromCharCode(10)), { taskId: a.task_id, who: w, ownerProof: o ?? null });
     } catch (e) { return text(errText(e), undefined, true); }
   });
 

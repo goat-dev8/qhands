@@ -8,6 +8,7 @@ import { RECORDED_FILE, RECORDED_RUN as R } from '../lib/recorded';
 import { eudemo } from '../lib/format';
 import { Sk, Source, TxLink, linkBtn } from '../components/ui';
 import { HeroQuorum } from '../components/HeroQuorum';
+import { RealRuns } from '../components/RealRuns';
 import { useLatest } from '../lib/live';
 import { Story } from '../components/Story';
 
@@ -100,6 +101,8 @@ export default function Home() {
         </div>
         <HeroQuorum className="order-2 mx-auto w-full max-w-[min(820px,calc((100dvh-250px)*0.97))] max-lg:max-w-[640px] lg:order-none" />
       </section>
+
+      <div className="mx-auto max-w-[1240px] pb-8"><RealRuns compact /></div>
 
       <Story />
 

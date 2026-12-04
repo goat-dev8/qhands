@@ -53,7 +53,7 @@ describe('MCP server (in-memory transport, fake chain)', () => {
     expect(hired.isError, txt(hired)).toBeFalsy(); const id = hired.structuredContent.taskId as string;
     expect(txt(hired)).toMatch(/POSTED/); expect(txt(hired)).toMatch(/TESTNET/); expect(txt(hired)).toMatch(/Agent badge: valid/);
     const who: any = await t.client.callTool({ name: 'who_is_behind', arguments: { task_id: id } });
-    expect(who.isError, txt(who)).toBeFalsy(); expect(txt(who)).toMatch(/Authority .chain.:/); expect(txt(who)).toMatch(/Convenience .registry MCP.:/); expect(txt(who)).not.toMatch(/reputation|score|rating/i);
+    expect(who.isError, txt(who)).toBeFalsy(); expect(txt(who)).toMatch(/Authority .chain.:/); expect(txt(who)).toMatch(/Convenience .registry MCP.:/); expect(txt(who)).toMatch(/Owner proof/); expect(txt(who)).not.toMatch(/reputation|score|rating/i);
     const rec: any = await t.client.callTool({ name: 'art12_record', arguments: { task_id: id } });
     expect(rec.isError, txt(rec)).toBeFalsy(); expect(rec.structuredContent.record.agent.client).toMatch(/mcp-test|test/i); expect(rec.structuredContent.record.lawfulRouteToOwner).toMatch(/cannot unmask anyone/);
     // the worker accepts and signs; the MCP server's background driver signs the agent side and funds
