@@ -11,7 +11,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { getClient, withRetry } from './client.js';
 import { safeErr } from './redact.js';
-import { CIS8004_SCHEMA_B64, CIS8004_SCHEMA_VERSION } from './cis8004-schema.js';
+import { CIS8004_SCHEMA_B64, CIS8004_SCHEMA_VERSION, CIS8004_MODULE_REF } from './cis8004-schema.js';
 
 export const REGISTRY = { index: 12802n, subindex: 0n } as const;
 export const REGISTRY_CAIP = 'ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0';
@@ -173,8 +173,17 @@ export function deriveBadge(token: string, agent: AgentRecord | null, card: Card
 }
 
 /** Full read: chain + card + derivation. Any read error yields state 'unknown'. */
-export async function checkBadge(token: number | bigint | string, o: { fetcher?: CardFetcher; pqKeyMetadataKey?: string } = {}): Promise<BadgeReport> {
+let moduleOk: Promise<string> | null = null;
+/** G12: the registry instance must run the CIS-8004 module whose schema we embed (CIS8004_MODULE_REF), read from the chain once per process. */
+export async function registryModuleRef(): Promise<string> {
+  moduleOk ??= (async () => { const i: any = await withRetry(() => getClient().getInstanceInfo(sdk.ContractAddress.create(REGISTRY.index, REGISTRY.subindex)), { label: 'instanceInfo' }); return String(i.sourceModule?.moduleRef ?? i.sourceModule); })().catch(e => { moduleOk = null; throw e; });
+  return moduleOk;
+}
+export async function checkBadge(token: number | bigint | string, o: { fetcher?: CardFetcher; pqKeyMetadataKey?: string; moduleRef?: () => Promise<string> } = {}): Promise<BadgeReport> {
   const tk = String(token);
+  let mod: string;
+  try { mod = await (o.moduleRef ?? registryModuleRef)(); } catch (e) { return { state: 'unknown', token: tk, reason: 'registry module read failed: ' + safeErr(e), checks: { registered: false, active: false, cardServed: null, hashMatchesChain: null, badgeBlockNamesToken: null, ownerMatches: null }, agent: null, cardSha256: null, card: null, pqKeyHash: null }; }
+  if (mod !== CIS8004_MODULE_REF) return { state: 'invalid', token: tk, reason: `the registry <${REGISTRY.index},${REGISTRY.subindex}> runs module ${mod}, not the CIS-8004 module ${CIS8004_MODULE_REF}`, checks: { registered: false, active: false, cardServed: null, hashMatchesChain: null, badgeBlockNamesToken: null, ownerMatches: null }, agent: null, cardSha256: null, card: null, pqKeyHash: null };
   const a = await readAgent(token);
   if (!a.ok) return { state: 'unknown', token: tk, reason: 'registry read failed: ' + a.error, checks: { registered: false, active: false, cardServed: null, hashMatchesChain: null, badgeBlockNamesToken: null, ownerMatches: null }, agent: null, cardSha256: null, card: null, pqKeyHash: null };
   let card: CardFetch | { error: string } | null = null;
