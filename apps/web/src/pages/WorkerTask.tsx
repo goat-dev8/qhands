@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -13,9 +13,11 @@ import { TaskState, nextAction } from '../components/TaskState';
 import { Capture, type Captured } from '../components/Capture';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
 import { Btn, Card, ErrorBox, Flap, Mono, Sk, Source, Tag, TxLink, linkBtn } from '../components/ui';
+const MapView = lazy(() => import('../components/MapView'));
 
 const TaskEnv = z.object({ task: TaskSchema });
 
+const noop = () => {};
 export default function WorkerTask() {
   const { id = '' } = useParams(); const qc = useQueryClient();
   const q = useQuery({ queryKey: ['task', id], retry: 0, queryFn: () => api(`/tasks/${id}`, TaskEnv).then(r => r.task), refetchInterval: 2500 });
@@ -97,6 +99,7 @@ export default function WorkerTask() {
         <p className="mt-1 text-sm text-muted"><span className="num">{eudemo(t.wageMicro)}</span> EUDemo (test token) · {t.status === 'posted' ? timeLeft(t.deadline) : t.status} · within <span className="num">{t.radiusM}</span> m of {t.place.label || 'the place'} · agent #{t.agentToken}</p>
         <Btn tone="quiet" className="mt-2" onClick={() => setSheet(true)}>Who's behind this agent</Btn>
       </div>
+      <Suspense fallback={<Sk className="h-64 w-full sm:h-[420px]" />}><MapView center={t.place} pins={[{ id: t.id, lat: t.place.lat, lon: t.place.lon, label: eudemo(t.wageMicro), selected: true, radiusM: t.radiusM }]} onPick={noop} /></Suspense>
 
       {t.status === 'posted' && (
         <Card>

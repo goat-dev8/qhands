@@ -27,7 +27,7 @@ export default function Worker() {
   const who = useQuery({ queryKey: ['who', sheet], enabled: !!sheet, retry: 0, queryFn: () => api(`/tasks/${sheet}/who`, WhoSchema) });
   const post = useMutation({ mutationFn: () => api('/demo/task', z.object({ taskId: z.string() }), { method: 'POST', body: { lat: center.lat, lon: center.lon } }), onSuccess: r => nav(`/w/task/${r.taskId}`) });
   const pick = useCallback((id: string) => setSheet(id), []);
-  const pins = useMemo(() => (tasks.data ?? []).map(t => ({ id: t.id, lat: t.place.lat, lon: t.place.lon, label: `${eudemo(t.wageMicro)}`, selected: t.id === sheet })), [tasks.data, sheet]);
+  const pins = useMemo(() => (tasks.data ?? []).map(t => ({ id: t.id, lat: t.place.lat, lon: t.place.lon, label: `${eudemo(t.wageMicro)}`, selected: t.id === sheet, radiusM: t.radiusM })), [tasks.data, sheet]);
   const account = getWorkerAccount();
 
   const nearest = tasks.data?.[0];
