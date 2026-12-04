@@ -17,5 +17,17 @@ The money rule today and tomorrow: **The contract decides on chain; the verifier
 8. **Regulation: EU Platform Work Directive and DAC7.** QHands matches people to paid tasks, so it is a digital labour platform. Needed: worker status and transparency duties under the Platform Work Directive, DAC7 seller reporting (annual per-worker income summaries built from the anchored receipts), GDPR records (photos are sealed and only hashes are public), and a dispute process with a human reviewer. The Art. 12 style task record (`GET /records/:taskId/art12.json`) is the operator-facing log; it carries no personal data and states the lawful route to the owner (owner account, identity provider, court order via the Privacy Guardians). QHands cannot unmask anyone.
 9. **Post-quantum second witness (roadmap).** PQ-ready: a hybrid ML-DSA / SLH-DSA second-witness module is built and tested in `packages/receipt`; it is off by default and hire, accept and release do not depend on it. We will anchor through Concordium's PQC Attestation Layer when it ships (January 2027 on Concordium's roadmap) and re-attest the history then. We never claim the chain itself is quantum-safe; account signatures are Ed25519 today.
 10. **Distribution.** Publish `@qhands/mcp` to npm and the official MCP registry (`apps/mcp/server.json`), register production agents in the mainnet registry, and onboard worker communities.
+11. **Agent-to-agent payments (x402) in production.** Today, on the free tier, the QHands facilitator, QHands' own paid service (agent 1716, paid to its payment wallet `4oxgZo…`) and the reference worker-agent 1722 run as three separate apps inside one hosted process, because the free hosting workspace is at its service cap. Each app has its own keys: the facilitator uses the API's sponsor key, 1716 its own attestation keys, and 1722 its own new keys, whose hash is on chain. In production **each agent runs in its own process on its own key host**, and the facilitator runs as a separate service with its own sponsor budget. Every x402 payment carries a `QHX1:<sha256 of the task>` memo that the payer signs and reads back on chain. The facilitator's checks and safeguards are listed in [X402_FACILITATOR.md](X402_FACILITATOR.md).
+12. **Workers sign with their own wallet.** A worker's `accept` and `submit_proof` are contract calls sent from the worker's account. In production the worker signs them in the Concordium Wallet, with the fee sponsored. Today the hosted flow completes these calls for the labelled TEAM DEMO accounts only. Wallet-side signing of the sponsored policy calls is the next step before strangers can take tasks end to end.
+13. **Measured costs (testnet, today).** These are fees we paid on testnet, read back from the chain:
+
+    | Action | Cost |
+    |---|---|
+    | CIS-8004 `setAgentURI` | 18.9 CCD |
+    | CIS-8004 `setMetadata` | 18.0 CCD |
+    | x402 EUDemo transfer | 0 for the payer; the fee is paid by the sponsor |
+
+    Concordium prices energy in EUR. The production per-hire budget (point 3) is computed from mainnet fees at launch.
+14. **First users.** A pilot with one agent builder (MCP client) and one local worker community, with the agent side run from `/judges` instructions, at most one city, and the EUR e-money token as soon as an issuer agreement exists. Success means tasks released without arbiter involvement, refunds on time, and no key held by us that can move a wage.
 
 Prepared but NOT published: `@qhands/mcp`, `@qhands/verify`, the `qhands-verify-day` action.
