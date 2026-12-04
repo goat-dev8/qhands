@@ -1,0 +1,14 @@
+{
+ "network": "concordium-testnet",
+ "kind": "wallet-path-accept",
+ "at": "2026-12-04T19:29Z",
+ "label": "TEAM DEMO worker 4A9h\u2026; the box played the Concordium Browser Wallet with the same calls the extension makes for sendSponsoredTransaction (signableFromJSON -> signAndFinalize -> sendTransaction). Sponsor 4Lne5X\u2026 paid the fee.",
+ "taskId": "T-cf45770dbc",
+ "contract": "<13232,0>",
+ "policyTaskId": "3",
+ "txs": {
+  "post": "528736b65e779a63179d66f7fcbf9b2dd9c9df736221aa622c20cabd8b360089",
+  "acceptFromWorkerWallet": "23969921b6afd468144f01ce3a398d4f2e93e25805b7d69bffed42ac8932b3f6"
+ },
+ "note": "The run stopped before the escrow co-signature (script bug, fixed); the task holds no funds and is refunded/cancelled by the deadline sweep."
+}

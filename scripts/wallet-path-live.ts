@@ -24,7 +24,7 @@ try {
   const sent = await j(`/tasks/${id}/wallet-sent`, { method: 'POST', headers: H, body: { actionId: pa.actionId, txHash: hash } });
   // the escrow-deploy co-signature with the worker's escrow key (the browser key in the web app)
   const dep = (await j(`/tasks/${id}/pending?role=worker`, { headers: H })).pending.find((p: any) => p.kind === 'escrow_deploy');
-  if (dep) await j(`/tasks/${id}/signatures`, { method: 'POST', headers: H, body: { role: 'worker', actionId: dep.actionId, signature: signDigestHex(dep.digest, key.signingKey) } });
+  if (dep) await j(`/tasks/${id}/signatures`, { method: 'POST', headers: H, body: { role: 'worker', actionId: dep.actionId, signature: await signDigestHex(dep.digest, key.signingKey) } });
   const t = (await j(`/tasks/${id}`)).task;
   const ev = { network: 'concordium-testnet', kind: 'wallet-path-accept', label: 'TEAM DEMO worker; the box plays the wallet (same calls as sendSponsoredTransaction)', taskId: id, policy: t.policy, acceptTx: hash, walletSent: sent.tx, status: t.status, at: new Date().toISOString() };
   const f = `evidence/wallet-path-accept-${ev.at.replace(/[:.]/g, '-')}.json`; writeFileSync(f, JSON.stringify(ev, null, 1));
