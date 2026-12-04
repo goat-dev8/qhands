@@ -6,7 +6,7 @@
  *   QHANDS_LIVE_WEB=... QHANDS_LIVE_API=... pnpm check:live
  *   pnpm check:live --task <taskId>                   # also check one hosted task end to end
  */
-import { readTransfer, readAnchor, viewConfig, checkBadge, safeErr, withPolicyInstance, type BadgeReport } from '@qhands/chain';
+import { readTransfer, readAnchor, viewConfig, checkBadge, safeErr, withPolicyInstance, tokenAddress, type BadgeReport } from '@qhands/chain';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { REPO_ROOT } from '@qhands/chain';
@@ -40,6 +40,34 @@ async function get(url: string, init?: RequestInit, tries = 4): Promise<{ status
   }
   throw new Unknown('no usable answer (' + last + ')');
 }
+
+// ---- no-node fallbacks: a judge without gRPC access to a Concordium node still gets a real check, from the public wallet-proxy and the official badge REST check
+const WALLET_PROXY = process.env.QHANDS_WALLET_PROXY ?? 'https://wallet-proxy.testnet.concordium.com';
+const BADGE_REST = process.env.QHANDS_BADGE_REST ?? 'https://agent-registry-mcp.concordium.com';
+function cborText(hex: string | undefined): string | null {
+  if (!hex) return null;
+  try { const b = Buffer.from(hex, 'hex'); const ai = b[0]! & 31; if ((b[0]! >> 5) !== 3) return null; const [len, off] = ai < 24 ? [ai, 1] : ai === 24 ? [b[1]!, 2] : [b.readUInt16BE(1), 3]; return b.subarray(off, off + len).toString('utf8'); } catch { return null; }
+}
+async function proxyStatus(hash: string): Promise<any> {
+  const r = await get(`${WALLET_PROXY}/v0/submissionStatus/${hash}`); need(r.status === 200 && r.json, `wallet-proxy answered ${r.status}`); return r.json;
+}
+/** Same shape as readTransfer for a token transfer, read over REST when the node is not reachable. */
+async function readTransferAny(hash: string) {
+  try { return await readTransfer(hash); } catch (e) {
+    if (!isNetworkError(e)) throw e;
+    const j = await proxyStatus(hash);
+    const ok = j.status === 'finalized' && j.outcome === 'success';
+    return { ok, type: 'tokenUpdate (via wallet-proxy REST)', rejectReason: ok ? null : String(j.outcome ?? j.status), sender: String(j.sender ?? ''),
+      transfers: j.to && j.tokenAmount ? [{ from: String(j.sender), to: String(j.to), amountMicro: String(j.tokenAmount.value), tokenId: String(j.tokenId), memo: cborText(j.memo) }] : [] };
+  }
+}
+async function readAnchorAny(hash: string, expected: string) {
+  try { return await readAnchor(hash, expected); } catch (e) {
+    if (!isNetworkError(e)) throw e;
+    const j = await proxyStatus(hash); const hex = String(j.registeredData ?? '').toLowerCase();
+    return { found: !!hex && j.status === 'finalized', matches: hex === expected.toLowerCase() };
+  }
+}
 async function claim(id: string, text: string, fn: () => Promise<string>) {
   try { rows.push({ id, verdict: 'PASS', claim: text, detail: await fn() }); }
   catch (e) {
@@ -69,13 +97,21 @@ await claim('L4', 'The escrow factory exposes one endpoint and refuses an unsign
   const r = await get(LIVE.factory + '/escrow', { method: 'POST', body: JSON.stringify({ op: 'reserve', taskId: 'check-live', nonce: 'a'.repeat(32) }), headers: { 'content-type': 'application/json' } }); need(r.status === 401, `unsigned /escrow answered ${r.status}, expected 401`);
   const other = await get(LIVE.factory + '/tasks'); need(other.status === 404, `unexpected route answered ${other.status}`); return 'health 200, unsigned POST 401, other routes 404';
 });
-await claim('L5', 'The public demo is limited to 20 runs a day', async () => {
-  const s = await get(LIVE.api + '/demo/status'); need(s.status === 200 && s.json?.limit?.perDay === 20, `limit ${JSON.stringify(s.json?.limit)}`);
+await claim('L5', 'The public demo has a daily run limit (the spend guard)', async () => {
+  const s = await get(LIVE.api + '/demo/status'); need(s.status === 200 && s.json?.limit?.perDay >= 20 && s.json?.limit?.perDay <= 100, `limit ${JSON.stringify(s.json?.limit)}`);
   return `${s.json.limit.leftToday} of ${s.json.limit.perDay} left today`;
 });
 await claim('L6', 'The QHands agent badge is valid in the Concordium agent registry (token ' + deployment.agentToken + ')', async () => {
-  let b: BadgeReport; try { b = await checkBadge(deployment.agentToken, { pqKeyMetadataKey: 'qhands.pq_key_sha256' }); } catch (e) { throw new Unknown(safeErr(e)); }
-  if (b.state === 'unknown') throw new Unknown(b.reason); need(b.state === 'valid', `${b.state}: ${b.reason}`); return 'badge valid, card hash ' + (b.cardSha256 ?? '').slice(0, 12);
+  let b: BadgeReport | undefined; let nodeErr = '';
+  try { b = await checkBadge(deployment.agentToken, { pqKeyMetadataKey: 'qhands.pq_key_sha256' }); } catch (e) { nodeErr = safeErr(e); }
+  if (!b || b.state === 'unknown') {
+    // no node access: ask the official registry badge check over REST instead
+    const addr = tokenAddress(deployment.agentToken); const r = await get(`${BADGE_REST}/v1/check-badge/${addr}?network=testnet`);
+    if (r.status !== 200 || !r.json) throw new Unknown(nodeErr || (b as any)?.reason || `official badge check answered ${r.status}`);
+    need(r.json.badge_valid === true && (r.json.issues ?? []).length === 0, `official badge check: ${JSON.stringify(r.json.issues)}`);
+    return 'badge valid (official REST check, no node needed), card hash ' + String(r.json.card_sha256).slice(0, 12);
+  }
+   need(b.state === 'valid', `${b.state}: ${b.reason}`); return 'badge valid, card hash ' + (b.cardSha256 ?? '').slice(0, 12);
 });
 await claim('L7', 'The qhands_policy contract on testnet has the registered verifier, is not paused, and answers view_config', async () => {
   const c = await viewConfig(); need(c.verifier === deployment.roles.verifier, 'verifier account differs from config/deployment.json'); need(!c.paused, 'contract is paused');
@@ -98,13 +134,13 @@ await claim('L8', 'A hosted task released its wage on chain: EUDemo moved escrow
   need(releasedId, 'no released hosted task found yet (run /try once, then check:live)');
   const p = await get(`${LIVE.api}/proof/${releasedId}`); need(p.status === 200, `proof page ${p.status}`);
   const rel = link(p.json.txs?.release); need(rel, 'task has no release tx');
-  const t = await readTransfer(rel); need(t.ok, `release tx rejected: ${t.rejectReason}`); need(t.transfers.length === 1 && BigInt(t.transfers[0].amountMicro) > 0n, 'no EUDemo transfer in the release tx');
+  const t = await readTransferAny(rel); need(t.ok, `release tx rejected: ${t.rejectReason}`); need(t.transfers.length === 1 && BigInt(t.transfers[0].amountMicro) > 0n, 'no EUDemo transfer in the release tx');
   const memo = t.transfers[0].memo ?? ''; need(/^HND1A:[0-9a-f]{64}$/.test(memo), `release memo is "${memo.slice(0, 20)}"`);
   const attest = link(p.json.policy?.txs?.attest); need(attest && memo === 'HND1A:' + attest, 'memo does not name the policy attest tx');
   need(t.transfers[0].from === p.json.escrow.account, 'wage did not leave the task escrow');
   need(p.json.receipt?.verify?.ok ?? p.json.receipt?.verify?.ed25519 ?? p.json.receipt?.verify, 'receipt signature check failed');
   const anchor = link(p.json.txs?.anchor); need(anchor && p.json.hashes?.anchoredData, 'receipt is not anchored');
-  const a = await readAnchor(anchor, p.json.hashes.anchoredData); need(a.found && a.matches, 'anchored data does not match the receipt hash');
+  const a = await readAnchorAny(anchor, p.json.hashes.anchoredData); need(a.found && a.matches, 'anchored data does not match the receipt hash');
   return `task ${releasedId}: release ${rel.slice(0, 10)}..., anchor ${anchor.slice(0, 10)}...`;
 });
 await claim('L9', 'Every task of the hosted service uses a distinct escrow credential index (no reuse)', async () => {
@@ -117,7 +153,7 @@ await claim('L10', 'No-show refund: a funded task with no proof was refunded to 
   if (!f) { const st = (() => { for (const d of [process.env.QHANDS_NOSHOW_DIR, '/workspace/qhands/box-runs/hosted-no-show', resolve(REPO_ROOT, 'data/no-show')]) { try { if (d) return JSON.parse(readFileSync(resolve(d, 'state.private.json'), 'utf8')); } catch { /* next */ } } return null; })(); throw new Unknown(st?.refundDueAt ? `pending: the contract allows the refund after ${st.refundDueAt}` : 'pending: a hosted run is in progress (task T-a67d23b7e6), refund due 2026-12-05 23:08 Cairo time (21:08 UTC); then run scripts/hosted-no-show.ts finish. Not run yet if no such task exists: scripts/hosted-no-show.ts start'); }
   const ev = JSON.parse(readFileSync(resolve(REPO_ROOT, 'evidence', f), 'utf8'));
   const refund = link(ev.txs.refund); need(refund, 'evidence has no refund tx');
-  const t = await readTransfer(refund); need(t.ok, `refund tx rejected: ${t.rejectReason}`);
+  const t = await readTransferAny(refund); need(t.ok, `refund tx rejected: ${t.rejectReason}`);
   need(t.transfers.length === 1 && t.transfers[0].from === ev.escrow && BigInt(t.transfers[0].amountMicro) > 0n, 'refund did not move the wage out of the task escrow');
   const attest = link(ev.txs.attestRefund); need(attest && t.transfers[0].memo === 'HND1A:' + attest, 'refund memo does not name the attest_refund tx');
   need(Date.parse(ev.finishedAt) >= Date.parse(ev.refundDueAt), 'refund is earlier than deadline + 24 h');
@@ -147,7 +183,7 @@ await claim('L13', 'Agent-to-agent payments over x402 settled on chain with a QH
     const f = readdirSync(resolve(REPO_ROOT, 'evidence')).filter(x => re.test(x)).sort().pop(); need(f, 'no evidence for ' + re);
     const ev = JSON.parse(readFileSync(resolve(REPO_ROOT, 'evidence', f!), 'utf8'));
     const tx = ev.txs?.[0]?.hash; need(tx, 'no tx in ' + f);
-    const t = await readTransfer(tx); need(t.ok && t.transfers.length === 1, 'transfer not ok');
+    const t = await readTransferAny(tx); need(t.ok && t.transfers.length === 1, 'transfer not ok');
     need(/^QHX1:[0-9a-f]{64}$/.test(t.transfers[0].memo ?? ''), 'no QHX1 memo on chain');
     need(t.transfers[0].memo === ev.result?.response?.paymentMemo || t.transfers[0].memo === ev.result?.payment?.readback?.transfers?.[0]?.memo, 'memo differs from the attested result');
     out.push(`${ev.payerToken}->${ev.workerToken} ${tx.slice(0, 10)}...`);

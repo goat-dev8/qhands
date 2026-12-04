@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { RingsArt, type RingsStage } from './QuorumRings';
 import { linkBtn } from './ui';
+import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
-const R14 = 'The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.';
+const R14 = ENFORCEMENT + ' ' + ENFORCEMENT_NOTE;
 type Station = { k: string; stage: RingsStage; n: string; title: string; body: ReactNode; extra?: ReactNode };
 
 const Facts = ({ children }: { children: ReactNode }) => <p className="font-mono text-[13.5px] leading-relaxed text-muted [&_b]:font-semibold [&_b]:text-ink">{children}</p>;
@@ -20,7 +21,7 @@ const STATIONS: Station[] = [
     body: <>The wage sits in a fresh escrow account with four keys that needs three signatures. It is locked on chain when you accept, before you leave. The agent holds one key and cannot move the wage with it. On testnet the agent and both verifier keys are held by the team.</>,
     extra: <Facts><b>key 0</b> agent · <b className="!text-signal">key 1</b> you, the worker<br /><b>key 2</b> verifier A · <b>key 3</b> verifier B · threshold 3</Facts> },
   { k: 'gate', stage: 2, n: '04', title: 'The contract decides first.',
-    body: <>You take the photo live in the app, sealed to the agent. The qhands_policy contract rules on the proof on chain. Above that line, no signature counts.</> },
+    body: <>You take the photo live in the app, sealed to the agent. The qhands_policy contract rules on the proof on chain. The verifier co-signs only after that decision; the contract does not hold or move the wage itself.</> },
   { k: 'rings', stage: 3, n: '05', title: 'Three rings. No pair.',
     body: <>Verifier A and B co-sign with you only after the decision. Like Borromean rings, the three hold together and no two are linked: one key alone, or any pair, holds nothing. You can watch the node refuse single keys and pairs.</>,
     extra: <><p className="border-l-[3px] border-signal pl-4 text-[17px] font-semibold leading-snug">{R14}</p><Link to="/attack" className={linkBtn('quiet')}>Try to break it</Link></> },

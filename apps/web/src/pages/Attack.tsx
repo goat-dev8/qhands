@@ -6,6 +6,7 @@ import { AttackCaseSchema, AttackResultSchema } from '../lib/types';
 import { AttackList, errState, type RunState } from '../components/AttackList';
 import { KeyGrid } from '../components/KeyGrid';
 import { Btn, Card, ErrorBox, Flap, PageHead, Sk, Source, StatRow, Tag } from '../components/ui';
+import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
 export default function Attack() {
   const q = useQuery({ queryKey: ['attacks'], retry: 0, queryFn: () => api('/demo/attacks', z.object({ cases: z.array(AttackCaseSchema), evidence: z.string().nullable(), note: z.string() })) });
@@ -38,7 +39,7 @@ export default function Attack() {
         </Card>
         <Card className="order-first flex flex-col gap-4 !p-5 sm:!p-6 lg:order-none">
           <h2 className="headline text-[28px] sm:text-[32px]">No key alone. No pair.</h2>
-          <p className="text-[15.5px] text-muted">The escrow has four keys and needs three. The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.</p>
+          <p className="text-[15.5px] text-muted">The escrow has four keys and needs three. {ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Btn tone="primary" onClick={runAll} busy={all} disabled={!q.data}>Run all {live.length || ''} live checks</Btn>
             <span className="num text-sm text-muted" data-testid="attack-score">{done.length > 0 ? <><strong className="text-ink">{passed}</strong> of {done.length} behaved as expected</> : 'not run yet'}</span>

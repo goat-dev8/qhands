@@ -28,7 +28,7 @@ export async function mountX402(o: { token: string; priceMicro?: string; keyFile
     if (!f) throw new Error('no facilitator');
     const keyFile = o.keyFile ?? resolve(defaultConfig().dataDir, 'agent-keys.private.json');
     if (!existsSync(keyFile)) throw new Error('agent keys are not present on this instance');
-    const svc = await createWorkerAgentApp({ token: o.token, payTo: AGENT_PAY_WALLET, priceMicro: o.priceMicro ?? process.env.QHANDS_X402_PRICE_MICRO ?? '50000', facilitator: localFacilitatorClient(f) as never, keys: loadHybridKeys(keyFile) });
+    const svc = await createWorkerAgentApp({ token: o.token, payTo: AGENT_PAY_WALLET, priceMicro: o.priceMicro ?? process.env.QHANDS_X402_PRICE_MICRO ?? '50000', facilitator: localFacilitatorClient(f) as never, keys: loadHybridKeys(keyFile), label: 'QHands agent 1716 (the hirer; it also sells one paid service). TEAM-operated, not a third party' });
     app.route('/x402/agent', svc);
     status.agentService = 'on';
   } catch (e) { status.agentService = `off: ${safeErr(e)}`; }
@@ -44,6 +44,10 @@ export async function mountX402(o: { token: string; priceMicro?: string; keyFile
   } catch (e) { status.workerAgent = `off: ${safeErr(e)}`; }
   try { o.demo?.(app, status.workerAgent === 'on'); } catch (e) { console.error('a2a demo not mounted', safeErr(e)); }
   app.get('/x402/status', c => c.json(status));
-  app.all('/x402/*', c => c.json({ error: 'x402_unavailable', ...status }, 503));
+  // the bare service URLs answer with a descriptor instead of an error, so anyone opening the endpoint named in a card sees what to call
+  for (const [path, key] of [['/x402/agent', 'agentService'], ['/x402/worker', 'workerAgent']] as const) {
+    app.get(path, c => c.json({ service: 'verify-document-hash (x402, paid in EUDemo test tokens)', operator: 'QHands team, testnet only', on: (status as Record<string, string>)[key] === 'on', call: `POST ${new URL(c.req.url).origin}${path}/verify-document-hash with { url, expectedSha256 }: HTTP 402 challenge first`, descriptor: `${new URL(c.req.url).origin}${path}/.well-known/qhands-agent.json`, health: `${new URL(c.req.url).origin}${path}/health` }));
+  }
+  app.all('/x402/*', c => (Object.values(status).some(v => v === 'on') ? c.json({ error: 'not_found', message: 'Unknown x402 path. See /x402/status.', ...status }, 404) : c.json({ error: 'x402_unavailable', ...status }, 503)));
   return { app, status };
 }

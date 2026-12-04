@@ -19,7 +19,7 @@ Owner: the QHands team. All testnet roles are derived from one team seed (the fi
 | Verifier (separate service, own keys) | https://qhands-verifier.onrender.com |
 | Escrow factory (one endpoint, HMAC only) | https://qhands-factory.onrender.com |
 
-Everything is on the Concordium TESTNET and on free plans: Render services sleep when idle (the first request after a pause can take about a minute), the web app is a static Vercel deployment that proxies `/api` to the API service, and `/demo/run` is limited to 20 runs a day. State (task book, proof and history keys, rate limits, the credential index) lives in a free Render Postgres, encrypted per file for the API and verifier. **That free database expires on 2027-01-03 (Render shows `expiresAt 2027-01-03T01:13Z`); after that date the hosted demo loses its state and must be recreated.** Re-run every claim with `pnpm check:live`.
+Everything is on the Concordium TESTNET and on free plans: Render services sleep when idle (the first request after a pause can take about a minute), the web app is a static Vercel deployment that proxies `/api` to the API service, and `/demo/run` is limited to 30 runs a day. State (task book, proof and history keys, rate limits, the credential index) lives in a free Render Postgres, encrypted per file for the API and verifier. **That free database expires on 2027-01-03 (Render shows `expiresAt 2027-01-03T01:13Z`); after that date the hosted demo loses its state and must be recreated.** Re-run every claim with `pnpm check:live`.
 
 Security model of the hosted layout: the seed is never uploaded. The API holds role keys only (owner, sponsor, agent, anchor, DEMO worker); the verifier holds its own three keys in a separate service; the escrow factory is the only place with identity secrets (credential-deployment inputs derived from the seed). **Identity secrets sit on one isolated testnet service; a leak allows creating testnet accounts on that identity, not moving funds.** The factory has one endpoint (`POST /escrow`), accepts only requests HMAC-signed by the API (60 s timestamp window, every nonce accepted once and remembered in Postgres), allows 40 escrows a day and credential indexes up to 180 of 200, never signs or sends a transaction, and the API re-checks that every payload it returns holds exactly the four keys it asked for. Full table and steps: `docs/HOSTING.md`.
 
@@ -55,7 +55,7 @@ Worker `39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3`. **Honest limits:** 
 
 ## Roadmap (not part of hire, accept or release)
 
-- **Post-quantum second witness.** PQ-ready: a hybrid ML-DSA / SLH-DSA second-witness module is built and tested in `packages/receipt` (hybrid hire signatures, Q-Seals, an RFC 6962 style daily history root signed with SLH-DSA-SHA2-128s, anchored with RegisterData `QH1R`). It is off by default; hire, accept and release work without it. We will anchor through Concordium's PQC Attestation Layer when it ships (roadmap, January 2027). We do not claim the chain is quantum-safe: account signatures on Concordium are Ed25519 today.
+- **Post-quantum second witness.** Built in `packages/receipt` (hybrid hire signatures, Q-Seals, an RFC 6962 style daily history root signed with SLH-DSA-SHA2-128s, anchored as plain data with RegisterData `QH1R`). Live today: every hire request and every proof receipt is signed with Ed25519 and ML-DSA-65 together (checked in your browser; the ML-DSA key hash is on chain in the agent's registry metadata). Roadmap: anchoring through Concordium's PQC Attestation Layer when it ships (January 2027 on Concordium's roadmap). The chain itself does not check post-quantum signatures: account signatures on Concordium are Ed25519 today, so we never claim anything is quantum-safe on chain.
 - **Protocol-Level Locks.** See [docs/PATH_TO_PRODUCTION.md](docs/PATH_TO_PRODUCTION.md).
 - Two daily history roots were anchored on testnet as a self-test (2026-12-02 [e479840b...](https://ccdexplorer.io/testnet/transaction/e479840b8a2b53b9159cffd8024931976516349b46910f9d4886b31d2d77553b), 2026-12-03 [e9666653...](https://ccdexplorer.io/testnet/transaction/e9666653c1e213d2c4ce58bf8f5d1ae6ad8cc505a30bff69e660d46cc237ce5b)); `verify-day --chain` verified both.
 
@@ -93,12 +93,21 @@ Transactions listed: 29 (29 distinct).
 
 Early prototype runs on a separate developer account are not part of this submission.
 
+### Agent-to-agent evidence (real testnet transactions, TEAM agents on both sides)
+
+| What | Transaction | Record |
+| --- | --- | --- |
+| Hosted MCP `hire_agent`: 1716 pays 1722 | [`7bb659f0a5bbdacb4a102df215ed28543da7276112c1ef1a28c31399f0a72cfd`](https://ccdexplorer.io/testnet/transaction/7bb659f0a5bbdacb4a102df215ed28543da7276112c1ef1a28c31399f0a72cfd) | `evidence/mcp-hosted-hire-agent-2026-12-04T19-11Z.json` |
+| 1722 pays 1716 (1716 is paid) | [`0deb010609e38c68bc22d4137289b0078cb5d12219f440a406d553020cb31b87`](https://ccdexplorer.io/testnet/transaction/0deb010609e38c68bc22d4137289b0078cb5d12219f440a406d553020cb31b87) | `evidence/a2a-2026-12-04T19-06-12-789Z-x402-qhands-gets-paid.json` |
+| x402 on the hosted API: 1716 pays 1722 | [`bafd0af22a06c7ff103b84dd4cf88d5a05305884cd3fd05bba321e87c34f09c2`](https://ccdexplorer.io/testnet/transaction/bafd0af22a06c7ff103b84dd4cf88d5a05305884cd3fd05bba321e87c34f09c2) | `evidence/a2a-2026-12-04T18-56-02-359Z-x402-agent-to-agent-hosted.json` |
+| Owner-consent anchor | [`264b335c963c768eb62d8766c01d96b27e86393919f19444b1f95da5040e3993`](https://ccdexplorer.io/testnet/transaction/264b335c963c768eb62d8766c01d96b27e86393919f19444b1f95da5040e3993) | `evidence/a2a-2026-12-04T04-40-11-042Z-owner-consent.json` |
+
 ## Security model (exact wording)
 
 The escrow account has four keys `{agent, worker, verifierA, verifierB}` and credential threshold 3, so the chain accepts a spend only if at least 3 of the 4 distinct keys signed it.
 
 - Every valid 3-key subset contains **at least one verifier key** AND **at least one party key** (agent or worker). That is verified by a unit test that enumerates all 15 non-empty subsets (`packages/chain/test/escrow-security.test.ts`) and on testnet by E2 (4 single keys rejected), E3 (6 pairs rejected) and E4 (agent + worker rejected).
-- At protocol level this means: **no release or refund without the verifier service, and the verifier can never move funds without the agent or the worker.**
+- The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks. At protocol level a spend needs 3 distinct keys of the 4, and every valid 3-key set contains at least one verifier key and at least one party key. On testnet the team holds 3 of the 4 keys (the agent key and both verifier keys), and the recorded transaction E4b shows that agent + worker + one verifier key can move a wage at protocol level.
 - "Both verifier keys" is **service policy only**. The chain also accepts agent + worker + one verifier key (E4b is a transaction that proves it). The verifier process enforces that both of its keys co-sign, and the API will not build a transfer without it.
 
 Residual risk, stated plainly: a verifier plus one party (agent or worker) could collude and move the wage, because that is a valid 3-key subset. The mitigation is the `qhands_policy` contract attest step: the verifier reads `view_task` itself, sends `attest_release` / `attest_refund`, waits for finalized success and only then co-signs. The attest tx hash travels in the PLT memo (`HND1A:<hash>`) and both client sides verify it before signing. `requirePolicyAttest` is ON by default.

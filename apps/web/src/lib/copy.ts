@@ -5,3 +5,7 @@ export const plainCopy = (s: string): string =>
     .replace(/\bgowe-derived accounts\b/g, 'team test accounts').replace(/\bgowe accounts\b/g, 'team test accounts')
     .replace(/`?m1-run-[0-9A-Za-z.\-]+\.json`?/g, 'an evidence run')
     .replace(/\s*\(sponsor spent [\d.]+ CCD\)/g, '');
+
+/** The one security sentence, used verbatim on every page, plus the honest testnet note. */
+export const ENFORCEMENT = 'The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.';
+export const ENFORCEMENT_NOTE = 'On testnet the team holds 3 of the 4 keys (the agent key and both verifier keys), and the recorded transaction E4b shows that agent + worker + one verifier key can move a wage at protocol level.';

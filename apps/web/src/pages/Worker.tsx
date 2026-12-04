@@ -10,6 +10,7 @@ import { useGeo } from '../lib/useGeo';
 import { getWorkerAccount } from '../lib/worker';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
 import { Btn, Card, ErrorBox, Flap, PageHead, Sk, Source, StatRow, linkBtn } from '../components/ui';
+import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
 const MapView = lazy(() => import('../components/MapView'));
 const DEFAULT = { lat: R.place.lat, lon: R.place.lon };
@@ -22,6 +23,11 @@ export default function Worker() {
   const tasks = useQuery({
     queryKey: ['nearby', center.lat.toFixed(3), center.lon.toFixed(3)], retry: 0, refetchInterval: 10_000,
     queryFn: () => api(`/tasks/nearby?lat=${center.lat}&lon=${center.lon}&radiusKm=25`, z.object({ tasks: z.array(TaskSchema) })).then(r => r.tasks),
+  });
+  // real open tasks anywhere, shown only when none is near: nothing is invented, the list can be empty
+  const elsewhere = useQuery({
+    queryKey: ['nearby-any'], enabled: tasks.data?.length === 0, retry: 0, refetchInterval: 15_000,
+    queryFn: () => api(`/tasks/nearby?lat=${center.lat}&lon=${center.lon}&radiusKm=20000`, z.object({ tasks: z.array(TaskSchema) })).then(r => r.tasks),
   });
   const [sheet, setSheet] = useState<string | null>(null);
   const who = useQuery({ queryKey: ['who', sheet], enabled: !!sheet, retry: 0, queryFn: () => api(`/tasks/${sheet}/who`, WhoSchema) });
@@ -59,11 +65,14 @@ export default function Worker() {
             {tasks.data?.length === 0 && (
               <Card>
                 <p className="font-medium">No open task within 25 km of {here ? 'you' : 'the test place'}.</p>
-                <p className="mt-1 text-sm text-muted">Have the labelled TEAM DEMO agent post a real one at {here ? 'your position' : 'the test place'}. It locks a 1.0 EUDemo test wage on testnet when you accept, and counts toward the 20 runs a day.</p>
+                <p className="mt-1 text-sm text-muted">Have the labelled TEAM DEMO agent post a real one at {here ? 'your position' : 'the test place'}. It locks a 1.0 EUDemo test wage on testnet when you accept, and counts toward the 30 runs a day.</p>
                 <Btn tone="primary" className="mt-3" busy={post.isPending} onClick={() => post.mutate()}>Post a TEAM DEMO task here</Btn>
                 {post.isError && <div className="mt-3"><ErrorBox>{plain(post.error)}</ErrorBox></div>}
               </Card>
             )}
+            {tasks.data?.length === 0 && elsewhere.data && (elsewhere.data.length > 0
+              ? <><p className="text-sm text-muted">{elsewhere.data.length} open {elsewhere.data.length === 1 ? 'task' : 'tasks'} elsewhere (real, posted by TEAM agents):</p>{elsewhere.data.map(t => <TaskCard key={t.id} t={t} onWho={() => setSheet(t.id)} />)}</>
+              : <p className="text-sm text-muted">There is no open task anywhere on this server right now. Tasks that are already accepted or funded are not open; see them on the proof pages linked from /judges.</p>)}
             {tasks.data?.map(t => <TaskCard key={t.id} t={t} onWho={() => setSheet(t.id)} />)}
           </div>
         </div>
@@ -83,7 +92,7 @@ export function TaskCard({ t, onWho }: { t: Task; onWho: () => void }) {
       <div className="grid grid-cols-4 gap-1.5" aria-label="Who can release the wage: three of these four keys, after the contract decides">
         {KEYS.map(([k, n]) => <span key={k} className={`rounded-lg border px-2 py-1.5 text-[12px] leading-tight ${n === 'You' ? 'border-signal text-signal' : 'border-line text-muted'}`}>{k}<b className={`block text-[13px] ${n === 'You' ? '' : 'text-ink'}`}>{n}</b></span>)}
       </div>
-      <p className="text-[14px] text-muted">The wage moves only after the contract decides, and only with your key plus both verifiers. No one key and no pair can take it.</p>
+      <p className="text-[14px] text-muted">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
       <div className="flex flex-wrap gap-2">
         <Btn tone="quiet" onClick={onWho}>Who's behind this agent</Btn>
         <Link to={`/w/task/${t.id}`} className={linkBtn('primary')}>Open task</Link>

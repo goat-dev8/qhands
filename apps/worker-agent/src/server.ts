@@ -25,6 +25,8 @@ export const ATTEST_DOMAIN = 'QHANDS-A2A-ATTEST-V1\n';
 export const MAX_DOC_BYTES = 2 * 1024 * 1024;
 
 export interface WorkerAgentConfig {
+  /** shown on /health; default marks the TEAM reference worker-agent */
+  label?: string;
   /** this agent's CIS-8004 token */
   token: string;
   /** payment wallet (x402 payTo) */
@@ -61,6 +63,13 @@ async function defaultFetchBytes(url: string): Promise<Buffer> {
   throw Object.assign(new Error('too many redirects'), { code: 'DOC_REDIRECTS' });
 }
 
+/** Behind a TLS-terminating proxy the request URL says http; the 402 challenge must name the https address clients really use. */
+export function publicUrl(url: string, forwardedProto?: string): string {
+  const u = new URL(url); const proto = forwardedProto?.split(',')[0]?.trim();
+  if (proto === 'https' || proto === 'http') u.protocol = proto + ':'; else if (!/^(localhost|127\.|\[::1\])/.test(u.hostname)) u.protocol = 'https:';
+  return u.toString();
+}
+
 export async function createWorkerAgentApp(cfg: WorkerAgentConfig) {
   const network = cfg.network ?? CONCORDIUM_TESTNET_CAIP2;
   const asset = cfg.asset ?? 'EUDemo';
@@ -72,12 +81,12 @@ export async function createWorkerAgentApp(cfg: WorkerAgentConfig) {
   const nonces = new NonceStore();
   const fetchBytes = cfg.fetchBytes ?? defaultFetchBytes;
   const app = new Hono();
-  app.get('/health', c => c.json({ ok: true, service: 'qhands-worker-agent', label: 'TEAM reference worker-agent (not a third party)', token: cfg.token, network }));
+  app.get('/health', c => c.json({ ok: true, service: 'qhands-worker-agent', label: cfg.label ?? 'TEAM reference worker-agent (not a third party)', token: cfg.token, network }));
   app.get('/.well-known/qhands-agent.json', c => c.json({ token: cfg.token, payTo: cfg.payTo, network, asset, priceMicro: cfg.priceMicro, service: SERVICE_PATH, attestationEd25519Pk: Buffer.from(cfg.keys.ed25519.publicKey).toString('hex') }));
 
   app.post(SERVICE_PATH, async c => {
     const raw = await c.req.text();
-    const adapter = { getHeader: (n: string) => c.req.header(n), getMethod: () => 'POST', getPath: () => SERVICE_PATH, getUrl: () => c.req.url, getAcceptHeader: () => c.req.header('accept') ?? '', getUserAgent: () => c.req.header('user-agent') ?? '', getBody: () => { try { return JSON.parse(raw); } catch { return undefined; } } };
+    const adapter = { getHeader: (n: string) => c.req.header(n), getMethod: () => 'POST', getPath: () => SERVICE_PATH, getUrl: () => publicUrl(c.req.url, c.req.header('x-forwarded-proto')), getAcceptHeader: () => c.req.header('accept') ?? '', getUserAgent: () => c.req.header('user-agent') ?? '', getBody: () => { try { return JSON.parse(raw); } catch { return undefined; } } };
     const paymentHeader = c.req.header('payment-signature') ?? c.req.header('x-payment');
     // 1. who is paying? Checked before the facilitator is asked to verify or sponsor anything.
     let payer: Awaited<ReturnType<typeof verifyAgentProof>> | undefined;

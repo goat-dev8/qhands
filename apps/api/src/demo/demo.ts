@@ -44,7 +44,7 @@ export class DemoService {
   private autopilots = new Map<string, { stop: () => void }>();
 
   constructor(readonly hands: Hands, readonly team: DemoTeam, private o: DemoOpts = {}) {
-    this.dailyLimit = o.dailyLimit ?? 20;
+    this.dailyLimit = o.dailyLimit ?? Number(process.env.QHANDS_DEMO_PER_DAY ?? 30);
     this.http = new HandsHttp(createApp(hands));
     this.pollMs = o.pollMs ?? 1500;
     this.photoPath = o.photoPath ?? resolve(REPO_ROOT, 'fixtures/proof-photo.png');

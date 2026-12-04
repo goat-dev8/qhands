@@ -26,7 +26,7 @@ async function main() {
   const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, key) });
   // hire_agent on the hosted MCP: 1716 pays other badge-verified agents over x402. Testnet spend guard: price cap and a daily count.
   const owner = await roleAddress('owner');
-  const capPerHire = BigInt(process.env.QHANDS_HOSTED_A2A_MAX_MICRO ?? '200000'), perDay = Number(process.env.QHANDS_HOSTED_A2A_PER_DAY ?? '20');
+  const capPerHire = BigInt(process.env.QHANDS_HOSTED_A2A_MAX_MICRO ?? '200000'), perDay = Number(process.env.QHANDS_HOSTED_A2A_PER_DAY ?? '40');
   const day = { key: '', n: 0 };
   const guardedHire: typeof hireAgent = async (p, i) => {
     const today = new Date().toISOString().slice(0, 10); if (day.key !== today) { day.key = today; day.n = 0; }
@@ -38,7 +38,7 @@ async function main() {
   const payer = { token, fundingAccount: account, fundingSigners: [roleSigner('agent')], ownerAccount: owner, control: { scheme: 'concordium-account' as const, account: owner, signers: [roleSigner('owner')] } };
   const mcp = createMcpHandler({ agent, http, a2a: { payer, hire: guardedHire }, consent: { ownerAccount: owner, ledger } });
   const rest = getRequestListener(built.app.fetch);
-  const x402 = await mountX402({ token, demo: (app, workerOn) => { if (workerOn && process.env.WORKER_TOKEN) mountA2aDemo(app, { payer, hire: guardedHire, ledger, endpoint: `${process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com'}/x402/worker`, workerToken: process.env.WORKER_TOKEN, perDay: Number(process.env.QHANDS_DEMO_A2A_PER_DAY ?? '10'), maxPriceMicro: capPerHire }); } });
+  const x402 = await mountX402({ token, demo: (app, workerOn) => { if (workerOn && process.env.WORKER_TOKEN) mountA2aDemo(app, { payer, hire: guardedHire, ledger, endpoint: `${process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com'}/x402/worker`, workerToken: process.env.WORKER_TOKEN, perDay: Number(process.env.QHANDS_DEMO_A2A_PER_DAY ?? '40'), maxPriceMicro: capPerHire }); } });
   console.log('x402', JSON.stringify(x402.status));
   const x402Listener = getRequestListener(x402.app.fetch);
   const server = createServer((req, res) => { if (req.url?.startsWith('/mcp')) void mcp.handler(req, res); else if (req.url?.startsWith('/x402/')) void x402Listener(req, res); else void rest(req, res); });

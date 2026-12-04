@@ -10,6 +10,7 @@ import { short } from '../lib/format';
 import { WalletRun } from '../components/WalletRun';
 import { WALLET_RUN } from '../lib/walletRun';
 import { PolicyTxs } from '../components/PolicyTxs';
+import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
 export default function Proof() {
   const { taskId = '' } = useParams();
@@ -33,6 +34,7 @@ export default function Proof() {
             {fields && <RingsFacts f={fields} />}
           </div>
         </Card>
+        <p className="text-xs text-muted">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
         {taskId === WALLET_RUN.taskId && <WalletRun compact />}
         <div className="grid gap-5 lg:grid-cols-2">
         <Card>

@@ -2,7 +2,7 @@
 
 Names and locations only. No key, secret or seed value appears in this repository, in this file, or in any log. "Hosted" means the testnet deployment described in `HOSTING.md`.
 
-Claim: **no single service, key or pair of keys can move a wage.** An escrow account is a 4-key, threshold-3 account. The agent key and the worker key are held by the agent and the worker; the two verifier keys are held only by the verifier service. Three signatures from three different holders are needed.
+Claim: **The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.** On testnet the team holds 3 of the 4 keys (the agent key and both verifier keys), and the recorded transaction E4b shows that agent + worker + one verifier key can move a wage at protocol level. An escrow account is a 4-key, threshold-3 account. The agent key and the worker key are held by the agent and the worker; the two verifier keys are held only by the verifier service. Three signatures from three different holders are needed.
 
 | Key / secret | Local (development) | Hosted | What it can do | What it cannot do | Rotation |
 |---|---|---|---|---|---|
@@ -22,7 +22,7 @@ Claim: **no single service, key or pair of keys can move a wage.** An escrow acc
 | Verifier HMAC secret | Env | `qhands-verifier` and `qhands-api` env `VERIFIER_HMAC_SECRET` | Authenticates API-to-verifier calls | Does not sign anything | Change both envs |
 | Verifier KEK (`VERIFIER_KEK`) | Env | `qhands-verifier` env | Decrypts the verifier's own encrypted per-task key file | Not present in the API | Re-encrypt the key file with a new KEK |
 | State KEK (`STATE_KEK`) | Env | `qhands-api` env, and the verifier's own KEK | Decrypts the encrypted state snapshot in Postgres (`qh_state`) | Does not sign anything | Re-encrypt snapshot, new KEK |
-| Signed proof / Q-Seal / history keys (Ed25519 + ML-DSA-65, SLH-DSA) | Local key files | Restored encrypted from Postgres into the API | Sign QHands proofs, Q-Seals and daily roots | Cannot move funds. PQ is a roadmap second witness | Rotate keys: old signatures stay valid for their dates |
+| Signed proof / Q-Seal / history keys (Ed25519 + ML-DSA-65, SLH-DSA) | Local key files | Restored encrypted from Postgres into the API | Sign QHands proofs, Q-Seals and daily roots | Cannot move funds. ML-DSA-65 signs every hire request and receipt next to Ed25519; on-chain PQ attestation is roadmap | Rotate keys: old signatures stay valid for their dates |
 | Arbiter secret (`HANDS_ARBITER_SECRET`) | Env or random per start | API env | Opens `/admin/sweep` and `/history/:date/close` | Cannot sign a release | Change env |
 | Render / Vercel / GitHub tokens | The owner's machine only | Never in any service | Deploy and administer hosting | Not in the repo | Revoke in the provider console |
 

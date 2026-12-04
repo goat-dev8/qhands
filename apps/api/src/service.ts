@@ -686,9 +686,9 @@ export class Hands {
         txs: { deploy: link(t.deployTx), fund: link(t.fundTx), attest: link(t.attestTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) } },
       errors, humanOverrides: overrides, rejectReason: t.rejectReason,
       timestamps: { created: t.createdAt, proofSubmitted: t.proofSubmittedAt, updated: t.updatedAt },
-      retention: { minimumMonths: 6, note: 'QHands keeps this record for at least six months after the task closes. On the free testnet deployment the database expires on 2027-01-03; export the record if you need it longer.' },
+      retention: { testnetRetentionUntil: '2027-01-03', productionTargetMonths: 6, note: 'On this free testnet deployment records are kept only until the free database expires on 2027-01-03 (a few weeks, not six months); export the record if you need it. A production deployment would keep records for at least six months after a task closes (paid database and exports).' },
       qSealIds: this.book.sealsForTask(t.id).map(j => sealId(JSON.parse(j) as QSeal)),
-      personalData: 'None. The record holds ids, hashes and transaction references. The photo and the worker identity documents are not stored here.',
+      personalData: 'No names, contact data, identity documents or photos. The record does hold pseudonymous data that GDPR can still treat as personal data: the worker account address, the task place and coordinates, and timestamps. On testnet these are team test accounts.',
       lawfulRouteToOwner: 'QHands cannot unmask anyone. The registry owner account above is the on-chain owner of the agent. A lawful route to the person or company behind that account is: the owner account, then the identity provider that issued its Concordium credential, then a court order served through the Privacy Guardians. QHands holds no identity data and takes no part in unmasking.',
     };
   }

@@ -362,7 +362,7 @@ describe('R44/R21: Art. 12 record and PQ off', () => {
     expect(rec.payment.amountMicro).toBe('1500000'); expect(rec.payment.recipient).toBe(ADDR.worker);
     expect(rec.payment.txs.release.hash).toMatch(/^[0-9a-f]{64}$/); expect(rec.payment.txs.fund.hash).toBeTruthy();
     expect(rec.decisions.length).toBeGreaterThan(3); expect(rec.timestamps.created).toBeTruthy();
-    expect(rec.retention.minimumMonths).toBeGreaterThanOrEqual(6);
+    expect(rec.retention.testnetRetentionUntil).toBe('2027-01-03'); expect(rec.retention.productionTargetMonths).toBe(6);
     expect(Array.isArray(rec.qSealIds)).toBe(true); expect(rec.qSealIds.length).toBeGreaterThan(0);
     expect(rec.lawfulRouteToOwner).toMatch(/Privacy Guardians/); expect(rec.lawfulRouteToOwner).toMatch(/cannot unmask anyone/);
     const s = JSON.stringify(rec);

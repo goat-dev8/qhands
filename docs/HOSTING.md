@@ -28,7 +28,7 @@ The seed is never uploaded. Roles are passed as `QHANDS_CRED_KEY_<n>` (signing k
 - Render free web services sleep after 15 minutes idle; the first request after that can take about a minute. The API client retries the factory for that reason.
 - Render free services have no persistent disk. The API and the verifier keep their state files in Postgres (`qh_state`): the SQLite task book, the proof and history keys, the sponsor ledger, the verifier's encrypted key file and its first-decision record. Each file is encrypted with AES-256-GCM (key from the environment, the file name as associated data), written only when it changed, restored before the service starts. This is a snapshot store for one running instance, flushed within seconds of a change and on shutdown; it is not a multi-writer database.
 - **The free Postgres expires on 2027-01-03 (Render shows `expiresAt 2027-01-03T01:13Z`).** After that date the hosted state is gone and the services must be recreated. Recorded evidence, proofs you saved, and every on-chain transaction stay valid.
-- `/demo/run` is limited to 20 runs a day (counted in the task book, so it survives sleeps).
+- `/demo/run` is limited to 30 runs a day (`QHANDS_DEMO_PER_DAY`; each run uses one escrow credential slot) (counted in the task book, so it survives sleeps).
 
 ## Operating it
 

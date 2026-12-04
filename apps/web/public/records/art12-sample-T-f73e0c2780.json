@@ -20,7 +20,10 @@
     "registryToken": "1716",
     "agentAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
     "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
-    "note": "TEAM DEMO agent run by the QHands team."
+    "note": "TEAM DEMO agent run by the QHands team.",
+    "client": null,
+    "model": null,
+    "modelNote": "Declared by the calling software when it created the task; QHands cannot verify it. Null here: the no-wallet demo does not declare a model."
   },
   "givenBy": {
     "instruction": "the agent posted this task through the QHands API or MCP server",
@@ -145,10 +148,11 @@
     "updated": "2026-12-04T20:30:33.262Z"
   },
   "retention": {
-    "minimumMonths": 6,
-    "note": "QHands keeps this record for at least six months after the task closes. On the free testnet deployment the database expires on 2027-01-03; export the record if you need it longer."
+    "testnetRetentionUntil": "2027-01-03",
+    "productionTargetMonths": 6,
+    "note": "On this free testnet deployment records are kept only until the free database expires on 2027-01-03 (a few weeks, not six months); export the record if you need it. A production deployment would keep records for at least six months after a task closes (paid database and exports)."
   },
-  "personalData": "None. The record holds ids, hashes and transaction references. The photo and any identity documents are not stored here.",
+  "personalData": "No names, contact data, identity documents or photos. The record does hold pseudonymous data that GDPR can still treat as personal data: the worker account address, the task place and coordinates, and timestamps. On testnet these are team test accounts.",
   "lawfulRouteToOwner": "QHands cannot unmask anyone. The registry owner account above is the on-chain owner of the agent. A lawful route to the person or company behind that account is: the owner account, then the identity provider that issued its Concordium credential, then a court order served through the Privacy Guardians. QHands holds no identity data and takes no part in unmasking.",
   "liveProofPage": "https://qhands.vercel.app/proof/T-f73e0c2780"
 }

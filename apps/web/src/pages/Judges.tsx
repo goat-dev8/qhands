@@ -5,6 +5,8 @@ import { EvidenceSchema } from '../lib/types';
 import { plainCopy } from '../lib/copy';
 import { Card, Check, ErrorBox, Sk, Source, Tag, TxLink, SectionTitle } from '../components/ui';
 import { WalletRun } from '../components/WalletRun';
+import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
+import { RecordedA2a } from '../components/RecordedA2a';
 
 /** Parses the generated markdown table from the README, so this page shows exactly what the README says. */
 export function parseProvenTable(md: string): { head: string[]; rows: string[][] } | null {
@@ -57,6 +59,7 @@ export default function Judges() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p></div>
       <WalletRun />
+      <RecordedA2a heading="Agent-to-agent payments and the consent anchor" />
       <Card>
         <SectionTitle>The checklist</SectionTitle>
         <ol className="space-y-3">{steps.map(([t, to, d], i) => (
@@ -80,15 +83,15 @@ export default function Judges() {
         <SectionTitle aside={<Tag kind="testnet">Testnet · free tier · may cold-start</Tag>}>Hosting and what each service can do</SectionTitle>
         <ul className="space-y-2 text-sm">
           <li><strong>Services.</strong> This site is static on Vercel and proxies <span className="hash">/api</span> to three Render free services: the API with the MCP endpoint (<span className="hash">qhands-api</span>), the verifier (<span className="hash">qhands-verifier</span>, its own keys) and the escrow factory (<span className="hash">qhands-factory</span>). They sleep when idle, so the first request after a pause can take about a minute.</li>
-          <li><strong>Limits.</strong> The public demo runs at most 20 times a day. The factory creates at most 40 escrows a day and uses credential indexes only up to 180 of 200.</li>
+          <li><strong>Limits.</strong> The public demo runs at most 30 times a day (each run uses one of the escrow credential slots of the team identity); the agent-to-agent demo at most 40. The factory creates at most 40 escrows a day and uses credential indexes only up to 180 of 200.</li>
           <li><strong>State.</strong> Task book, signing and history keys and rate limits live in a free Render Postgres, encrypted per file. <strong>That free database expires on 2027-01-03</strong>; after that date the hosted demo loses its state and has to be recreated. Recorded evidence and on-chain transactions stay valid.</li>
           <li><strong>Where the secrets are.</strong> The seed is never uploaded. The API holds role keys only. The verifier holds its own three keys in a separate service. Identity secrets (inputs for deploying a credential) sit on one isolated testnet service, the factory: <strong>a leak allows creating testnet accounts on that identity, not moving funds.</strong> The factory has one endpoint, accepts only HMAC-signed requests from the API (60 s window, each nonce once), and never signs or sends a transaction.</li>
         </ul>
       </Card>
       <Card>
         <SectionTitle aside={<Tag kind="neutral">roadmap</Tag>}>Who can move the wage</SectionTitle>
-        <p className="text-sm">The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.</p>
-        <p className="mt-2 text-sm text-muted">Roadmap: a hybrid ML-DSA / SLH-DSA second-witness module is built and tested; it is not part of hire, accept or release. See <a className="underline" href="/roadmap">/roadmap</a>.</p>
+        <p className="text-sm">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
+        <p className="mt-2 text-sm text-muted">Post-quantum signing, exactly: Live today: every hire request and every proof receipt is signed with Ed25519 and ML-DSA-65 together (checked in your browser; the ML-DSA key hash is on chain in the agent's registry metadata). Roadmap: anchoring through Concordium's PQC Attestation Layer when it ships (January 2027 on Concordium's roadmap). The chain itself does not check post-quantum signatures: account signatures on Concordium are Ed25519 today, so we never claim anything is quantum-safe on chain. See <a className="underline" href="/roadmap">/roadmap</a>.</p>
       </Card>
       <Card>
         <SectionTitle aside={<Tag kind="neutral">testnet</Tag>}>Run the agent side yourself</SectionTitle>
