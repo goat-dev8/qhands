@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { VerifierRefusal } from '@qhands/chain';
-import { KeyStore, VerifierCore, type V1Port, revealedResidence, holderCredId, canonicalJson, issueRequestMac, checkRequestMac, V1_REQUEST_TTL_MS } from '../src/index.js';
+import { VerifiablePresentationV1 } from '@concordium/web-sdk';
+const { revealRequestedStatements } = VerifiablePresentationV1 as any;
+import { KeyStore, VerifierCore, type V1Port, revealedResidence, holderCredId, credentialValidToMs, canonicalJson, issueRequestMac, checkRequestMac, V1_REQUEST_TTL_MS } from '../src/index.js';
 import { FakeChain, fakeChainView, ADDR } from '../../api/test/fake-chain.js';
 import { FakePolicy } from '../../api/test/fake-policy.js';
 
@@ -106,8 +108,8 @@ describe('recordFromPresentation (V1 path, port faked: the live run is in eviden
     expect(await code(core.createV1Request({ workerAccount: ADDR.worker }))).toBe('v1_unavailable');
   });
   it('extractors read the revealed country and the credential id from a presentation JSON', () => {
-    const pj = { verifiableCredential: [{ credentialSubject: { id: 'did:ccd:testnet:cred:' + 'ab'.repeat(48), statement: [{ type: 'AttributeInRange', attributeTag: 'dob' }, { type: 'RevealAttribute', attributeTag: 'countryOfResidence' }] }, proof: { proofValue: [{}, { attribute: 'DK' }] } }] };
-    expect(revealedResidence(pj)).toBe('DK'); expect(holderCredId(pj)).toBe('ab'.repeat(48)); expect(revealedResidence({})).toBeNull();
+    const pj = { verifiableCredential: [{ credentialSubject: { id: 'did:ccd:testnet:cred:' + 'ab'.repeat(48), statement: [{ type: 'AttributeInRange', attributeTag: 'dob' }, ...revealRequestedStatements([{ type: 'RevealAttribute', attributeTag: 'countryOfResidence' }], { countryOfResidence: 'DK' })] }, validUntil: '2027-06-01T00:00:00Z' }] };
+    expect(revealedResidence(pj)).toBe('DK'); expect(credentialValidToMs(pj)).toBe(Date.parse('2027-06-01T00:00:00Z')); expect(revealedResidence({ verifiableCredential: [{ credentialSubject: { statement: [{ type: 'AttributeValue', attributeTag: 'countryOfResidence', attributeValue: 'DK ' }] } }] })).toBeNull(); expect(holderCredId(pj)).toBe('ab'.repeat(48)); expect(revealedResidence({})).toBeNull();
   });
 });
 

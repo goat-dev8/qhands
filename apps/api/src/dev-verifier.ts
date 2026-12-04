@@ -15,6 +15,6 @@ export class DevVerifier implements WorkerVerifier {
   async verify(workerAccount: string): Promise<WorkerCheck> {
     const label = 'TEAM DEMO account for the no-wallet demo (not identity verification)';
     if (this.allowed === 'any' || this.allowed.has(workerAccount)) return { ok: true, level: 'DEV', label };
-    return { ok: false, level: 'DEV', label, reason: 'account is not on the DEV worker allow-list' };
+    return { ok: false, level: 'DEV', label, reason: 'not a TEAM DEMO account' };
   }
 }

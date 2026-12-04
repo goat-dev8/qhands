@@ -98,7 +98,7 @@ describe('discovery', () => {
 });
 
 describe('worker gate (DEV verifier)', () => {
-  it('a worker off the DEV allow-list cannot accept', async () => {
+  it('a non-demo worker without a record cannot accept', async () => {
     const { task } = await r.hire(); const k = newEdKey();
     expect(await code(r.http.post(`/tasks/${task.id}/accept`, { workerAccount: ADDR.escrows[0], workerPublicKey: k.publicKey }))).toBe('worker_not_verified');
   });

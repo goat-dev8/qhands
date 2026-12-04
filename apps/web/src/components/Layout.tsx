@@ -30,7 +30,7 @@ const TestnetTags = () => (
 );
 const Fine = () => (
   <p className="text-[13px] leading-relaxed text-muted">
-    Concordium <strong className="text-ink">testnet</strong> only. No mainnet, no real funds. Hosted on free plans (testnet · free tier · may cold-start: the first request after a pause can take about a minute). Accounts marked <strong className="text-ink">TEAM DEMO</strong> are run by the team. Worker verification is a <strong className="text-ink">DEV allow-list</strong> until Verify &amp; Access V1 is wired (M3).
+    Concordium <strong className="text-ink">testnet</strong> only. No mainnet, no real funds. Hosted on free plans (testnet · free tier · may cold-start: the first request after a pause can take about a minute). Accounts marked <strong className="text-ink">TEAM DEMO</strong> are run by the team. Workers verify with <strong className="text-ink">Concordium Verify &amp; Access</strong>; TEAM DEMO accounts are not identity verification.
     {' '}<Link className="underline" to="/judges">What is real / what is test</Link>
   </p>
 );

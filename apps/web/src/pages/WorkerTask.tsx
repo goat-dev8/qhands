@@ -107,7 +107,7 @@ export default function WorkerTask() {
           {!account ? <p className="mt-3"><Link className={linkBtn('ink')} to="/w/me">Set your payout account first</Link></p>
             : <><p className="mt-2 text-sm">Paid to <a className="hash underline" href={EXPLORER_ACCOUNT(account)} target="_blank" rel="noreferrer">{short(account, 8, 6)} ↗</a></p>
               <Btn tone="primary" className="mt-3 w-full" busy={accept.isPending} onClick={() => accept.mutate()}>Accept this task</Btn></>}
-          {accept.isError && <div className="mt-3"><ErrorBox>{plain(accept.error)}{accept.error instanceof ApiError && accept.error.body.error === 'worker_not_verified' ? ' Worker verification is a DEV allow-list in this build; use the TEAM DEMO worker account on the account page.' : ''}</ErrorBox></div>}
+          {accept.isError && <div className="mt-3"><ErrorBox>{plain(accept.error)}{accept.error instanceof ApiError && accept.error.body.error === 'worker_not_verified' ? ' Verify with Concordium Verify & Access on your worker page (/w/me) first, or use the TEAM DEMO worker account for the no-wallet demo.' : ''}</ErrorBox></div>}
         </Card>
       )}
       {t.status !== 'posted' && !mine && <ErrorBox>This task was accepted on another device or browser, so this browser has no key for it.</ErrorBox>}
