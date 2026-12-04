@@ -44,6 +44,9 @@ async function main() {
   const server = createServer((req, res) => { if (req.url?.startsWith('/mcp')) void mcp.handler(req, res); else if (req.url?.startsWith('/x402/')) void x402Listener(req, res); else void rest(req, res); });
   await new Promise<void>(r => server.listen(port, process.env.HOST ?? '0.0.0.0', r));
   console.log(`qhands-api listening on :${port} (testnet, free tier; REST + /mcp)`);
+  // time rules (no-show refund after deadline + 24 h, auto-release after an agent stays silent) open their signature requests without anyone calling /admin/sweep
+  const sweep = setInterval(() => { void built.hands.sweepTimeouts().then(o => { if (o.length) console.log('sweep opened', JSON.stringify(o)); }).catch(e => console.error('sweep failed', safeErr(e))); }, Number(process.env.QHANDS_SWEEP_MS ?? 10 * 60_000));
+  sweep.unref?.();
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { void (async () => { await mcp.close(); await built.state?.sync.stop(); process.exit(0); })(); });
 }
 main().catch(e => { console.error(safeErr(e)); process.exit(2); });

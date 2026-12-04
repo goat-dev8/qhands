@@ -13,6 +13,8 @@ import { resolve } from 'node:path';
 import { REPO_ROOT, getClient, roleAddress, roleSigner, roleSigningKeyHex, signDigestHex, safeErr, REGISTRY, readAgent, tokenAddress, accountSignerFrom, checkBadge, accountExists, EXPLORER_TX } from '@qhands/chain';
 
 const send = process.argv.includes('--send');
+// default: QHands agent 1716 (owner + agentPay roles). SET_WALLET_TOKEN=1722 SET_WALLET_OWNER_ROLE=workerAgentOwner SET_WALLET_PAY_ROLE=workerAgentPay does the same for the team worker-agent.
+const OWNER_ROLE = (process.env.SET_WALLET_OWNER_ROLE ?? 'owner') as 'owner', PAY_ROLE = (process.env.SET_WALLET_PAY_ROLE ?? 'agentPay') as 'agentPay';
 const MCP = 'https://agent-registry-mcp.concordium.com/mcp';
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 async function mcp(tool: string, args: Record<string, unknown>): Promise<any> {
@@ -28,11 +30,11 @@ const u64 = (n: bigint) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(n); r
 
 try {
   const dep = JSON.parse(readFileSync(resolve(REPO_ROOT, 'config/deployment.json'), 'utf8'));
-  const token: string = dep.agentToken; if (!token) throw new Error('no agentToken in config/deployment.json');
-  const owner = await roleAddress('owner'), wallet = await roleAddress('agentPay');
+  const token: string = process.env.SET_WALLET_TOKEN ?? dep.agentToken; if (!token) throw new Error('no agentToken in config/deployment.json');
+  const owner = await roleAddress(OWNER_ROLE), wallet = await roleAddress(PAY_ROLE);
   if (!(await accountExists(wallet))) throw new Error('the agentPay account does not exist yet: run scripts/setup-accounts.ts');
   const before = await readAgent(token); if (!before.ok || !before.value) throw new Error('cannot read the agent from the registry');
-  if (before.value.ownerAccount !== owner) throw new Error('the registry owner of the token is not the gowe owner role');
+  if (before.value.ownerAccount !== owner) throw new Error('the registry owner of the token is not the configured owner role');
   console.log(JSON.stringify({ mode: send ? 'SEND (dry-run first)' : 'DRY-RUN ONLY', token, owner, newWallet: wallet, walletBefore: before.value.agentWallet }));
 
   const deadlineMs = BigInt(Date.now() + 30 * 60_000);
@@ -44,7 +46,7 @@ try {
     u64(BigInt(conv.wallet_set_nonce)), u64(deadlineMs), u64(REGISTRY.index), u64(REGISTRY.subindex), Buffer.from(genesis, 'hex'),
   ]);
   if (local.length !== 162 || local.toString('hex') !== conv.bytes_hex) throw new Error('canonical message rebuilt locally differs from the registry MCP: refusing to sign');
-  const sig = await signDigestHex(local.toString('hex'), roleSigningKeyHex('agentPay'));
+  const sig = await signDigestHex(local.toString('hex'), roleSigningKeyHex(PAY_ROLE));
   const sigMap = Buffer.concat([Buffer.from([1, 0, 1, 0, 0]), Buffer.from(sig, 'hex')]); // AccountSignatures { 0: { 0: Ed25519 } }
   const lenPrefix = Buffer.alloc(4); lenPrefix.writeUInt32LE(sigMap.length);
   const param = Buffer.concat([Buffer.from([8]), u64(BigInt(token)), Buffer.from(sdk.AccountAddress.fromBase58(wallet).decodedAddress), u64(deadlineMs), lenPrefix, sigMap]);
@@ -62,7 +64,7 @@ try {
   const nonce = await c.getNextAccountNonce(sdk.AccountAddress.fromBase58(owner));
   const tx = sdk.Transaction.updateContract({ amount: sdk.CcdAmount.zero(), address: contract, receiveName: method, message: parameter }, energy)
     .addMetadata({ sender: sdk.AccountAddress.fromBase58(owner), nonce: nonce.nonce, expiry: sdk.TransactionExpiry.futureMinutes(10) }).build();
-  const h = await c.sendTransaction(sdk.Transaction.finalize(await sdk.Transaction.sign(tx as any, accountSignerFrom([roleSigner('owner')])) as any));
+  const h = await c.sendTransaction(sdk.Transaction.finalize(await sdk.Transaction.sign(tx as any, accountSignerFrom([roleSigner(OWNER_ROLE)])) as any));
   await c.waitForTransactionFinalization(h, 180_000);
   const sum: any = ((await c.getBlockItemStatus(h)) as any).outcome?.summary ?? {};
   if (sum.rejectReason) throw new Error('setAgentWallet rejected on chain: ' + JSON.stringify(sum.rejectReason, (_k, v) => typeof v === 'bigint' ? String(v) : v).slice(0, 200));
@@ -74,7 +76,7 @@ try {
   let mcpWallet: string | null = null; try { mcpWallet = (await mcp('get_agent_wallet', { token_id: token })).agent_wallet ?? null; } catch { /* convenience only */ }
   const badge = await (async () => { for (let i = 0; i < 5; i++) { const b = await checkBadge(token); if (b.state !== 'unknown') return b; await sleep(2000 * 2 ** i); } return checkBadge(token); })();
   let hosted: unknown = null; try { hosted = await mcp('check_badge', { id: tokenAddress(token) }); } catch (e) { hosted = { unknown: safeErr(e) }; }
-  const file = resolve(REPO_ROOT, `evidence/set-agent-wallet-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  const file = resolve(REPO_ROOT, `evidence/set-agent-wallet-${token}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
   writeFileSync(file, JSON.stringify({ network: 'concordium-testnet', token, txHash, explorer: EXPLORER_TX(txHash), owner, paymentWallet: wallet, walletBefore: before.value.agentWallet, walletAfterChain: av?.agentWallet ?? null, walletAfterRegistryMcp: mcpWallet, walletOk,
     badgeAuthority: { state: badge.state, reason: badge.reason }, badgeConvenience: hosted }, null, 1));
   console.log(JSON.stringify({ txHash, walletOk, walletAfter: av?.agentWallet, badge: badge.state, badgeReason: badge.reason, evidence: file }, null, 1));

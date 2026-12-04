@@ -38,7 +38,7 @@ export type HireAgentResult =
   | { status: 'consent_required'; question: ConsentQuestion; questionHash: string; anchorDataHex: string; capMicro: string; howTo: string }
   | { status: 'refused'; stage: string; code: string; reason: string; retry?: boolean };
 
-export interface WorkerChecks { token: string; badge: BadgeReport; cardSha256: string; cardPayTo: string; ownerAccount: string; pqKeyHashOnChain: string | null }
+export interface WorkerChecks { token: string; badge: BadgeReport; cardSha256: string; cardPayTo: string; /** the payment wallet the CIS-8004 registry binds to the token (agentWallet) */ registryWallet: string; ownerAccount: string; pqKeyHashOnChain: string | null }
 export interface PaymentFacts { tx: string; explorer: string; payer: string; payTo: string; amountMicro: string; asset: string; memo: string; readback: TransferReadback }
 export interface AttestationFacts { signatureOk: boolean; ed25519: boolean; mldsa65: boolean; pqKeyMatchesChain: boolean | null }
 
@@ -92,7 +92,11 @@ export async function hireAgent(payer: PayerAgent, i: HireAgentInput): Promise<H
   const card = JSON.parse(cardRes.body.toString('utf8'));
   const cardPayTo: string | undefined = card?.payment?.payTo;
   if (!cardPayTo) return refuse('worker_card', 'no_payment_wallet', 'the worker card does not name a payment wallet');
-  const worker: WorkerChecks = { token: i.workerToken, badge, cardSha256: cardSha, cardPayTo, ownerAccount: ag.value.ownerAccount, pqKeyHashOnChain: badge.pqKeyHash };
+  // custody check: money goes only to the payment wallet the REGISTRY binds to the token, and the card must name that same wallet
+  const registryWallet: string | undefined = (ag.value as { agentWallet?: string | null }).agentWallet ?? undefined;
+  if (!registryWallet) return refuse('worker_card', 'no_registry_wallet', `the registry names no payment wallet (agentWallet) for token ${i.workerToken}`);
+  if (cardPayTo !== registryWallet) return refuse('worker_card', 'card_payto_not_registry_wallet', `the card asks to be paid at ${cardPayTo}, the registry binds ${registryWallet} to token ${i.workerToken}`);
+  const worker: WorkerChecks = { token: i.workerToken, badge, cardSha256: cardSha, cardPayTo, registryWallet, ownerAccount: ag.value.ownerAccount, pqKeyHashOnChain: badge.pqKeyHash };
 
   // 2. the 402 challenge
   const url = i.endpoint.replace(/\/$/, '') + SERVICE_PATH;
@@ -108,6 +112,7 @@ export async function hireAgent(payer: PayerAgent, i: HireAgentInput): Promise<H
   const opt: any = pr.accepts?.[0];
   if (!opt || pr.accepts.length !== 1) return refuse('challenge', 'unexpected_options', 'expected exactly one payment option');
   if (opt.payTo !== cardPayTo) return refuse('challenge', 'payto_differs_from_card', `the 402 asks for ${opt.payTo}, the badge-verified card names ${cardPayTo}`);
+  if (opt.payTo !== registryWallet) return refuse('challenge', 'payto_not_registry_wallet', `the 402 asks for ${opt.payTo}, the registry binds ${registryWallet} to token ${i.workerToken}`);
   if (opt.network !== CONCORDIUM_TESTNET_CAIP2) return refuse('challenge', 'wrong_network', 'the payment network is not Concordium testnet: ' + opt.network);
   if (opt.asset !== 'EUDemo') return refuse('challenge', 'wrong_asset', 'the payment asset is ' + opt.asset);
   if (!/^\d+$/.test(String(opt.amount)) || BigInt(opt.amount) > i.maxPriceMicro) return refuse('challenge', 'over_max_price', `price ${opt.amount} is above the allowed maximum ${i.maxPriceMicro}`);

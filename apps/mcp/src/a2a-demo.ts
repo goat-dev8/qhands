@@ -11,7 +11,7 @@ type Job = { id: string; state: 'running' | 'done' | 'failed'; startedAt: string
 const DEFAULT_DOC = 'https://qhands.vercel.app/.well-known/agent-card.json';
 const STEPS: Array<[string, string]> = [
   ['badge', 'Agent 1716 reads the worker agent\'s Concordium badge (finalized registry read) and its card'],
-  ['402', 'The worker answers HTTP 402: price, payTo wallet, task memo'],
+  ['402', 'The worker answers HTTP 402: price, payTo wallet, task memo. Pay only if payTo equals the payment wallet the registry binds to the worker'],
   ['pay', 'x402 payment settles on testnet (EUDemo, fee sponsored)'],
   ['readback', 'The transfer and its QHX1 memo are read back from the chain'],
   ['result', 'The worker returns a result signed with its Ed25519 and ML-DSA-65 keys; the signature is checked'],
@@ -52,8 +52,8 @@ export function mountA2aDemo(app: Hono, o: { payer: Payer; hire: HireFn; endpoin
         if (!sha) sha = createHash('sha256').update(await (o.fetchDoc ?? defaultFetch)(url)).digest('hex');
         const r = await o.hire(o.payer, { endpoint: o.endpoint, workerToken: o.workerToken, task: { url, expectedSha256: sha }, maxPriceMicro: o.maxPriceMicro, deadline: new Date(Date.now() + 10 * 60_000).toISOString(), consentLedger: o.ledger });
         if (r.status === 'paid') {
-          mark('badge', 'done', `badge ${r.worker.badge.state}, card sha256 ${r.worker.cardSha256.slice(0, 16)}…`);
-          mark('402', 'done', `pay ${r.payment.amountMicro} micro ${r.payment.asset} to ${r.payment.payTo}`);
+          mark('badge', 'done', `badge ${r.worker.badge.state}, card sha256 ${r.worker.cardSha256.slice(0, 16)}…; registry payment wallet ${r.worker.registryWallet ?? '?'}`);
+          mark('402', 'done', `pay ${r.payment.amountMicro} micro ${r.payment.asset} to ${r.payment.payTo}${r.worker.registryWallet ? (r.worker.registryWallet === r.payment.payTo ? ' = the registry payment wallet (checked)' : ' (NOT the registry wallet)') : ''}`);
           mark('pay', 'done', `EUDemo moved from ${r.payment.payer.slice(0, 8)}… to ${r.payment.payTo.slice(0, 8)}…`, { hash: r.payment.tx, explorer: r.payment.explorer });
           mark('readback', r.payment.readback.ok ? 'done' : 'failed', `memo ${r.payment.memo.slice(0, 22)}…`);
           mark('result', r.attestation.signatureOk ? 'done' : 'failed', `signature valid: ${r.attestation.signatureOk}; Ed25519 ${r.attestation.ed25519}; ML-DSA-65 ${r.attestation.mldsa65}`);
