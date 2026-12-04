@@ -1,0 +1,28 @@
+# G10: keeps the free Render services awake for judging, 9-12 Dec 2026 (UTC). Read-only GETs on public health endpoints; no secrets.
+name: keep-warm
+on:
+  schedule:
+    - cron: '*/10 * 9-12 12 *'
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ping
+        run: |
+          [ "$(date -u +%Y)" = "2026" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || { echo "outside the 2026 window"; exit 0; }
+          fail=0
+          for u in \
+            https://qhands-api.onrender.com/health \
+            https://qhands-api.onrender.com/x402/status \
+            https://qhands-verifier.onrender.com/health \
+            https://qhands-factory.onrender.com/health \
+            https://qhands-grpc-relay.onrender.com/health \
+            https://qhands-wallet-gateway.onrender.com/health \
+            https://qhands.vercel.app/ ; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$u" || echo 000)
+            echo "$code $u"; [ "$code" = "200" ] || fail=1
+          done
+          exit $fail
