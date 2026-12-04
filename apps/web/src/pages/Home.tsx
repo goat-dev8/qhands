@@ -1,4 +1,3 @@
-import { type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -8,10 +7,9 @@ import { z } from 'zod';
 import { RECORDED_FILE, RECORDED_RUN as R } from '../lib/recorded';
 import { eudemo } from '../lib/format';
 import { Sk, Source, TxLink, linkBtn } from '../components/ui';
-import { HeroFigure } from '../components/HeroFigure';
+import { HeroQuorum } from '../components/HeroQuorum';
 import { useLatest } from '../lib/live';
 import { Story } from '../components/Story';
-import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
 const recordedTask: Task = {
   id: R.taskId, status: 'released', agentToken: R.agentToken, agentAccount: '', ownerAccount: R.owner, question: R.question, place: R.place, radiusM: 300, wageMicro: R.wageMicro, wage: '1.000000 EUDemo (test wage token)',
@@ -73,12 +71,9 @@ function LiveSplit() {
 }
 
 
-function Cta({ to, primary, children, note }: { to: string; primary?: boolean; children: ReactNode; note: string }) {
-  return <div className="flex flex-col gap-1.5"><Link to={to} className={linkBtn(primary ? 'primary' : 'quiet')}>{children}</Link><span className="pl-5 text-[13px] text-dim">{note}</span></div>;
-}
-const CTAS = <div className="flex flex-wrap gap-x-4 gap-y-3">
-  <Cta to="/try" primary note="Live testnet, team demo accounts">Try it in 30 seconds (no wallet)</Cta>
-  <Cta to="/w/me" note="Connect, verify, take a task, get paid">Real run with your Concordium Wallet</Cta>
+const CTAS = <div className="flex flex-wrap gap-3">
+  <Link to="/try" className={linkBtn('primary')}>Try it in 30 seconds (no wallet)</Link>
+  <Link to="/w/me" className={linkBtn('quiet')}>Real run with your Concordium Wallet</Link>
 </div>;
 
 const PathCard = ({ to, tag, title, body, cta, tone }: { to: string; tag: string; title: string; body: string; cta: string; tone: 'primary' | 'quiet' }) => (
@@ -93,14 +88,17 @@ const PathCard = ({ to, tag, title, body, cta, tone }: { to: string; tag: string
 export default function Home() {
   const gut = 'px-[clamp(18px,3.4vw,48px)]';
   const h1 = <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-    className={`display text-[54px] sm:text-[80px] lg:text-[clamp(72px,7vw,112px)]`}>Give any AI agent <span className="text-signal">hands.</span></motion.h1>;
-  const sub = <p className="max-w-[40ch] text-[19px] font-semibold leading-snug text-muted sm:text-[21px]">You see who's behind the agent. Your wage is locked before you leave.</p>;
-  const plain = <p className="max-w-[52ch] text-[14.5px] leading-snug text-muted">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>;
+    className="display text-[48px] sm:text-[76px] lg:text-[clamp(64px,5.8vw,100px)]">Give any AI agent <span className="text-signal">hands.</span></motion.h1>;
+  const sub = <p className="max-w-[36ch] text-[19px] font-semibold leading-snug text-muted sm:text-[21px]">You see who's behind the agent. Your wage is locked before you leave.</p>;
+  const more = <Link to="/judges" className="text-[15px] font-semibold text-muted underline decoration-signal underline-offset-4 hover:text-ink">Who can move the wage: the full statement →</Link>;
   return (
     <div className={gut}>
-      <section aria-label="QHands" className="grid items-center gap-x-12 gap-y-8 pb-16 pt-6 lg:min-h-[calc(100dvh-76px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pb-10">
-        <div className="flex flex-col items-start gap-6">{h1}{sub}{CTAS}{plain}</div>
-        <HeroFigure className="w-full max-w-[720px] justify-self-center" />
+      <section aria-label="QHands" className="grid items-center gap-x-10 gap-y-6 pb-14 pt-2 lg:min-h-[calc(100dvh-76px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pb-8">
+        <div className="contents lg:flex lg:flex-col lg:items-start lg:gap-7">
+          {h1}
+          <div className="order-3 flex flex-col items-start gap-5 lg:order-none lg:gap-7">{sub}{CTAS}{more}</div>
+        </div>
+        <HeroQuorum className="order-2 mx-auto w-full max-w-[min(820px,calc((100dvh-250px)*0.97))] max-lg:max-w-[640px] lg:order-none" />
       </section>
 
       <Story />

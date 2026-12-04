@@ -78,3 +78,7 @@ a { text-underline-offset: 3px; }
   .stats > * { border-top: 0 !important; border-left: 1px solid var(--color-line); padding: 20px 18px 20px 22px; }
   .stats > *:first-child { border-left: 0; padding-left: 0; }
 }
+
+/* hero quorum figure */
+.qr-t { font-family: var(--font-mono); }
+.qr-d { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; letter-spacing: -0.03em; }

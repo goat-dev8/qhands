@@ -5,9 +5,6 @@ import { MOCK } from '../lib/api';
 import { Tag } from './ui';
 import { Icon, Logo } from './Logo';
 
-/** True on the public free-tier deployment, false when served from this machine. */
-const HOSTED = typeof location !== 'undefined' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-
 const NAV = [['/', 'Home', 'home', ''], ['/try', 'Quick demo', 'run', 'no wallet'], ['/w/me', 'Real run', 'wallet', 'your Concordium Wallet'], ['/w', 'Tasks near you', 'pin', ''], ['/attack', 'Try to break it', 'keys', '']] as const;
 const PROOF = [['/judges', 'For judges', 'judge', ''], ['/roadmap', 'Roadmap', 'road', '']] as const;
 const TABS = [['/', 'Home', 'home'], ['/try', 'Demo', 'run'], ['/w/me', 'Real run', 'wallet'], ['/w', 'Tasks', 'pin'], ['/attack', 'Break it', 'keys']] as const;
@@ -24,13 +21,12 @@ function useProofNav(): Item[] {
 const TestnetTags = () => (
   <>
     <Tag kind="testnet" title="Everything here runs on the Concordium TESTNET. EUDemo is a test token, not money.">Testnet · EUDemo test token</Tag>
-    {HOSTED && <Tag kind="neutral" title="Hosted on free plans: the services sleep when idle, so the first request after a pause can take about a minute.">Testnet · free tier · may cold-start</Tag>}
     {MOCK && <Tag kind="recorded" title="The API is replaced by recorded data">Mock API mode</Tag>}
   </>
 );
 const Fine = () => (
   <p className="text-[13px] leading-relaxed text-muted">
-    Concordium <strong className="text-ink">testnet</strong> only. No mainnet, no real funds. Hosted on free plans (testnet · free tier · may cold-start: the first request after a pause can take about a minute). Accounts marked <strong className="text-ink">TEAM DEMO</strong> are run by the team and are not identity verification. Live today: <strong className="text-ink">Verify &amp; Access</strong> ran once through a real Browser Wallet on a team test account (<Link className="underline" to="/judges">transactions on the judges page</Link>). No outside users yet.
+    Concordium <strong className="text-ink">testnet</strong> only. No mainnet, no real funds. Accounts marked <strong className="text-ink">TEAM DEMO</strong> are run by the team and are not identity verification. Live today: <strong className="text-ink">Verify &amp; Access</strong> ran once through a real Browser Wallet on a team test account (<Link className="underline" to="/judges">transactions on the judges page</Link>). No outside users yet.
     {' '}<Link className="underline" to="/judges">What is real / what is test</Link>
   </p>
 );
