@@ -95,7 +95,7 @@ async function recompute(p: Pending): Promise<string> {
   }
   if (p.kind === 'policy_accept' || p.kind === 'policy_submit_proof') return recomputePolicy(sdk, p.params.call);
   const t = p.params; let d: Uint8Array | undefined;
-  const ops = sdk.Cbor.encode([{ [sdk.TokenOperationType.Transfer]: { amount: sdk.TokenAmount.create(BigInt(t.micro), 6), recipient: sdk.CborAccountAddress.fromAccountAddress(sdk.AccountAddress.fromBase58(t.recipient)) } }]);
+  const ops = sdk.Cbor.encode([{ [sdk.TokenOperationType.Transfer]: { amount: sdk.TokenAmount.create(BigInt(t.micro), 6), recipient: sdk.CborAccountAddress.fromAccountAddress(sdk.AccountAddress.fromBase58(t.recipient)), ...(t.memo ? { memo: sdk.CborMemo.fromString(t.memo) } : {}) } }]);
   const tx = sdk.Transaction.tokenUpdate({ tokenId: sdk.TokenId.fromString('EUDemo'), operations: ops })
     .addMetadata({ sender: sdk.AccountAddress.fromBase58(t.sender), nonce: sdk.SequenceNumber.create(BigInt(t.nonce)), expiry: sdk.TransactionExpiry.fromEpochSeconds(BigInt(t.expirySec)) })
     .addMultiSig(BigInt(t.numSignatures)).addSponsor(sdk.AccountAddress.fromBase58(t.sponsor)).build();
