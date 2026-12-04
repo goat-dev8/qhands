@@ -13,7 +13,7 @@
     "@hono/node-server": "^1.13.0",
     "hono": "^4.6.0"
   },
-  "description": "MCP server: let an AI agent hire a verified human on Concordium (hire_human, task_status, approve, reject, receipt). Testnet.",
+  "description": "MCP server: let an AI agent hire a verified human (hire_human) or another badge-verified agent (hire_agent) on Concordium testnet. Wages are escrowed on chain; the contract decides before release. Testnet only.",
   "license": "MIT",
   "bin": {
     "qhands-mcp": "src/stdio.ts"
@@ -27,5 +27,27 @@
   "publishConfig": {
     "access": "public"
   },
-  "private": false
+  "private": false,
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "concordium",
+    "ai-agents",
+    "x402",
+    "escrow",
+    "testnet"
+  ],
+  "homepage": "https://qhands.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/goat-dev8/qhands.git",
+    "directory": "apps/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/goat-dev8/qhands/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "author": "QHands team"
 }
