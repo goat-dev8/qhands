@@ -1,0 +1,16 @@
+import type { RecordFromPresentationRequest, RecordFromPresentationResult } from '@qhands/chain';
+
+/** What the verifier needs from Verify & Access V1. The real implementation (v1-real.ts) uses the web SDK; tests inject a fake. */
+export interface V1Port {
+  /** Builds and anchors a VerificationRequestV1 (VRA) for the worker onboarding statements: 18+ and revealed country of residence. */
+  createRequest(o: { contextString: string; connectionId: string; nonceHex: string }): Promise<{ requestJson: unknown; vraTx: string }>;
+  /**
+   * Checks the presentation against the anchored request, anchors the audit record (VAA) and returns the facts the verifier may rely on.
+   * `ok:false` when the verifier-side check fails (for example the holder is under 18): then there is no VAA.
+   */
+  audit(o: { requestJson: unknown; presentationJson: unknown }): Promise<
+    | { ok: true; vraTx: string; vaaTx: string; holderAccount: string; residence: string | null; validToMs: number | null; nodeVerified: boolean }
+    | { ok: false; reason: string }
+  >;
+}
+export type { RecordFromPresentationRequest, RecordFromPresentationResult };

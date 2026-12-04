@@ -1,0 +1,93 @@
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { api, plain } from '../lib/api';
+import { EvidenceSchema } from '../lib/types';
+import { Card, Check, ErrorBox, Sk, Source, Tag, TxLink, SectionTitle } from '../components/ui';
+
+/** Parses the generated markdown table from the README, so this page shows exactly what the README says. */
+export function parseProvenTable(md: string): { head: string[]; rows: string[][] } | null {
+  const lines = md.split('\n').filter(l => l.trim().startsWith('|'));
+  if (lines.length < 3) return null;
+  const cells = (l: string) => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  return { head: cells(lines[0]), rows: lines.slice(2).map(cells) };
+}
+const LINK = /\[([^\]]+)\]\((https:\/\/ccdexplorer\.io\/testnet\/transaction\/[0-9a-f]{64})\)/g;
+function Cell({ text }: { text: string }) {
+  const parts: (string | { l: string; h: string })[] = []; let last = 0; let m: RegExpExecArray | null; LINK.lastIndex = 0;
+  const t = text.replace(/<br>/g, '\n');
+  while ((m = LINK.exec(t))) { parts.push(t.slice(last, m.index)); parts.push({ l: m[1], h: m[2].slice(-64) }); last = m.index + m[0].length; }
+  parts.push(t.slice(last));
+  return <>{parts.map((p, i) => (typeof p === 'string' ? <span key={i} className="whitespace-pre-line">{p}</span> : <span key={i} className="mr-2 inline-block"><TxLink hash={p.h} label={p.l} /></span>))}</>;
+}
+
+const REAL = [
+  'Concordium testnet transactions: escrow account creation (4 keys, threshold 3), EUDemo funding and release, daily history-root anchors (QH1R). Hashes link to the explorer.',
+  'The qhands_policy contract deployed on testnet (see the README for its address and the deploy transactions).',
+  'The CIS-8004 registry read for the agent badge (token, owner, card hash, age), read live.',
+  'Node rejections of single keys and pairs (the /attack dry runs ask the real node).',
+  'Signed receipts and encrypted proofs, verified in your browser.',
+];
+const TEST = [
+  'EUDemo is a test wage token. CCD, EUDemo and every account here are testnet. No mainnet, no real funds.',
+  'Worker verification for TEAM DEMO workers is a DEV path with a labelled demo VAA. The Verify & Access V1 path is built in the verifier and has not been run live yet.',
+  'TEAM DEMO accounts (agent, worker, sponsor) are run by the team. There are no outside users yet and none are claimed.',
+  'The Try page and the demo task use a fixed fixture photo and a fixed test place in the loop run; the worker app uses your real camera and location.',
+  'Verifier private keys live in a separate verifier process, encrypted at rest with AES-256-GCM. On the hosted deployment the key-encryption secret is an environment variable of the verifier service and the encrypted key file is stored in Postgres; there is no HSM.',
+  'The agent gate needs a valid registry badge, a signed proof that the caller controls the token. The QHands agent is token 1716 with a valid badge; the integrated loop has run on chain on TEAM DEMO accounts only. There are no outside users.',
+  'Photos are a signal, not a certainty: per-task wage cap and a dispute path exist. No C2PA provenance yet.',
+];
+
+export default function Judges() {
+  const q = useQuery({ queryKey: ['evidence'], retry: 0, queryFn: () => api('/evidence/latest', EvidenceSchema) });
+  const e = q.data; const table = e?.readmeProven ? parseProvenTable(e.readmeProven) : null;
+  const steps: [string, string, React.ReactNode][] = [
+    ['Run the full loop without a wallet', '/try', <>Ten steps with a transaction link each, on labelled TEAM DEMO accounts. </>],
+    ['Try to break the escrow', '/attack', <>Run all live checks: every single key and every pair is rejected by the node, no funds move.</>],
+    ['Open the evidence run', '', e ? <>Newest run <strong className="hash">{e.file}</strong>: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions{e.sponsorCcdSpent ? `, ${e.sponsorCcdSpent} sponsor CCD` : ''}.</> : <>Reading the evidence…</>],
+    ['Check a real receipt in your browser', '/try', <>Run /try, then open its proof page (or any finished task): both signatures, the hash and the on-chain anchor are rechecked in the tab.</>],
+    ['Read the roadmap', '/roadmap', <>Protocol-Level Locks and the post-quantum second witness, both clearly marked as not live.</>],
+    ["Read who's behind an agent", '/w', <>Open a task, tap "Who's behind this agent": badge, owner, card hash, age, all read live.</>],
+  ];
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div><h1 className="font-display text-4xl font-bold sm:text-5xl">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p></div>
+      <Card>
+        <SectionTitle>The checklist</SectionTitle>
+        <ol className="space-y-3">{steps.map(([t, to, d], i) => (
+          <li key={t} className="flex gap-3"><span aria-hidden className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-ink text-xs font-bold">{i + 1}</span>
+            <div>{to ? <Link to={to} className="font-semibold underline">{t}</Link> : <span className="font-semibold">{t}</span>}<p className="text-sm text-muted">{d}</p></div></li>))}</ol>
+      </Card>
+      <Card>
+        <SectionTitle aside={e ? <Source kind="recorded" title="Read from the evidence file on the server; the run happened earlier" /> : undefined}>Evidence</SectionTitle>
+        {q.isLoading && <Sk className="h-40 w-full" />}
+        {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
+        {e && <>
+          <p className="text-sm">Source: <strong className="hash">{e.file}</strong> ({e.network}, started {e.startedAt}). {e.aborted.length > 0 && <>Aborted early runs kept, with real transactions: {e.aborted.join(', ')}.</>}</p>
+          {table ? (
+            <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr>{table.head.map(h => <th key={h} className="border-b border-line py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
+              <tbody>{table.rows.map(r => <tr key={r[0]} className="align-top">{r.map((c, i) => <td key={i} className="border-b border-line py-2 pr-3">{i === 1 ? <Tag kind={c === 'PASS' ? 'pass' : 'fail'}>{c}</Tag> : <Cell text={c} />}</td>)}</tr>)}</tbody></table></div>
+          ) : <ul className="mt-3 space-y-2">{e.probes.map(p => <li key={p.id} className="text-sm"><Tag kind={p.status === 'pass' ? 'pass' : 'fail'}>{p.id} {p.status}</Tag> {p.title} <span className="num text-muted">({p.checks.pass}/{p.checks.total})</span> <span className="ml-1">{p.txs.map(t => <span key={t.hash} className="mr-2"><TxLink hash={t.hash} label={t.hash.slice(0, 10) + '…'} /></span>)}</span></li>)}</ul>}
+          <p className="mt-2 text-xs text-muted">{table ? 'This table is the README "What is proven" block, generated from the evidence file.' : 'README table not available on this server; probes are read from the evidence file directly.'}</p>
+        </>}
+      </Card>
+      <Card>
+        <SectionTitle aside={<Tag kind="testnet">Testnet · free tier · may cold-start</Tag>}>Hosting and what each service can do</SectionTitle>
+        <ul className="space-y-2 text-sm">
+          <li><strong>Services.</strong> This site is static on Vercel and proxies <span className="hash">/api</span> to three Render free services: the API with the MCP endpoint (<span className="hash">qhands-api</span>), the verifier (<span className="hash">qhands-verifier</span>, its own keys) and the escrow factory (<span className="hash">qhands-factory</span>). They sleep when idle, so the first request after a pause can take about a minute.</li>
+          <li><strong>Limits.</strong> The public demo runs at most 20 times a day. The factory creates at most 40 escrows a day and uses credential indexes only up to 180 of 200.</li>
+          <li><strong>State.</strong> Task book, receipt and history keys and rate limits live in a free Render Postgres, encrypted per file. <strong>That free database expires on 2027-01-03</strong>; after that date the hosted demo loses its state and has to be recreated. Recorded evidence and on-chain transactions stay valid.</li>
+          <li><strong>Where the secrets are.</strong> The seed is never uploaded. The API holds role keys only. The verifier holds its own three keys in a separate service. Identity secrets (inputs for deploying a credential) sit on one isolated testnet service, the factory: <strong>a leak allows creating testnet accounts on that identity, not moving funds.</strong> The factory has one endpoint, accepts only HMAC-signed requests from the API (60 s window, each nonce once), and never signs or sends a transaction.</li>
+        </ul>
+      </Card>
+      <Card>
+        <SectionTitle aside={<Tag kind="neutral">roadmap</Tag>}>Who can move the wage</SectionTitle>
+        <p className="text-sm">The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.</p>
+        <p className="mt-2 text-sm text-muted">Roadmap: a hybrid ML-DSA / SLH-DSA second-witness module is built and tested; it is not part of hire, accept or release. See <a className="underline" href="/roadmap">/roadmap</a>.</p>
+      </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card><h2 className="font-display text-xl font-bold">What is real</h2><ul className="mt-2 space-y-2">{REAL.map(x => <Check key={x} ok>{x}</Check>)}</ul></Card>
+        <Card><h2 className="font-display text-xl font-bold">What is test</h2><ul className="mt-2 space-y-2">{TEST.map(x => <Check key={x} ok={null}>{x}</Check>)}</ul></Card>
+      </div>
+    </div>
+  );
+}

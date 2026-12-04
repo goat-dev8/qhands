@@ -1,0 +1,41 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { HMAC_HEADERS, verifyRequest, safeErr, VerifierRefusal } from '@qhands/chain';
+import type { VerifierCore } from './core.js';
+
+const id = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
+const hex = z.string().regex(/^[0-9a-f]+$/i);
+
+/** Every request must carry an HMAC over method, path, timestamp and body hash. Signatures are single use inside the time window. */
+export function createVerifierApp(core: VerifierCore, hmacSecret: string) {
+  if (!hmacSecret || hmacSecret.length < 16) throw new Error('VERIFIER_HMAC_SECRET must be at least 16 characters');
+  const app = new Hono();
+  const seen = new Map<string, number>();
+  app.use('*', async (c, next) => {
+    if (c.req.path === '/health') return next();
+    const body = c.req.method === 'GET' ? '' : await c.req.text();
+    const sig = c.req.header(HMAC_HEADERS.sig);
+    const v = verifyRequest(hmacSecret, c.req.method, c.req.path, body, { ts: c.req.header(HMAC_HEADERS.ts), sig });
+    if (!v.ok) return c.json({ error: 'unauthorized', message: v.reason }, 401);
+    const now = Date.now(); for (const [k, t] of seen) if (now - t > 120_000) seen.delete(k);
+    if (seen.has(sig!)) return c.json({ error: 'unauthorized', message: 'replayed request' }, 401);
+    seen.set(sig!, now);
+    c.set('rawBody' as never, body as never);
+    await next();
+  });
+  app.onError((e, c) => {
+    if (e instanceof VerifierRefusal) return c.json({ error: e.code, message: e.message, refused: true }, 403);
+    if (e instanceof z.ZodError) return c.json({ error: 'bad_request', message: 'Invalid request.' }, 400);
+    return c.json({ error: 'internal', message: safeErr(e) }, 500);
+  });
+  const body = (c: { get(k: never): unknown }) => JSON.parse(c.get('rawBody' as never) as string);
+  app.get('/health', c => c.json({ ok: true, service: 'hands-verifier' }));
+  app.post('/provision', async c => c.json(await core.provision(z.object({ taskId: id }).parse(body(c)).taskId)));
+  app.post('/cosign/deploy', async c => c.json(await core.cosignDeploy(z.object({ taskId: id, prep: z.any(), agentSig: hex.length(128), workerSig: hex.length(128) }).parse(body(c)) as never)));
+  app.post('/cosign/transfer', async c => c.json(await core.cosignTransfer(z.object({ taskId: id, kind: z.enum(['release', 'refund']), params: z.any(), digest: hex, partySignature: hex.length(128), facts: z.any(), policyAttest: z.object({ policyTaskId: z.string(), attestTx: z.string().length(64) }).optional() }).parse(body(c)) as never)));
+  app.post('/record/worker', async c => c.json(await core.recordWorker(z.object({ workerAccount: z.string().length(50), mode: z.literal('DEV_DEMO'), residence: z.string().length(2), ttlDays: z.number().int().min(1).max(365).optional() }).parse(body(c)))));
+  app.post('/v1/request', async c => c.json(await core.createV1Request(z.object({ workerAccount: z.string().length(50) }).parse(body(c)))));
+  app.post('/v1/record', async c => c.json(await core.recordFromPresentation(z.object({ workerAccount: z.string().length(50), requestJson: z.unknown(), presentationJson: z.unknown(), ttlDays: z.number().int().min(1).max(365).optional() }).parse(body(c)) as never)));
+  app.post('/attest', async c => c.json(await core.attest(z.object({ taskId: id, policyTaskId: z.string().regex(/^\d{1,18}$/), kind: z.enum(['release', 'refund']), reason: z.string(), approvalSig: hex.length(128).optional() }).parse(body(c)) as never)));
+  return app;
+}

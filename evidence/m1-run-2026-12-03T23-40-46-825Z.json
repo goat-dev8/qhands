@@ -1,0 +1,48 @@
+{
+ "schema": "hands-m1-evidence/1",
+ "network": "concordium-testnet",
+ "startedAt": "2026-12-03T23:40:46.825Z",
+ "finishedAt": "2026-12-03T23:40:48.030Z",
+ "meta": {
+  "sponsorAddress": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE",
+  "sponsorCcdBefore": "19989404832",
+  "agentFundingAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "sponsorCcdAfter": "19989404832",
+  "sponsorCcdSpentMicro": "0",
+  "agentEUDemoAfter": "0.000000"
+ },
+ "summary": {
+  "probes": 2,
+  "pass": 0,
+  "fail": 0,
+  "error": 0,
+  "txCount": 0,
+  "sponsorCostMicroCcd": "0"
+ },
+ "probes": [
+  {
+   "id": "E12",
+   "title": "Integrated happy path on qhands_policy: every contract step sent from gowe accounts, attest tx hash carried in the PLT memo, replay joins all steps",
+   "claim": "post_task by the controlling account, accept and submit_proof by the worker, attest_release by the verifier after reading view_task, release memo HND1A:<attest tx>, Q-Seals per event, /replay recomputes every line.",
+   "status": "skipped",
+   "detail": {
+    "blocked": "BLOCKED-ON-REGISTRATION: no QHands agent token is registered for the gowe owner account yet (registration waits for the user's yes)",
+    "why": "post_task queries the real CIS-8004 registry, so a registered agent token owned by the sender is required before any task exists on the policy contract"
+   },
+   "txs": [],
+   "ms": 0
+  },
+  {
+   "id": "E13",
+   "title": "On-chain refusals: expired-record accept rejected, attest after deadline rejected, early refund rejected",
+   "claim": "The contract itself (not the API) rejects WorkerExpired (-14), PastDeadline (-17) and RefundNotDue (-21); the rejected transactions are finalized on chain with the reject reason.",
+   "status": "skipped",
+   "detail": {
+    "blocked": "BLOCKED-ON-REGISTRATION: no QHands agent token is registered for the gowe owner account yet (registration waits for the user's yes)",
+    "why": "post_task queries the real CIS-8004 registry, so a registered agent token owned by the sender is required before any task exists on the policy contract"
+   },
+   "txs": [],
+   "ms": 0
+  }
+ ]
+}

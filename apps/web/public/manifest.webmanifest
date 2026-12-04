@@ -1,0 +1,11 @@
+{
+  "name": "QHands worker (testnet)",
+  "short_name": "QHands",
+  "description": "See who is behind the agent. Your wage is locked before you leave. Concordium testnet only.",
+  "start_url": "/w",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#F7F5F0",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

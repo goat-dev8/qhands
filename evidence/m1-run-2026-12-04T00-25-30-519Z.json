@@ -1,0 +1,96 @@
+{
+ "schema": "hands-m1-evidence/1",
+ "network": "concordium-testnet",
+ "startedAt": "2026-12-04T00:25:30.519Z",
+ "finishedAt": "2026-12-04T00:25:39.679Z",
+ "meta": {
+  "sponsorAddress": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE",
+  "sponsorCcdBefore": "19929432505",
+  "agentFundingAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "sponsorCcdAfter": "19913201913",
+  "sponsorCcdSpentMicro": "16230592",
+  "agentEUDemoAfter": "98.510000"
+ },
+ "summary": {
+  "probes": 1,
+  "pass": 0,
+  "fail": 0,
+  "error": 1,
+  "txCount": 0,
+  "sponsorCostMicroCcd": "0"
+ },
+ "probes": [
+  {
+   "id": "E8",
+   "title": "Full loop: MCP client hires, scripted worker accepts and submits a proof photo, agent approves, wage lands, receipt anchored, replay is all checks",
+   "claim": "An MCP client calls hire_human; a worker with 0 CCD accepts and submits a sealed photo from fixtures/; approve releases the wage with verifierA+verifierB+worker; a hybrid receipt is anchored; /replay recomputes every line.",
+   "status": "error",
+   "detail": {
+    "apiUrl": "http://127.0.0.1:53333",
+    "verifierUrl": "http://127.0.0.1:53332",
+    "controlAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+    "mcpUrl": "http://127.0.0.1:53334/mcp",
+    "gateToken": "1716",
+    "taskId": "T-1f9ed2de91",
+    "hireText": "Task T-1f9ed2de91: POSTED\nQuestion: Is the shop open right now? Photograph the door sign.\nPlace: Test place (fixed coordinates, no real venue)   Wage: 1.000000 EUDemo (test wage token)   Deadline: 2026-12-04T01:55:31.744Z\nWaiting for a nearby worker to accept. Nothing is locked yet; the escrow is created when someone accepts.\nEscrow account (4 keys, threshold 3): 3JHuBu4u91QdU19ekELUCKfjm2CxrUCuCGCoKsT2Qc3UGLAX7W\nAgent badge: valid (registered, active, card hash matches chain, badge block names this token and owner)\nUse task_status with taskId \"T-1f9ed2de91\" to follow it.\nNetwork: Concordium TESTNET. EUDemo is a test wage token, not money.",
+    "who": {
+     "token": "1716",
+     "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+     "badge": "valid",
+     "cardHashMatch": true,
+     "registryAgeDays": 0,
+     "history": {
+      "source": "this Hands task book only",
+      "total": 1,
+      "posted": 1
+     }
+    },
+    "checks": [
+     {
+      "name": "MCP client sees the 5 tools",
+      "pass": true,
+      "info": [
+       "approve",
+       "hire_human",
+       "receipt",
+       "reject",
+       "task_status"
+      ]
+     },
+     {
+      "name": "hire_human accepted by the agent gate (valid badge)",
+      "pass": true,
+      "info": "Task T-1f9ed2de91: POSTED\nQuestion: Is the shop open right now? Photograph the door sign.\nPlace: Test place (fixed coordinates, no real venue)   Wage: 1.000000 EUDemo (test wage token)   Deadline: 2026-12-04T01:55:31.744Z\nWaiting for a nearby worker to accept. Nothing is locked yet; the escrow is cr"
+     },
+     {
+      "name": "task is listed for nearby workers",
+      "pass": false
+     },
+     {
+      "name": "who: badge valid, card hash matches the chain, owner known",
+      "pass": true,
+      "info": {
+       "token": "1716",
+       "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+       "badge": "valid",
+       "cardHashMatch": true,
+       "registryAgeDays": 0,
+       "history": {
+        "source": "this Hands task book only",
+        "total": 1,
+        "posted": 1
+       }
+      }
+     },
+     {
+      "name": "post_task finalized on the policy contract before accept",
+      "pass": true
+     }
+    ]
+   },
+   "txs": [],
+   "ms": 7599,
+   "failure": "ApiError: 500 internal: VerifierRefusal [policy_unavailable]: No policy client is configured on this verifier."
+  }
+ ]
+}

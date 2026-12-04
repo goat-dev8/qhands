@@ -1,0 +1,857 @@
+{
+ "schema": "hands-m1-evidence/1",
+ "network": "concordium-testnet",
+ "startedAt": "2026-12-03T23:43:10.043Z",
+ "finishedAt": "2026-12-03T23:44:18.261Z",
+ "meta": {
+  "sponsorAddress": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE",
+  "sponsorCcdBefore": "19989404832",
+  "agentFundingAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "sponsorCcdAfter": "19972834192",
+  "sponsorCcdSpentMicro": "16570640",
+  "agentEUDemoAfter": "0.000000"
+ },
+ "summary": {
+  "probes": 8,
+  "pass": 5,
+  "fail": 0,
+  "error": 3,
+  "txCount": 5,
+  "sponsorCostMicroCcd": "16570640"
+ },
+ "probes": [
+  {
+   "id": "E1",
+   "title": "Create 4-key, threshold-3 escrow account",
+   "claim": "A native account can be created at credential deployment with keys [agent, worker, verifierA, verifierB], credential threshold 3, account threshold 1, for 0 CCD.",
+   "status": "error",
+   "detail": {
+    "escrow": "3a9WGku1NQephJMitBFxbFJnXb9PKazoKCk9uJJewJ1ofvuXCz",
+    "credNumber": 21,
+    "createTx": "393626d37bdf699ebb9efc11f5bc1e489b81a13e49758e0fbede7ea4a50e7c17",
+    "createExplorer": "https://ccdexplorer.io/testnet/transaction/393626d37bdf699ebb9efc11f5bc1e489b81a13e49758e0fbede7ea4a50e7c17",
+    "onChain": {
+     "accountThreshold": 1,
+     "credentialThreshold": 3,
+     "keyIndexes": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "ccdMicro": "0"
+    },
+    "createMs": 5133,
+    "totalMs": 7442,
+    "allowList": {
+     "alreadyListed": false,
+     "attempts": 1,
+     "faucetTx": "0382b6a8808c40545c154847ead094199417feec5eff8b243fa154d6e41e71be",
+     "ms": 7361
+    },
+    "checks": [
+     {
+      "name": "node accepted threshold 3 with 4 keys",
+      "pass": true
+     },
+     {
+      "name": "on chain: credential threshold is 3",
+      "pass": true,
+      "info": 3
+     },
+     {
+      "name": "on chain: account threshold is 1",
+      "pass": true,
+      "info": 1
+     },
+     {
+      "name": "on chain: 4 key indexes 0..3",
+      "pass": true,
+      "info": [
+       0,
+       1,
+       2,
+       3
+      ]
+     },
+     {
+      "name": "on chain: public keys equal to the intended [agent, worker, verifierA, verifierB]",
+      "pass": true
+     },
+     {
+      "name": "account holds 0 CCD",
+      "pass": true,
+      "info": "0"
+     }
+    ]
+   },
+   "txs": [
+    {
+     "label": "credential deployment: escrow 1 (4 keys, threshold 3)",
+     "hash": "393626d37bdf699ebb9efc11f5bc1e489b81a13e49758e0fbede7ea4a50e7c17",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/393626d37bdf699ebb9efc11f5bc1e489b81a13e49758e0fbede7ea4a50e7c17",
+     "ok": true,
+     "type": "accountCreation",
+     "rejectReason": null,
+     "sponsorCostMicro": "0",
+     "ms": 0
+    }
+   ],
+   "ms": 15013,
+   "failure": "InsufficientTokenBalance: Sender <long> holds 0 micro-EUDemo, needs 1500000."
+  },
+  {
+   "id": "E2",
+   "title": "Every single-key transfer is rejected (4 keys)",
+   "claim": "No single key of the escrow can move funds.",
+   "status": "pass",
+   "detail": {
+    "attempts": [
+     {
+      "key": "agent",
+      "honest": {
+       "roles": [
+        "agent"
+       ],
+       "claimed": 1,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "agent"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "key": "worker",
+      "honest": {
+       "roles": [
+        "worker"
+       ],
+       "claimed": 1,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "worker"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "key": "verifierA",
+      "honest": {
+       "roles": [
+        "verifierA"
+       ],
+       "claimed": 1,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "verifierA"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "key": "verifierB",
+      "honest": {
+       "roles": [
+        "verifierB"
+       ],
+       "claimed": 1,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "verifierB"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     }
+    ],
+    "checks": [
+     {
+      "name": "agent alone (header 1 signature) rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent"
+       ],
+       "claimed": 1,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "agent alone (header claims 3 signatures) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "worker alone (header 1 signature) rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "worker"
+       ],
+       "claimed": 1,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "worker alone (header claims 3 signatures) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "worker"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "verifierA alone (header 1 signature) rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "verifierA"
+       ],
+       "claimed": 1,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "verifierA alone (header claims 3 signatures) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "verifierA"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "verifierB alone (header 1 signature) rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "verifierB"
+       ],
+       "claimed": 1,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "verifierB alone (header claims 3 signatures) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "verifierB"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     }
+    ]
+   },
+   "txs": [],
+   "ms": 2063
+  },
+  {
+   "id": "E3",
+   "title": "Every 2-key pair is rejected (all 6 pairs)",
+   "claim": "No pair of keys, in any combination, can move funds.",
+   "status": "pass",
+   "detail": {
+    "pairCount": 6,
+    "attempts": [
+     {
+      "pair": "agent+worker",
+      "honest": {
+       "roles": [
+        "agent",
+        "worker"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "agent",
+        "worker"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "pair": "agent+verifierA",
+      "honest": {
+       "roles": [
+        "agent",
+        "verifierA"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "agent",
+        "verifierA"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "pair": "agent+verifierB",
+      "honest": {
+       "roles": [
+        "agent",
+        "verifierB"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "agent",
+        "verifierB"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "pair": "worker+verifierA",
+      "honest": {
+       "roles": [
+        "worker",
+        "verifierA"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "worker",
+        "verifierA"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "pair": "worker+verifierB",
+      "honest": {
+       "roles": [
+        "worker",
+        "verifierB"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "worker",
+        "verifierB"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "pair": "verifierA+verifierB",
+      "honest": {
+       "roles": [
+        "verifierA",
+        "verifierB"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      },
+      "claimed3": {
+       "roles": [
+        "verifierA",
+        "verifierB"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     }
+    ],
+    "checks": [
+     {
+      "name": "agent+worker rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "worker"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "agent+worker (header claims 3) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "worker"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "agent+verifierA rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "verifierA"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "agent+verifierA (header claims 3) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "verifierA"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "agent+verifierB rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "verifierB"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "agent+verifierB (header claims 3) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "verifierB"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "worker+verifierA rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "worker",
+        "verifierA"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "worker+verifierA (header claims 3) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "worker",
+        "verifierA"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "worker+verifierB rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "worker",
+        "verifierB"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "worker+verifierB (header claims 3) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "worker",
+        "verifierB"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "verifierA+verifierB rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "verifierA",
+        "verifierB"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "verifierA+verifierB (header claims 3) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "verifierA",
+        "verifierB"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "exactly 6 pairs tested",
+      "pass": true
+     }
+    ]
+   },
+   "txs": [],
+   "ms": 3786
+  },
+  {
+   "id": "E4",
+   "title": "Agent + worker without the verifier is rejected (fix for the FEAS H3 hole)",
+   "claim": "In the 2-of-3 design agent+worker released funds without the verifier (tx c6ab45ed...). With 4 keys at threshold 3 they cannot.",
+   "status": "pass",
+   "detail": {
+    "honest": {
+     "roles": [
+      "agent",
+      "worker"
+     ],
+     "claimed": 2,
+     "outcome": "rejected_by_node",
+     "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+    },
+    "claimed3": {
+     "roles": [
+      "agent",
+      "worker"
+     ],
+     "claimed": 3,
+     "outcome": "rejected_by_node",
+     "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+    },
+    "checks": [
+     {
+      "name": "agent+worker rejected by node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "worker"
+       ],
+       "claimed": 2,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     },
+     {
+      "name": "agent+worker (header claims 3) not accepted",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "worker"
+       ],
+       "claimed": 3,
+       "outcome": "rejected_by_node",
+       "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+      }
+     }
+    ]
+   },
+   "txs": [],
+   "ms": 396
+  },
+  {
+   "id": "E4b",
+   "title": "DESIGN FINDING: agent + worker + ONE verifier key is valid at protocol level",
+   "claim": "Threshold 3 of 4 means every valid set contains at least one verifier key, but NOT both. \"verifierA AND verifierB\" is service policy, not a protocol rule.",
+   "status": "pass",
+   "detail": {
+    "attempt": {
+     "roles": [
+      "agent",
+      "worker",
+      "verifierA"
+     ],
+     "claimed": 3,
+     "outcome": "ACCEPTED",
+     "message": "node accepted the transaction",
+     "txHash": "59554a1f672c259a83f923a32bc812bf33ec33bd04fef352091509f4199e21e9",
+     "sponsorCostMicro": "8276951"
+    },
+    "checks": [
+     {
+      "name": "prediction: 3 keys incl. exactly one verifier key is accepted by the node",
+      "pass": true,
+      "info": {
+       "roles": [
+        "agent",
+        "worker",
+        "verifierA"
+       ],
+       "claimed": 3,
+       "outcome": "ACCEPTED",
+       "message": "node accepted the transaction",
+       "txHash": "59554a1f672c259a83f923a32bc812bf33ec33bd04fef352091509f4199e21e9",
+       "sponsorCostMicro": "8276951"
+      }
+     }
+    ]
+   },
+   "txs": [
+    {
+     "label": "agent+worker+verifierA moves 0.01 EUDemo back to the agent account",
+     "hash": "59554a1f672c259a83f923a32bc812bf33ec33bd04fef352091509f4199e21e9",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/59554a1f672c259a83f923a32bc812bf33ec33bd04fef352091509f4199e21e9",
+     "ok": true,
+     "type": "tokenUpdate",
+     "rejectReason": null,
+     "sponsorCostMicro": "8276951",
+     "ms": 0
+    }
+   ],
+   "ms": 6037
+  },
+  {
+   "id": "E5",
+   "title": "Release: verifierA + verifierB + worker pays the worker, who holds 0 CCD, fee sponsored",
+   "claim": "The wage lands in the worker account with 3 signatures; neither the worker nor the escrow pays any CCD.",
+   "status": "pass",
+   "detail": {
+    "workerAccount": "3Jtepo3byw8Qgd61drc3aPCF6C1VAcDQ4sosYpnMJbLcewpFM7",
+    "workerCreateTx": "61a401fad962b33b0344e7be0052e94e9ef1c2d2e3454bc4bc18352ceb1a4ca7",
+    "workerAllowList": {
+     "alreadyListed": false,
+     "attempts": 1,
+     "faucetTx": "0725dbb8e725226a14c45fb0f22faa6fab86b5388a22c85dd98d907de6cc4c25",
+     "ms": 9729
+    },
+    "worker": {
+     "ccdBefore": "0",
+     "ccdAfter": "0",
+     "eudemoBefore": "100.000000",
+     "eudemoAfter": "101.500000"
+    },
+    "escrow": {
+     "eudemoBefore": "100.000000",
+     "eudemoAfter": "98.500000",
+     "ccd": "0"
+    },
+    "senderCostMicro": "0",
+    "sponsorCostMicro": "8293689",
+    "signerSetFromChain": {
+     "blockHash": "70b181f2bca1d08dd6a082039f22744041b420b54f2e2ea6e78d79619589afb3",
+     "senderKeyIndexes": [
+      1,
+      2,
+      3
+     ],
+     "sponsorKeyIndexes": [
+      0
+     ]
+    },
+    "checks": [
+     {
+      "name": "release tx finalized with no reject reason",
+      "pass": true,
+      "info": null
+     },
+     {
+      "name": "chain-read sender signer set is exactly keys 1,2,3 (worker, verifierA, verifierB)",
+      "pass": true,
+      "info": {
+       "blockHash": "70b181f2bca1d08dd6a082039f22744041b420b54f2e2ea6e78d79619589afb3",
+       "senderKeyIndexes": [
+        1,
+        2,
+        3
+       ],
+       "sponsorKeyIndexes": [
+        0
+       ]
+      }
+     },
+     {
+      "name": "worker gained exactly 1.5 EUDemo",
+      "pass": true,
+      "info": {
+       "ccdBefore": "0",
+       "ccdAfter": "0",
+       "eudemoBefore": "100.000000",
+       "eudemoAfter": "101.500000"
+      }
+     },
+     {
+      "name": "worker holds 0 CCD before and after",
+      "pass": true,
+      "info": {
+       "ccdBefore": "0",
+       "ccdAfter": "0",
+       "eudemoBefore": "100.000000",
+       "eudemoAfter": "101.500000"
+      }
+     },
+     {
+      "name": "escrow holds 0 CCD (it never paid a fee)",
+      "pass": true
+     },
+     {
+      "name": "sender cost is 0 and the sponsor paid the fee",
+      "pass": true,
+      "info": {
+       "sender": "0",
+       "sponsor": "8293689"
+      }
+     }
+    ]
+   },
+   "txs": [
+    {
+     "label": "credential deployment: worker payout account (1 key)",
+     "hash": "61a401fad962b33b0344e7be0052e94e9ef1c2d2e3454bc4bc18352ceb1a4ca7",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/61a401fad962b33b0344e7be0052e94e9ef1c2d2e3454bc4bc18352ceb1a4ca7",
+     "ok": true,
+     "type": "accountCreation",
+     "rejectReason": null,
+     "sponsorCostMicro": "0",
+     "ms": 0
+    },
+    {
+     "label": "release 1.5 EUDemo escrow -> worker (verifierA + verifierB + worker)",
+     "hash": "8603e3e5abbfe46bf4c3759a2d14a0aae5a269c214cb04e4cd49724a52b2c19e",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/8603e3e5abbfe46bf4c3759a2d14a0aae5a269c214cb04e4cd49724a52b2c19e",
+     "ok": true,
+     "type": "tokenUpdate",
+     "rejectReason": null,
+     "sponsorCostMicro": "8293689",
+     "ms": 5406
+    }
+   ],
+   "ms": 24679
+  },
+  {
+   "id": "E6",
+   "title": "Refund: verifierA + verifierB + agent returns the wage on a second escrow",
+   "claim": "A different escrow, funded and then refunded to the agent, with the same 3-signature rule.",
+   "status": "error",
+   "detail": {
+    "escrow2": "3URDfmFSkWd2QiaaTdzTL3xB1nkUqtVTKotje7Cy4h2PTr1Cja",
+    "createTx": "f9885aef8114744f33d10a202bf422441f021e4bb0377cc69ac8f2dc46d6f84c",
+    "checks": [
+     {
+      "name": "escrow 2 structure matches design",
+      "pass": true
+     }
+    ]
+   },
+   "txs": [
+    {
+     "label": "credential deployment: escrow 2 (4 keys, threshold 3)",
+     "hash": "f9885aef8114744f33d10a202bf422441f021e4bb0377cc69ac8f2dc46d6f84c",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/f9885aef8114744f33d10a202bf422441f021e4bb0377cc69ac8f2dc46d6f84c",
+     "ok": true,
+     "type": "accountCreation",
+     "rejectReason": null,
+     "sponsorCostMicro": "0",
+     "ms": 0
+    }
+   ],
+   "ms": 15089,
+   "failure": "InsufficientTokenBalance: Sender <long> holds 0 micro-EUDemo, needs 1000000."
+  },
+  {
+   "id": "E7",
+   "title": "Receipt anchor: sponsored RegisterData, readback matches",
+   "claim": "A hybrid-signed receipt for the E5 payout is anchored as \"HND1\"+sha256 and read back from the chain; a bogus hash does not match.",
+   "status": "error",
+   "detail": {
+    "checks": []
+   },
+   "txs": [],
+   "ms": 30,
+   "failure": "ZodError: [\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"fundTx\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+  }
+ ]
+}

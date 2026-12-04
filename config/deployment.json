@@ -1,0 +1,35 @@
+{
+  "network": "testnet",
+  "txs": [
+    {
+      "label": "deploy_module",
+      "hash": "885d9d58714fb217e064ae8e9adca7f4eed5eec323e2141173238e16bb3ebf84",
+      "costMicroCcd": "574188726"
+    },
+    {
+      "label": "init_qhands_policy",
+      "hash": "a7384cfae4ce352468c7571652c2c1810dcdc92d291594606432c543b74a9b33",
+      "costMicroCcd": "9482845"
+    },
+    {
+      "label": "register_agent",
+      "hash": "e7497b5c71c8eab47bd94a3f3f87214ef1b470e802e6cbb4b64b004fd07c1c17",
+      "costMicroCcd": "19855056"
+    }
+  ],
+  "module": {
+    "ref": "35e5ffd1a971b9555d4123c95dd92f2e98c5530e68b641c29dee05df72f25f5b",
+    "sizeBytes": 62277
+  },
+  "contract": {
+    "index": "13225",
+    "subindex": "0"
+  },
+  "roles": {
+    "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+    "admin": "4pppXVxaT5MKZbMMMrr8gM3aNQBBnXpVRhirL3paxoftqyFiJv",
+    "verifier": "3xPJi8JnQDEkVmQQSeCQvU7fMypTeYN24hvHVuxZLe44JQjDXP",
+    "registry": "<12802,0>"
+  },
+  "agentToken": "1716"
+}

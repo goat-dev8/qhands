@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
+import { api, plain, ApiError } from '../lib/api';
+import { DemoStatusSchema } from '../lib/types';
+import { getWorkerAccount, setWorkerAccount } from '../lib/worker';
+import { detectWallet, verifyWithConcordium, ALLOWED_RESIDENCE, type VerifyOutcome, type WalletInfo } from '../lib/wallet';
+import { checkReceipt } from '../lib/receipt';
+import { short, EXPLORER_ACCOUNT } from '../lib/format';
+import { Btn, Card, ErrorBox, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
+import type { HybridEnvelope } from '@qhands/receipt';
+
+const Me = z.object({
+  account: z.string(), verification: z.object({ level: z.string(), ok: z.boolean(), label: z.string(), reason: z.string().nullable() }),
+  balance: z.object({ exists: z.boolean(), ccd: z.string(), eudemo: z.string(), allowListed: z.boolean() }).nullable(), balanceSource: z.string().nullable(),
+  tasks: z.array(z.object({ id: z.string(), status: z.string(), wage: z.string(), txs: z.object({ release: z.object({ hash: z.string() }).nullable() }).passthrough(), receipt: z.any().nullable(), receiptHash: z.string().nullable() }).passthrough()),
+});
+
+export default function WorkerMe() {
+  const [account, setAcc] = useState(getWorkerAccount() ?? ''); const [draft, setDraft] = useState('');
+  const demo = useQuery({ queryKey: ['demo-status'], retry: 0, queryFn: () => api('/demo/status', DemoStatusSchema) });
+  const me = useQuery({ queryKey: ['me', account], enabled: account.length === 50, retry: 0, queryFn: () => api(`/worker/${account}`, Me) });
+  const [wallet, setWallet] = useState<WalletInfo | null>(null); const [out, setOut] = useState<VerifyOutcome | null>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { void detectWallet().then(setWallet); }, []);
+  const save = (a: string) => { setWorkerAccount(a); setAcc(a); setDraft(''); };
+  const verify = async () => {
+    setBusy(true);
+    try {
+      setOut(await verifyWithConcordium(account, async (path, body) => {
+        try { return { status: 200, body: await api(path, undefined, { method: 'POST', body }) }; } catch (e) { return e instanceof ApiError ? { status: e.status, body: e.body } : Promise.reject(e); }
+      }));
+    } catch (e) { setOut({ status: 'error', message: plain(e) }); } finally { setBusy(false); }
+  };
+  const level = me.data?.verification.level;
+  return (
+    <div className="mx-auto max-w-md space-y-4">
+      <h1 className="font-display text-3xl font-bold">My account</h1>
+      <Card>
+        <h2 className="font-display text-lg font-bold">Payout account</h2>
+        {account ? <p className="mt-1 text-sm">Wages are paid to <a className="hash underline" href={EXPLORER_ACCOUNT(account)} target="_blank" rel="noreferrer">{short(account, 8, 6)} ↗</a> <button className="ml-2 font-semibold underline" onClick={() => save('')}>change</button></p>
+          : <p className="mt-1 text-sm text-muted">No account set. Tasks need an account that can receive the EUDemo test token (allow-listed on testnet).</p>}
+        {!account && (
+          <div className="mt-3 space-y-3">
+            {demo.data && <Btn tone="ink" onClick={() => save(demo.data!.team.workerAccount)}>Use the TEAM DEMO worker account</Btn>}
+            <div><label className="text-sm font-medium" htmlFor="acc">Or paste a testnet account address</label>
+              <div className="mt-1 flex gap-2"><input id="acc" value={draft} onChange={e => setDraft(e.target.value.trim())} className="hash min-h-11 min-w-0 flex-1 rounded-xl border border-control bg-card px-3 text-sm" placeholder="50 characters, starts with 3 or 4" />
+                <Btn tone="quiet" disabled={draft.length !== 50} onClick={() => save(draft)}>Use</Btn></div></div>
+          </div>
+        )}
+        {account && account === demo.data?.team.workerAccount && <p className="mt-2"><TeamDemo /></p>}
+      </Card>
+      {account && (
+        <Card>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-lg font-bold">Verification</h2>{me.data && <Source />}</div>
+          {me.isLoading && <Sk className="mt-2 h-10 w-full" />}
+          {me.isError && <div className="mt-2"><ErrorBox>{plain(me.error)}</ErrorBox></div>}
+          {me.data && (
+            <div className="mt-2 space-y-2 text-sm">
+              <p><Tag kind={level === 'V1' ? 'pass' : 'dev'}>{level === 'V1' ? 'V1 verified' : 'DEV'}</Tag> {me.data.verification.label}. {me.data.verification.ok ? '' : me.data.verification.reason}</p>
+              <p className="text-muted">DEV is an allow-list for this build, not identity verification. V1 (Concordium Verify &amp; Access: 18+ and country of residence, nothing else revealed) replaces it when the verifier is wired.</p>
+              {wallet === null ? <Sk className="h-11 w-full" /> : wallet.present && wallet.supportsV1 ? (
+                <Btn tone="ink" busy={busy} onClick={verify}>Verify with Concordium</Btn>
+              ) : <p className="rounded-xl border border-line p-2 text-muted">"Verify with Concordium" appears when Browser Wallet 2.9 or newer is installed. {wallet.reason}</p>}
+              <p className="text-xs text-muted">Asks for: 18 or older, and country of residence in {ALLOWED_RESIDENCE.join(', ')}.</p>
+              {out?.status === 'pending' && <p role="status" className="rounded-xl border border-line bg-amber-tint p-2 text-amber-text"><strong>Pending:</strong> {out.reason}</p>}
+              {out?.status === 'presented' && <p role="status" className="text-ok-text">Presented: {out.detail}</p>}
+              {out?.status === 'error' && <ErrorBox>{out.message}</ErrorBox>}
+            </div>
+          )}
+        </Card>
+      )}
+      {me.data && (
+        <Card>
+          <h2 className="font-display text-lg font-bold">Balance</h2>
+          {me.data.balance ? <><p className="mt-1 text-sm"><strong className="num text-2xl">{me.data.balance.eudemo}</strong> EUDemo <Source /></p>
+            <p className="text-sm text-muted">CCD: <span className="num">{me.data.balance.ccd}</span>. Fees are sponsored, you never need CCD.</p></> : <p className="text-sm text-muted">Balance unavailable on this server.</p>}
+        </Card>
+      )}
+      {me.data && (
+        <Card>
+          <h2 className="font-display text-lg font-bold">Receipts</h2>
+          {me.data.tasks.filter(t => t.receipt).length === 0 && <p className="mt-1 text-sm text-muted">No receipt yet. A receipt appears after a task is paid.</p>}
+          <ul className="mt-2 space-y-2">{me.data.tasks.filter(t => t.receipt).map(t => { const c = checkReceipt(t.receipt as HybridEnvelope, { recordedHash: t.receiptHash }); return (
+            <li key={t.id} className="flex flex-wrap items-center gap-2 text-sm"><span className="hash">{t.id}</span><Tag kind={c.verdict.ok ? 'pass' : 'fail'}>hybrid verify {c.verdict.ok ? '✔' : 'FAILS'}</Tag><span className="text-muted">checked in your browser</span>{t.txs.release && <TxLink hash={t.txs.release.hash} />}</li>); })}</ul>
+        </Card>
+      )}
+    </div>
+  );
+}

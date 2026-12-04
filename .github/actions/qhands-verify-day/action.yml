@@ -1,0 +1,27 @@
+name: qhands-verify-day
+description: Re-verify the QHands daily history root (SLH-DSA signature, Merkle root, ML-DSA seals, chain link, Concordium anchor) without trusting Ed25519.
+inputs:
+  api-url:
+    description: Base URL of a QHands API serving /history/<date>
+    required: true
+  date:
+    description: Day to verify (YYYY-MM-DD). Defaults to yesterday (UTC).
+    required: false
+    default: ''
+  history-key-sha256:
+    description: Pinned sha256 of the SLH-DSA history public key (recommended).
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 22 }
+    - shell: bash
+      env:
+        QHANDS_API_URL: ${{ inputs.api-url }}
+        DAY: ${{ inputs.date }}
+        PIN: ${{ inputs.history-key-sha256 }}
+      run: |
+        DAY="${DAY:-$(date -u -d 'yesterday' +%F)}"
+        npx --yes @qhands/verify day "$DAY" --api "$QHANDS_API_URL" --chain ${PIN:+--history-key "$PIN"}

@@ -1,0 +1,22 @@
+[package]
+name = "qhands_policy"
+version = "0.1.0"
+edition = "2021"
+description = "Hands policy contract (Concordium testnet). Holds no CCD and no tokens. Enforces CIS-8004 agent status and worker V1 records at decision time; the verifier co-signs the native escrow only after a successful attest_* transaction."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+concordium-std = "11"
+
+[dev-dependencies]
+concordium-smart-contract-testing = "5.0"
+concordium-contracts-common = "10"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"

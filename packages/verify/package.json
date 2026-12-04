@@ -1,0 +1,12 @@
+{
+  "name": "@qhands/verify",
+  "version": "0.1.0",
+  "description": "Verify QHands records without any keys: daily SLH-DSA history roots, hybrid receipts and escrow key structures on Concordium.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "qhands-verify": "src/cli.ts" },
+  "main": "src/cli.ts",
+  "files": ["src", "README.md"],
+  "publishConfig": { "access": "public" },
+  "dependencies": { "@qhands/chain": "workspace:*", "@qhands/receipt": "workspace:*" }
+}

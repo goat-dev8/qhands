@@ -1,0 +1,22 @@
+{
+  "name": "@qhands/chain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@concordium/web-sdk": "12.0.3",
+    "@grpc/grpc-js": "^1.14.7",
+    "@qhands/receipt": "workspace:*",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
+    "@scure/bip39": "^2.0.1",
+    "dotenv": "^17.0.0",
+    "zod": "^3.24.0",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10",
+    "@electric-sql/pglite": "0.3.2"
+  }
+}

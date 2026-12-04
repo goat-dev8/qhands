@@ -1,0 +1,17 @@
+[package]
+name = "hands_mock_registry"
+version = "0.1.0"
+edition = "2021"
+description = "TEST-ONLY mock CIS-8004 registry for qhands_policy tests. Implements agentOf with the byte layout the real registry <12802,0> returns. NEVER deploy to any network."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+concordium-std = "11"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"

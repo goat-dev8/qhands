@@ -1,0 +1,73 @@
+import { Hono } from 'hono';
+import { ZodError } from 'zod';
+import { safeErr } from '@qhands/chain';
+import { HandsError } from './errors.js';
+import { IllegalTransition } from './status.js';
+import type { Hands } from './service.js';
+import { mountDemoRoutes, type DemoRouteDeps } from './demo/routes.js';
+
+/** HTTP surface. Agent and worker calls carry a per-task key in `x-agent-key` / `x-worker-key` (M1 capability tokens, returned once at post/accept). */
+export function createApp(h: Hands, extra?: DemoRouteDeps) {
+  const app = new Hono();
+
+  app.onError((err, c) => {
+    if (err instanceof HandsError) return c.json({ error: err.code, message: err.message, ...err.extra }, err.httpStatus as 400);
+    if (err instanceof IllegalTransition) return c.json({ error: 'illegal_transition', message: err.message }, 409);
+    if (err instanceof ZodError) return c.json({ error: 'bad_request', message: 'Invalid input.', issues: err.issues.slice(0, 8).map(i => ({ path: i.path.join('.'), message: i.message })) }, 400);
+    return c.json({ error: 'internal', message: safeErr(err) }, 500);
+  });
+
+  const key = (c: { req: { header(n: string): string | undefined } }, n: 'x-agent-key' | 'x-worker-key' | 'x-arbiter-key') => c.req.header(n);
+  const json = async (c: { req: { json(): Promise<unknown> } }) => { try { return await c.req.json(); } catch { throw new HandsError('bad_json', 400, 'Body must be JSON.'); } };
+
+  app.get('/health', c => c.json({ ok: true, service: 'hands-api', milestone: 'M1', network: 'concordium-testnet', workerVerification: 'DEV allow-list' }));
+
+  app.get('/agent-challenge', c => { const t = c.req.query('agentToken'), a = c.req.query('account'); if (!t || !a) throw new HandsError('bad_request', 400, 'agentToken and account are required.'); return c.json(h.issueChallenge(t, a)); });
+  app.post('/tasks', async c => c.json(await h.createTask(await json(c)), 201));
+  app.get('/tasks/nearby', c => {
+    const lat = Number(c.req.query('lat')), lon = Number(c.req.query('lon')), km = Number(c.req.query('radiusKm') ?? 25);
+    if (![lat, lon, km].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HandsError('bad_request', 400, 'lat and lon are required numbers.');
+    return c.json({ tasks: h.nearby(lat, lon, km) });
+  });
+  app.get('/tasks/:id', c => c.json({ task: h.view(h.taskRow(c.req.param('id'))) }));
+  // the worker client seals the photo to this key (public, read-only)
+  app.get('/tasks/:id/seal-key', c => c.json({ agentKemPublicKey: h.taskRow(c.req.param('id')).agentKemPublicKey, suite: 'ml_kem768_x25519+aes-256-gcm' }));
+  app.get('/records/:id/art12.json', c => c.json(h.art12(c.req.param('id'), key(c, 'x-agent-key'))));
+  app.get('/tasks/:id/who', async c => c.json(await h.who(c.req.param('id'))));
+  app.get('/tasks/:id/events', c => c.json({ events: h.taskEvents(c.req.param('id')) }));
+  app.post('/tasks/:id/accept', async c => c.json(await h.accept(c.req.param('id'), (await json(c)) as never)));
+
+  app.get('/tasks/:id/pending', async c => {
+    const role = c.req.query('role');
+    if (role !== 'agent' && role !== 'worker') throw new HandsError('bad_request', 400, 'role must be agent or worker.');
+    return c.json({ pending: await h.pending(c.req.param('id'), role, key(c, role === 'agent' ? 'x-agent-key' : 'x-worker-key')) });
+  });
+  app.post('/tasks/:id/signatures', async c => {
+    const body = (await json(c)) as { role?: string; actionId: string; signature: string };
+    const role = body.role;
+    if (role !== 'agent' && role !== 'worker') throw new HandsError('bad_request', 400, 'role must be agent or worker.');
+    return c.json(await h.submitSignature(c.req.param('id'), role, key(c, role === 'agent' ? 'x-agent-key' : 'x-worker-key'), body));
+  });
+
+  app.post('/tasks/:id/proof', async c => c.json(await h.submitProof(c.req.param('id'), key(c, 'x-worker-key'), await json(c)), 201));
+  app.get('/tasks/:id/sealed-proof', c => c.json(h.sealedProof(c.req.param('id'), key(c, 'x-agent-key'))));
+  app.post('/tasks/:id/approve', async c => c.json(await h.approve(c.req.param('id'), key(c, 'x-agent-key'), await c.req.json().catch(() => ({})) as never)));
+  app.post('/tasks/:id/reject', async c => { const b = (await json(c)) as { reason?: string }; return c.json(h.reject(c.req.param('id'), key(c, 'x-agent-key'), b.reason ?? '')); });
+  app.post('/tasks/:id/resolve', async c => { const b = (await json(c)) as { outcome?: string }; if (b.outcome !== 'release' && b.outcome !== 'refund') throw new HandsError('bad_request', 400, 'outcome must be release or refund.'); return c.json(await h.resolve(c.req.param('id'), key(c, 'x-arbiter-key'), b.outcome)); });
+  app.post('/tasks/:id/anchor', async c => c.json({ task: await h.anchorReceipt(c.req.param('id')) }));
+  app.post('/admin/sweep', async c => { h.requireArbiter(key(c, 'x-arbiter-key')); return c.json({ opened: await h.sweepTimeouts() }); });
+
+  app.get('/proof/:id', async c => c.json(await h.proofPage(c.req.param('id'), c.req.query('live') !== '0')));
+  // Q2 / Q3: Q-Seal attestations and the daily SLH-DSA history root
+  app.get('/tasks/:id/qseals', c => c.json({ qseals: h.qsealsFor(c.req.param('id')) }));
+  app.get('/history', c => c.json(h.historyDays()));
+  app.get('/history/:date', c => c.json(h.dayBundle(c.req.param('date'))));
+  app.post('/history/:date/close', async c => { h.requireArbiter(key(c, 'x-arbiter-key')); return c.json(await h.closeDay(c.req.param('date'), { anchor: c.req.query('anchor') !== '0' })); });
+  app.get('/replay', async c => {
+    const agent = c.req.query('agent'), date = c.req.query('date');
+    if (!agent || !date) throw new HandsError('bad_request', 400, 'agent and date (YYYY-MM-DD) are required.');
+    return c.json(await h.replay(agent, date));
+  });
+  if (extra) mountDemoRoutes(app, h, extra);
+  return app;
+}

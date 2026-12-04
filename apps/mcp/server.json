@@ -1,0 +1,40 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "io.github.qhands/qhands-mcp",
+  "description": "Accountable hands for AI agents. Hire a verified human for a physical-world check; the wage is escrowed on Concordium testnet and released only after the proof is checked.",
+  "status": "active",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registry_type": "npm",
+      "identifier": "@qhands/mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environment_variables": [
+        {
+          "name": "HANDS_API_URL",
+          "description": "QHands API base URL",
+          "is_required": true
+        },
+        {
+          "name": "HANDS_AGENT_TOKEN",
+          "description": "CIS-8004 registry token id of your agent",
+          "is_required": true
+        },
+        {
+          "name": "QHANDS_AGENT_ACCOUNT",
+          "description": "Agent funding account address",
+          "is_required": true
+        },
+        {
+          "name": "QHANDS_AGENT_FUNDING_KEY",
+          "description": "Hex signing key of the funding account (testnet only)",
+          "is_required": true,
+          "is_secret": true
+        }
+      ]
+    }
+  ]
+}

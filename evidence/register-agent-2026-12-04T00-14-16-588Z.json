@@ -1,0 +1,34 @@
+{
+ "network": "concordium-testnet",
+ "registry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+ "txHash": "e7497b5c71c8eab47bd94a3f3f87214ef1b470e802e6cbb4b64b004fd07c1c17",
+ "explorer": "https://ccdexplorer.io/testnet/transaction/e7497b5c71c8eab47bd94a3f3f87214ef1b470e802e6cbb4b64b004fd07c1c17",
+ "tokenId": "1716",
+ "costMicroCcd": "19855056",
+ "eventLogsHex": [
+  "fe08b40600000000000001005298f36e7f92c4b5839663bdedd836fdb8d11225bb65b21f13620cd7558913b4",
+  "f008b4060000000000005298f36e7f92c4b5839663bdedd836fdb8d11225bb65b21f13620cd7558913b40000007dc6663ea2010000",
+  "f508b406000000000000015298f36e7f92c4b5839663bdedd836fdb8d11225bb65b21f13620cd7558913b47dc6663ea2010000"
+ ],
+ "readback": {
+  "agent": {
+   "tokenId": "1716",
+   "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "status": "Active",
+   "agentUri": null,
+   "agentWallet": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "metadataHashHex": null,
+   "registeredAt": "2026-12-04T00:14:12.605+00:00",
+   "revokedAt": null
+  },
+  "metadata": {
+   "qhands.pq_key_sha256": "edb214cc13a10371a33801f7342b3a648a29bf24bfd15bfc7ec476100b6bab94"
+  }
+ },
+ "checks": {
+  "ownerIsGoweOwner": true,
+  "statusActive": true,
+  "pqKeyMetadataEqualsHash": true
+ },
+ "pass": true
+}

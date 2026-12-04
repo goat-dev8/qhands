@@ -1,0 +1,64 @@
+# Render blueprint (documentation of the free-tier layout; services were created through the API, secrets are set there and never stored in git).
+# Everything runs on Concordium TESTNET. Free plans only: services sleep after 15 minutes idle (first request may take about a minute), free Postgres expires after 30 days.
+databases:
+  - name: qhands-db
+    plan: free
+    region: oregon
+services:
+  # The only service that holds identity-level secrets (secret file identity.json). It prepares escrow credentials and never signs or sends a transaction.
+  - type: web
+    name: qhands-factory
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm hosted:factory
+    healthCheckPath: /health
+    envVars:
+      - { key: QHANDS_HOSTED, value: "1" }
+      - { key: DATABASE_URL, fromDatabase: { name: qhands-db, property: connectionString } }
+      - { key: FACTORY_HMAC_SECRET, sync: false }
+      - { key: QHANDS_IDENTITY_SECRETS_FILE, value: /etc/secrets/identity.json }
+      - { key: FACTORY_USED_INDEXES, sync: false }
+  # REST API, demo routes and the streamable-HTTP MCP endpoint (/mcp). Role keys only: owner, sponsor, agent, anchor, DEMO worker.
+  - type: web
+    name: qhands-api
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm hosted:api
+    healthCheckPath: /health
+    envVars:
+      - { key: QHANDS_HOSTED, value: "1" }
+      - { key: HOST, value: 0.0.0.0 }
+      - { key: DATABASE_URL, fromDatabase: { name: qhands-db, property: connectionString } }
+      - { key: STATE_KEK, sync: false }
+      - { key: FACTORY_URL, sync: false }
+      - { key: FACTORY_HMAC_SECRET, sync: false }
+      - { key: VERIFIER_URL, sync: false }
+      - { key: VERIFIER_HMAC_SECRET, sync: false }
+      - { key: QHANDS_AGENT_TOKEN, value: "1716" }
+      - { key: QHANDS_CRED_KEY_0, sync: false }   # owner
+      - { key: QHANDS_CRED_KEY_1, sync: false }   # sponsor
+      - { key: QHANDS_CRED_KEY_4, sync: false }   # agent
+      - { key: QHANDS_CRED_KEY_5, sync: false }   # anchor
+      - { key: QHANDS_CRED_KEY_6, sync: false }   # DEMO worker
+  # Separate process with its own keys (policy verifier + the two escrow verifier roots). Never shares secrets with the API except the HMAC secret.
+  - type: web
+    name: qhands-verifier
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm hosted:verifier
+    healthCheckPath: /health
+    envVars:
+      - { key: QHANDS_HOSTED, value: "1" }
+      - { key: HOST, value: 0.0.0.0 }
+      - { key: DATABASE_URL, fromDatabase: { name: qhands-db, property: connectionString } }
+      - { key: VERIFIER_HMAC_SECRET, sync: false }
+      - { key: VERIFIER_KEK, sync: false }
+      - { key: QHANDS_CRED_KEY_3, sync: false }   # policy verifier
+      - { key: QHANDS_CRED_KEY_8, sync: false }   # verifier root A
+      - { key: QHANDS_CRED_KEY_9, sync: false }   # verifier root B

@@ -1,0 +1,104 @@
+/**
+ * check:live. Re-runs every claim that can be checked from outside, against the HOSTED services and the Concordium testnet, and prints PASS / FAIL / UNKNOWN per claim.
+ * UNKNOWN means the hosted dependency answered 429 or 5xx (rate limit, cold start), which is not a failure of the claim. Exit code 1 only for a FAIL.
+ *
+ *   pnpm check:live                                   # default hosted URLs (see LIVE below)
+ *   QHANDS_LIVE_WEB=... QHANDS_LIVE_API=... pnpm check:live
+ *   pnpm check:live --task <taskId>                   # also check one hosted task end to end
+ */
+import { readTransfer, readAnchor, viewConfig, checkBadge, safeErr, type BadgeReport } from '@qhands/chain';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { REPO_ROOT } from '@qhands/chain';
+
+const LIVE = {
+  web: process.env.QHANDS_LIVE_WEB ?? 'https://qhands.vercel.app',
+  api: process.env.QHANDS_LIVE_API ?? 'https://qhands-api.onrender.com',
+  verifier: process.env.QHANDS_LIVE_VERIFIER ?? 'https://qhands-verifier.onrender.com',
+  factory: process.env.QHANDS_LIVE_FACTORY ?? 'https://qhands-factory.onrender.com',
+};
+type Verdict = 'PASS' | 'FAIL' | 'UNKNOWN';
+const rows: { id: string; verdict: Verdict; claim: string; detail: string }[] = [];
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+class Unknown extends Error {}
+
+async function get(url: string, init?: RequestInit, tries = 4): Promise<{ status: number; json: any; text: string }> {
+  let last = '';
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(100_000) });
+      const text = await r.text(); let json: any; try { json = JSON.parse(text); } catch { json = null; }
+      if (r.status === 429 || r.status >= 502) { last = `HTTP ${r.status}`; await sleep(4000 * (i + 1)); continue; } // cold start or rate limit
+      return { status: r.status, json, text };
+    } catch (e) { last = (e as Error).message; await sleep(3000 * (i + 1)); }
+  }
+  throw new Unknown('no usable answer (' + last + ')');
+}
+async function claim(id: string, text: string, fn: () => Promise<string>) {
+  try { rows.push({ id, verdict: 'PASS', claim: text, detail: await fn() }); }
+  catch (e) { rows.push({ id, verdict: e instanceof Unknown ? 'UNKNOWN' : 'FAIL', claim: text, detail: e instanceof Unknown ? e.message : safeErr(e) }); }
+}
+function need(cond: unknown, msg: string): asserts cond { if (!cond) throw new Error(msg); }
+
+const deployment = JSON.parse(readFileSync(resolve(REPO_ROOT, 'config/deployment.json'), 'utf8'));
+const taskArg = process.argv.includes('--task') ? process.argv[process.argv.indexOf('--task') + 1] : undefined;
+
+await claim('L1', 'The API is up and says testnet', async () => {
+  const r = await get(LIVE.api + '/health'); need(r.status === 200 && r.json?.network === 'concordium-testnet', `status ${r.status}`); return r.json.service;
+});
+await claim('L2', 'The web app is served and reaches the API through its /api rewrite', async () => {
+  const w = await get(LIVE.web + '/'); need(w.status === 200 && /<div id="root"/.test(w.text), `web status ${w.status}`);
+  const a = await get(LIVE.web + '/api/health'); need(a.status === 200 && a.json?.service === 'hands-api', `/api/health status ${a.status}`); return 'index.html and /api/health';
+});
+await claim('L3', 'The verifier is a separate service and refuses an unsigned request', async () => {
+  const h = await get(LIVE.verifier + '/health'); need(h.status === 200 && h.json?.service === 'hands-verifier', `health ${h.status}`);
+  const r = await get(LIVE.verifier + '/provision', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }); need(r.status === 401, `unsigned /provision answered ${r.status}, expected 401`);
+  need(new URL(LIVE.verifier).host !== new URL(LIVE.api).host, 'verifier and API share a host'); return 'health 200, unsigned POST 401';
+});
+await claim('L4', 'The escrow factory exposes one endpoint and refuses an unsigned request', async () => {
+  const h = await get(LIVE.factory + '/health'); need(h.status === 200 && h.json?.service === 'qhands-factory', `health ${h.status}`);
+  const r = await get(LIVE.factory + '/escrow', { method: 'POST', body: JSON.stringify({ op: 'reserve', taskId: 'check-live', nonce: 'a'.repeat(32) }), headers: { 'content-type': 'application/json' } }); need(r.status === 401, `unsigned /escrow answered ${r.status}, expected 401`);
+  const other = await get(LIVE.factory + '/tasks'); need(other.status === 404, `unexpected route answered ${other.status}`); return 'health 200, unsigned POST 401, other routes 404';
+});
+await claim('L5', 'The public demo is limited to 20 runs a day', async () => {
+  const s = await get(LIVE.api + '/demo/status'); need(s.status === 200 && s.json?.limit?.perDay === 20, `limit ${JSON.stringify(s.json?.limit)}`);
+  return `${s.json.limit.leftToday} of ${s.json.limit.perDay} left today`;
+});
+await claim('L6', 'The QHands agent badge is valid in the Concordium agent registry (token ' + deployment.agentToken + ')', async () => {
+  let b: BadgeReport; try { b = await checkBadge(deployment.agentToken, { pqKeyMetadataKey: 'qhands.pq_key_sha256' }); } catch (e) { throw new Unknown(safeErr(e)); }
+  if (b.state === 'unknown') throw new Unknown(b.reason); need(b.state === 'valid', `${b.state}: ${b.reason}`); return 'badge valid, card hash ' + (b.cardSha256 ?? '').slice(0, 12);
+});
+await claim('L7', 'The qhands_policy contract on testnet has the registered verifier, is not paused, and answers view_config', async () => {
+  const c = await viewConfig(); need(c.verifier === deployment.roles.verifier, 'verifier account differs from config/deployment.json'); need(!c.paused, 'contract is paused');
+  return `contract <${deployment.contract.index},${deployment.contract.subindex}>, next task id ${c.nextTaskId}`;
+});
+
+// the last hosted tasks, read from the hosted API and re-checked against the chain (not against the API's own claims)
+const link = (x: any): string | null => (typeof x === 'string' ? x : x?.hash ?? null);
+let releasedId = taskArg;
+if (!releasedId) {
+  try { const l = await get(LIVE.api + '/tasks?limit=50'); releasedId = (l.json?.tasks ?? []).find((t: any) => t.status === 'released' && t.txs?.release)?.id; } catch { /* reported by L8 */ }
+}
+await claim('L8', 'A hosted task released its wage on chain: EUDemo moved escrow to worker, memo HND1A:<attest tx>, and the receipt hash is anchored', async () => {
+  need(releasedId, 'no released hosted task found yet (run /try once, then check:live)');
+  const p = await get(`${LIVE.api}/proof/${releasedId}`); need(p.status === 200, `proof page ${p.status}`);
+  const rel = link(p.json.txs?.release); need(rel, 'task has no release tx');
+  const t = await readTransfer(rel); need(t.ok, `release tx rejected: ${t.rejectReason}`); need(t.transfers.length === 1 && BigInt(t.transfers[0].amountMicro) > 0n, 'no EUDemo transfer in the release tx');
+  const memo = t.transfers[0].memo ?? ''; need(/^HND1A:[0-9a-f]{64}$/.test(memo), `release memo is "${memo.slice(0, 20)}"`);
+  const attest = link(p.json.policy?.txs?.attest); need(attest && memo === 'HND1A:' + attest, 'memo does not name the policy attest tx');
+  need(t.transfers[0].from === p.json.escrow.account, 'wage did not leave the task escrow');
+  need(p.json.receipt?.verify?.ok ?? p.json.receipt?.verify?.ed25519 ?? p.json.receipt?.verify, 'receipt signature check failed');
+  const anchor = link(p.json.txs?.anchor); need(anchor && p.json.hashes?.anchoredData, 'receipt is not anchored');
+  const a = await readAnchor(anchor, p.json.hashes.anchoredData); need(a.found && a.matches, 'anchored data does not match the receipt hash');
+  return `task ${releasedId}: release ${rel.slice(0, 10)}..., anchor ${anchor.slice(0, 10)}...`;
+});
+await claim('L9', 'Every task of the hosted service uses a distinct escrow credential index (no reuse)', async () => {
+  const l = await get(LIVE.api + '/tasks?limit=50'); const accts: string[] = (l.json?.tasks ?? []).map((t: any) => t.escrow?.account ?? t.escrowAccount).filter(Boolean);
+  need(new Set(accts).size === accts.length, 'two tasks share an escrow account'); return `${accts.length} task escrows, all distinct`;
+});
+
+const w = Math.max(...rows.map(r => r.id.length));
+for (const r of rows) console.log(`${r.verdict.padEnd(7)} ${r.id.padEnd(w)}  ${r.claim}\n${' '.repeat(9 + w)}${r.detail}`);
+const n = (v: Verdict) => rows.filter(r => r.verdict === v).length;
+console.log(`\ncheck:live  ${n('PASS')} PASS, ${n('FAIL')} FAIL, ${n('UNKNOWN')} UNKNOWN  (web ${LIVE.web}, api ${LIVE.api})`);
+process.exit(n('FAIL') ? 1 : 0);

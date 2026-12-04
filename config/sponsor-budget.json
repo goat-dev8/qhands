@@ -1,0 +1,7 @@
+{
+  "perAgentDailyTx": 400,
+  "perWorkerDailyTx": 400,
+  "perAgentDailyMicroCcd": 2000000000,
+  "perWorkerDailyMicroCcd": 2000000000,
+  "globalDailyMicroCcd": 4000000000
+}

@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+import { api, plain, ApiError } from '../lib/api';
+import { TaskSchema, WhoSchema } from '../lib/types';
+import { eudemo, timeLeft, short, EXPLORER_ACCOUNT } from '../lib/format';
+import { getCreds, getWorkerAccount, putCreds } from '../lib/worker';
+import { loadOrCreateWorkerKey, sealPhoto, signDigest } from '../lib/crypto';
+import { verifyBeforeSign, type Pending } from '../lib/verifySign';
+import { TaskState, nextAction } from '../components/TaskState';
+import { Capture, type Captured } from '../components/Capture';
+import { WhoBehindSheet } from '../components/WhoBehindSheet';
+import { Btn, Card, ErrorBox, Mono, Sk, Source, Tag, TxLink, linkBtn } from '../components/ui';
+
+const TaskEnv = z.object({ task: TaskSchema });
+
+export default function WorkerTask() {
+  const { id = '' } = useParams(); const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['task', id], retry: 0, queryFn: () => api(`/tasks/${id}`, TaskEnv).then(r => r.task), refetchInterval: 2500 });
+  const t = q.data; const account = getWorkerAccount(); const creds = getCreds(id);
+  const [sheet, setSheet] = useState(false);
+  const who = useQuery({ queryKey: ['who', id], enabled: sheet, retry: 0, queryFn: () => api(`/tasks/${id}/who`, WhoSchema) });
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const accept = useMutation({
+    mutationFn: async () => {
+      if (!account) throw new Error('Set your payout account first.');
+      const key = loadOrCreateWorkerKey();
+      const r = await api(`/tasks/${id}/accept`, z.object({ workerKey: z.string(), nonceWord: z.string(), nonceIssuedAt: z.string(), verification: z.object({ level: z.string(), label: z.string() }) }).passthrough(), { method: 'POST', body: { workerAccount: account, workerPublicKey: key.pub } });
+      putCreds(id, { workerKey: r.workerKey, nonceWord: r.nonceWord, nonceIssuedAt: r.nonceIssuedAt, workerAccount: account });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['task', id] }),
+  });
+
+  // signing loop: only for the two requests a worker ever signs, and only after verifying each one
+  const busySign = useRef(false); const seen = useRef(new Set<string>());
+  useEffect(() => {
+    if (!t || !creds || !['accepted', 'approved'].includes(t.status) || refusal) return;
+    const key = loadOrCreateWorkerKey();
+    const tick = async () => {
+      if (busySign.current) return; busySign.current = true;
+      try {
+        const { pending } = await api(`/tasks/${id}/pending?role=worker`, z.object({ pending: z.array(z.any()) }), { headers: { 'x-worker-key': creds.workerKey } });
+        for (const p of pending as Pending[]) {
+          const tag = p.actionId + p.digest; if (seen.current.has(tag)) continue;
+          const v = await verifyBeforeSign(p, { myPub: key.pub, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount });
+          if (!v.ok) { setRefusal(`I refused to sign "${p.kind}": ${v.reason}`); return; }
+          if (v.note) setNote(v.note); else setNote(`Verified before signing (${v.deep === 'recomputed' ? 'digest recomputed in your browser' : 'fields checked'}).`);
+          await api(`/tasks/${id}/signatures`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { role: 'worker', actionId: p.actionId, signature: signDigest(p.digest, key.secret) } });
+          seen.current.add(tag); qc.invalidateQueries({ queryKey: ['task', id] });
+        }
+      } catch { /* the next tick retries; hard errors surface in the task status */ } finally { busySign.current = false; }
+    };
+    void tick(); const h = setInterval(tick, 2500); return () => clearInterval(h);
+  }, [t?.status, t?.escrowAccount, !!creds, refusal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const escrow = useQuery({ queryKey: ['escrow', id], enabled: !!t?.txs.fund, retry: 0, refetchInterval: 15_000, queryFn: () => api(`/tasks/${id}/escrow`, z.object({ account: z.string().nullable(), eudemo: z.string(), ccd: z.string(), readAt: z.string() }).passthrough()) });
+  const [shot, setShot] = useState<Captured | null>(null);
+  const submit = useMutation({
+    mutationFn: async () => {
+      if (!shot || !t || !creds) throw new Error('Nothing to send.');
+      const k = await api(`/tasks/${id}/seal-key`, z.object({ agentKemPublicKey: z.string() }));
+      const sealed = sealPhoto(shot.bytes, k.agentKemPublicKey, id); // sealed here, in the browser, before anything is uploaded
+      return api(`/tasks/${id}/proof`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { sealed, meta: { nonceWord: creds.nonceWord, capturedAt: shot.capturedAt, lat: shot.lat, lon: shot.lon, dwellSeconds: shot.dwellSeconds } } });
+    },
+    onSuccess: () => { setShot(null); qc.invalidateQueries({ queryKey: ['task', id] }); },
+  });
+
+  if (q.isLoading) return <div className="mx-auto max-w-md space-y-3"><Sk className="h-8 w-2/3" /><Sk className="h-24 w-full" /><Sk className="h-48 w-full" /></div>;
+  if (q.isError || !t) return <div className="mx-auto max-w-md"><ErrorBox>{plain(q.error)}</ErrorBox><Link to="/w" className={`${linkBtn('quiet')} mt-3`}>Back to tasks</Link></div>;
+  const act = nextAction(t.status);
+  const mine = !!creds && creds.workerAccount === t.worker;
+  const locked = ['escrow_funded', 'proof_submitted', 'approved', 'released'].includes(t.status);
+
+  return (
+    <div className="mx-auto max-w-md space-y-4">
+      <Link to="/w" className="inline-flex min-h-11 items-center text-sm font-semibold underline">← All tasks</Link>
+      <div>
+        <h1 className="font-display text-2xl font-bold sm:text-3xl">{t.question}</h1>
+        <p className="mt-1 text-sm text-muted"><span className="num">{eudemo(t.wageMicro)}</span> EUDemo (test token) · {t.status === 'posted' ? timeLeft(t.deadline) : t.status} · within <span className="num">{t.radiusM}</span> m of {t.place.label || 'the place'} · agent #{t.agentToken}</p>
+        <Btn tone="quiet" className="mt-2" onClick={() => setSheet(true)}>Who's behind this agent</Btn>
+      </div>
+
+      {t.status === 'posted' && (
+        <Card>
+          <p className="text-sm text-muted">Accepting creates a 4-key escrow with your key, then the agent locks the wage in it. You can leave only after the wage is locked.</p>
+          {!account ? <p className="mt-3"><Link className={linkBtn('ink')} to="/w/me">Set your payout account first</Link></p>
+            : <><p className="mt-2 text-sm">Paid to <a className="hash underline" href={EXPLORER_ACCOUNT(account)} target="_blank" rel="noreferrer">{short(account, 8, 6)} ↗</a></p>
+              <Btn tone="primary" className="mt-3 w-full" busy={accept.isPending} onClick={() => accept.mutate()}>Accept this task</Btn></>}
+          {accept.isError && <div className="mt-3"><ErrorBox>{plain(accept.error)}{accept.error instanceof ApiError && accept.error.body.error === 'worker_not_verified' ? ' Worker verification is a DEV allow-list in this build; use the TEAM DEMO worker account on the account page.' : ''}</ErrorBox></div>}
+        </Card>
+      )}
+      {t.status !== 'posted' && !mine && <ErrorBox>This task was accepted on another device or browser, so this browser has no key for it.</ErrorBox>}
+
+      {mine && (
+        <Card>
+          {locked && (
+            <div className="mb-4 rounded-xl border border-line bg-paper p-3" data-testid="wage-chip">
+              <div className="flex flex-wrap items-center gap-2"><Tag kind="pass">wage locked</Tag><span className="num font-semibold">{eudemo(t.wageMicro)} EUDemo</span>{t.txs.fund && <TxLink hash={t.txs.fund.hash} label="funding tx" />}</div>
+              {t.escrowAccount && <p className="mt-1 text-xs text-muted">Escrow <a className="hash underline" href={EXPLORER_ACCOUNT(t.escrowAccount)} target="_blank" rel="noreferrer">{short(t.escrowAccount, 8, 6)} ↗</a>: 4 keys, 3 needed.</p>}
+              <p className="mt-1 text-xs">Escrow EUDemo balance now: {escrow.data ? <><strong className="num">{escrow.data.eudemo}</strong> <Source /> <span className="text-muted">(includes a 100 EUDemo testnet faucet credit)</span></> : escrow.isLoading ? 'reading…' : 'unavailable'}</p>
+            </div>
+          )}
+          <TaskState task={t} />
+          {note && <p className="mt-2 text-xs text-muted">{note}</p>}
+          {refusal && <div className="mt-3"><ErrorBox>{refusal}</ErrorBox></div>}
+          {t.status === 'escrow_funded' && creds && (
+            <div className="mt-4 border-t border-line pt-4">
+              {!shot ? <Capture taskId={t.id} nonceWord={creds.nonceWord} place={t.place} radiusM={t.radiusM} onCaptured={setShot} /> : (
+                <div className="space-y-3">
+                  <img src={shot.previewUrl} alt="Captured proof, not yet sent" className="w-full rounded-xl" />
+                  <p className="text-xs text-muted">Sealed in this browser to the agent's key before it is uploaded. Only hashes will be public.</p>
+                  <div className="flex gap-3"><Btn tone="primary" busy={submit.isPending} onClick={() => submit.mutate()}>Seal and send</Btn><Btn tone="quiet" onClick={() => setShot(null)}>Retake</Btn></div>
+                </div>
+              )}
+              {submit.isError && <div className="mt-3"><ErrorBox><strong>Refused before the chain:</strong> {plain(submit.error)}{submit.error instanceof ApiError && submit.error.body.error ? <> <Mono>({String(submit.error.body.error)})</Mono></> : ''}</ErrorBox></div>}
+            </div>
+          )}
+          {t.proof && <p className="mt-3 text-xs text-muted">Sealed proof hashes: <Mono>{short(t.proof.plaintextSha256, 10, 6)}</Mono> / <Mono>{short(t.proof.ciphertextSha256, 10, 6)}</Mono></p>}
+          {t.status === 'released' && (
+            <div className="mt-4 space-y-2 border-t border-line pt-4">
+              <p className="font-semibold text-ok-text">Paid: {eudemo(t.wageMicro)} EUDemo is in your account. You held 0 CCD; the fee was sponsored.</p>
+              <p className="flex flex-wrap gap-3">{t.txs.release && <TxLink hash={t.txs.release.hash} label="release tx" />}{t.txs.anchor && <TxLink hash={t.txs.anchor.hash} label="receipt anchor" />}</p>
+              <Link to={`/proof/${t.id}`} className={linkBtn('quiet')}>Open the public proof</Link>
+            </div>
+          )}
+          {act.kind === 'stop' && <p className="mt-3 text-sm text-bad-text">{act.text}</p>}
+        </Card>
+      )}
+      {sheet && <WhoBehindSheet who={who.data} loading={who.isLoading} error={who.isError ? plain(who.error) : undefined} onClose={() => setSheet(false)} />}
+    </div>
+  );
+}

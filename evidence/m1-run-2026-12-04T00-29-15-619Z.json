@@ -1,0 +1,588 @@
+{
+ "schema": "hands-m1-evidence/1",
+ "network": "concordium-testnet",
+ "startedAt": "2026-12-04T00:29:15.619Z",
+ "finishedAt": "2026-12-04T00:34:22.413Z",
+ "meta": {
+  "sponsorAddress": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE",
+  "sponsorCcdBefore": "19854354541",
+  "agentFundingAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "sponsorCcdAfter": "19782347454",
+  "sponsorCcdSpentMicro": "72007087",
+  "agentEUDemoAfter": "96.510000"
+ },
+ "summary": {
+  "probes": 2,
+  "pass": 1,
+  "fail": 1,
+  "error": 0,
+  "txCount": 11,
+  "sponsorCostMicroCcd": "33813040"
+ },
+ "probes": [
+  {
+   "id": "E8",
+   "title": "Full loop: MCP client hires, scripted worker accepts and submits a proof photo, agent approves, wage lands, receipt anchored, replay is all checks",
+   "claim": "An MCP client calls hire_human; a worker with 0 CCD accepts and submits a sealed photo from fixtures/; approve releases the wage with verifierA+verifierB+worker; a hybrid receipt is anchored; /replay recomputes every line.",
+   "status": "fail",
+   "detail": {
+    "apiUrl": "http://127.0.0.1:49191",
+    "verifierUrl": "http://127.0.0.1:49190",
+    "controlAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+    "mcpUrl": "http://127.0.0.1:49192/mcp",
+    "gateToken": "1716",
+    "taskId": "T-a6360fb92e",
+    "hireText": "Task T-a6360fb92e: POSTED\nQuestion: Is the shop open right now? Photograph the door sign.\nPlace: Test place (fixed coordinates, no real venue)   Wage: 1.000000 EUDemo (test wage token)   Deadline: 2026-12-04T01:59:16.851Z\nWaiting for a nearby worker to accept. Nothing is locked yet; the escrow is created when someone accepts.\nEscrow account (4 keys, threshold 3): 3RsuqwWa2EfTb4o7whNdfniz5HNhyop5nHpzGKjsnAY7z1sMja\nAgent badge: valid (registered, active, card hash matches chain, badge block names this token and owner)\nUse task_status with taskId \"T-a6360fb92e\" to follow it.\nNetwork: Concordium TESTNET. EUDemo is a test wage token, not money.",
+    "who": {
+     "token": "1716",
+     "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+     "badge": "valid",
+     "cardHashMatch": true,
+     "registryAgeDays": 0,
+     "history": {
+      "source": "this Hands task book only",
+      "total": 1,
+      "posted": 1
+     }
+    },
+    "escrow": "3RsuqwWa2EfTb4o7whNdfniz5HNhyop5nHpzGKjsnAY7z1sMja",
+    "verification": {
+     "level": "V1_RECORD",
+     "label": "Worker record on the policy contract until 2027-01-03, residence DK"
+    },
+    "verifierKeysAtRest": "AES-256-GCM, KEK from env, entry bound to task id",
+    "refusals": {
+     "wrong_nonce": {
+      "status": 422,
+      "error": "proof_wrong_nonce",
+      "chainTxSent": false
+     },
+     "out_of_radius": {
+      "status": 422,
+      "error": "proof_out_of_radius",
+      "chainTxSent": false
+     },
+     "too_short_dwell": {
+      "status": 422,
+      "error": "proof_dwell_too_short",
+      "chainTxSent": false
+     },
+     "future_capture": {
+      "status": 422,
+      "error": "proof_capture_in_future",
+      "chainTxSent": false
+     },
+     "sponsorCcdBefore": "19820917017",
+     "sponsorCcdAfter": "19820917017",
+     "escrowNonceBefore": "1",
+     "escrowNonceAfter": "1",
+     "statusAfter": "escrow_funded"
+    },
+    "approveText": "Task T-a6360fb92e: RELEASED\nQuestion: Is the shop open right now? Photograph the door sign.\nPlace: Test place (fixed coordinates, no real venue)   Wage: 1.000000 EUDemo (test wage token)   Deadline: 2026-12-04T01:59:16.851Z\nDone. The wage was released to the worker and a hybrid-signed receipt was anchored on chain.\nWorker account: 4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn\nEscrow account (4 keys, threshold 3): 3RsuqwWa2EfTb4o7whNdfniz5HNhyop5nHpzGKjsnAY7z1sMja\nTransactions (Concordium testnet):\n  - escrow account created: https://ccdexplorer.io/testnet/transaction/5f9f8bd82389adfe5785bc34715578fdd5115f47c0fb0c334a272de2398b1f32\n  - wage locked in escrow: https://ccdexplorer.io/testnet/transaction/adb7155c599cb65e1c34ae3e377f1cab958c54f26aeff15c113d09f14689bce7\n  - wage released to worker: https://ccdexplorer.io/testnet/transaction/6071498f2f0c2d088052ea016b5e9fd4470b02b2ee97185dfcbba2743b701e91\nWage released and receipt anchored. Call receipt for the full proof.\nNetwork: Concordium TESTNET. EUDemo is a test wage token, not money.",
+    "links": {
+     "deploy": "https://ccdexplorer.io/testnet/transaction/5f9f8bd82389adfe5785bc34715578fdd5115f47c0fb0c334a272de2398b1f32",
+     "fund": "https://ccdexplorer.io/testnet/transaction/adb7155c599cb65e1c34ae3e377f1cab958c54f26aeff15c113d09f14689bce7",
+     "release": "https://ccdexplorer.io/testnet/transaction/6071498f2f0c2d088052ea016b5e9fd4470b02b2ee97185dfcbba2743b701e91",
+     "anchor": "https://ccdexplorer.io/testnet/transaction/1f788be8017c6c174f72e109d1ca8dae65aaa6d5a223e51289aef6613328600f"
+    },
+    "worker": {
+     "eudemoBefore": "101.000000",
+     "eudemoAfter": "102.000000",
+     "ccdBefore": "0",
+     "ccdAfter": "0"
+    },
+    "releaseSignerSet": {
+     "blockHash": "373978c2a1d3fa926283d7e948bce28f6bf65341edb4da3c87459996cbe0eedd",
+     "senderKeyIndexes": [
+      1,
+      2,
+      3
+     ],
+     "sponsorKeyIndexes": [
+      0
+     ]
+    },
+    "receiptText": "Task T-a6360fb92e: RELEASED\nQuestion: Is the shop open right now? Photograph the door sign.\nPlace: Test place (fixed coordinates, no real venue)   Wage: 1.000000 EUDemo (test wage token)   Deadline: 2026-12-04T01:59:16.851Z\nDone. The wage was released to the worker and a hybrid-signed receipt was anchored on chain.\nWorker account: 4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn\nEscrow account (4 keys, threshold 3): 3RsuqwWa2EfTb4o7whNdfniz5HNhyop5nHpzGKjsnAY7z1sMja\nTransactions (Concordium testnet):\n  - escrow account created: https://ccdexplorer.io/testnet/transaction/5f9f8bd82389adfe5785bc34715578fdd5115f47c0fb0c334a272de2398b1f32\n  - wage locked in escrow: https://ccdexplorer.io/testnet/transaction/adb7155c599cb65e1c34ae3e377f1cab958c54f26aeff15c113d09f14689bce7\n  - wage released to worker: https://ccdexplorer.io/testnet/transaction/6071498f2f0c2d088052ea016b5e9fd4470b02b2ee97185dfcbba2743b701e91\n  - receipt hash anchored: https://ccdexplorer.io/testnet/transaction/1f788be8017c6c174f72e109d1ca8dae65aaa6d5a223e51289aef6613328600f\nReceipt for T-a6360fb92e (released)\nReceipt signatures (Ed25519 AND ML-DSA-65): both valid\nReceipt sha256: f5a42bc6b41fe58c2f5c8100aae6840f06af97eaf936fa5ea1250e99ab3506b2\nOn-chain anchor matches receipt hash: true   Bogus-hash control rejected: true\nRelease signer set read from the chain (key indexes): 1, 2, 3  (0 agent, 1 worker, 2 verifier A, 3 verifier B)\nLimit: Testnet only. EUDemo is a test wage token.\nLimit: Worker verification in M1 is a DEV allow-list, not real identity verification.\nLimit: Accounts are Ed25519 and not quantum-safe; only the receipt signature and the sealed proof are post-quantum hybrid.\nNetwork: Concordium TESTNET. EUDemo is a test wage token, not money.",
+    "receiptSha256": "f5a42bc6b41fe58c2f5c8100aae6840f06af97eaf936fa5ea1250e99ab3506b2",
+    "replay": {
+     "date": "2026-12-04",
+     "lines": [
+      {
+       "ok": true,
+       "check": "escrow account on chain: credential threshold 3, account threshold 1, 4 keys"
+      },
+      {
+       "ok": true,
+       "check": "escrow holds the agent and worker keys announced at accept"
+      },
+      {
+       "ok": true,
+       "check": "escrow account paid no CCD (fees are sponsored)"
+      },
+      {
+       "ok": true,
+       "check": "post_task tx on chain: finalized, success, qhands_policy.post_task sent by the expected account"
+      },
+      {
+       "ok": true,
+       "check": "post_task event carries the policy task id"
+      },
+      {
+       "ok": true,
+       "check": "accept tx on chain: finalized, success, qhands_policy.accept sent by the expected account"
+      },
+      {
+       "ok": true,
+       "check": "submit_proof tx on chain: finalized, success, qhands_policy.submit_proof sent by the expected account"
+      },
+      {
+       "ok": true,
+       "check": "submit_proof parameter carries the plaintext sha256 of the sealed photo"
+      },
+      {
+       "ok": true,
+       "check": "attest_release tx on chain: finalized, success, qhands_policy.attest_release sent by the expected account"
+      },
+      {
+       "ok": true,
+       "check": "attest tx re-verified: success, release, this policy task, sent by the contract verifier"
+      },
+      {
+       "ok": true,
+       "check": "contract view_task: escrow, wage and agent token equal the task book"
+      },
+      {
+       "ok": true,
+       "check": "contract view_task status is Released"
+      },
+      {
+       "ok": true,
+       "check": "funding tx: agent account -> escrow, amount equals the wage"
+      },
+      {
+       "ok": true,
+       "check": "release tx: escrow -> worker, amount equals the wage"
+      },
+      {
+       "ok": false,
+       "check": "release transfer memo on chain carries the attest tx hash (HND1A:12134fe9...)"
+      },
+      {
+       "ok": true,
+       "check": "release signer set read from chain is exactly keys 1,2,3 (both verifiers + worker)"
+      },
+      {
+       "ok": true,
+       "check": "Q-Seals recomputed: 6/6 verify (Ed25519 AND ML-DSA-65, pinned service key)"
+      },
+      {
+       "ok": true,
+       "check": "receipt hash recomputed from the stored envelope equals the recorded hash"
+      },
+      {
+       "ok": true,
+       "check": "receipt verifies: Ed25519 AND ML-DSA-65, with the pinned service key"
+      },
+      {
+       "ok": true,
+       "check": "anchor on chain equals \"HND1\" + receipt hash"
+      }
+     ]
+    },
+    "historyAfter": {
+     "source": "this Hands task book only",
+     "total": 1,
+     "released": 1
+    },
+    "checks": [
+     {
+      "name": "MCP client sees the 5 tools",
+      "pass": true,
+      "info": [
+       "approve",
+       "hire_human",
+       "receipt",
+       "reject",
+       "task_status"
+      ]
+     },
+     {
+      "name": "hire_human accepted by the agent gate (valid badge)",
+      "pass": true,
+      "info": "Task T-a6360fb92e: POSTED\nQuestion: Is the shop open right now? Photograph the door sign.\nPlace: Test place (fixed coordinates, no real venue)   Wage: 1.000000 EUDemo (test wage token)   Deadline: 2026-12-04T01:59:16.851Z\nWaiting for a nearby worker to accept. Nothing is locked yet; the escrow is cr"
+     },
+     {
+      "name": "who: badge valid, card hash matches the chain, owner known",
+      "pass": true,
+      "info": {
+       "token": "1716",
+       "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+       "badge": "valid",
+       "cardHashMatch": true,
+       "registryAgeDays": 0,
+       "history": {
+        "source": "this Hands task book only",
+        "total": 1,
+        "posted": 1
+       }
+      }
+     },
+     {
+      "name": "post_task finalized on the policy contract before accept",
+      "pass": true
+     },
+     {
+      "name": "task is listed for nearby workers",
+      "pass": true
+     },
+     {
+      "name": "worker verification is labelled DEV_DEMO (demo worker record), not a verified identity",
+      "pass": false,
+      "info": {
+       "level": "V1_RECORD",
+       "label": "Worker record on the policy contract until 2027-01-03, residence DK"
+      }
+     },
+     {
+      "name": "wage locked on chain: task reached escrow_funded",
+      "pass": true
+     },
+     {
+      "name": "verifier private keys exist only in the verifier key file, encrypted: no plaintext key in that file",
+      "pass": true
+     },
+     {
+      "name": "the API task book (sqlite file) contains no verifier private key",
+      "pass": true
+     },
+     {
+      "name": "wrong nonce refused with a plain code and chainTxSent=false",
+      "pass": true,
+      "info": {
+       "status": 422,
+       "error": "proof_wrong_nonce",
+       "chainTxSent": false
+      }
+     },
+     {
+      "name": "out-of-radius, short-dwell and future-dated captures refused, no chain tx",
+      "pass": true,
+      "info": {
+       "wrong_nonce": {
+        "status": 422,
+        "error": "proof_wrong_nonce",
+        "chainTxSent": false
+       },
+       "out_of_radius": {
+        "status": 422,
+        "error": "proof_out_of_radius",
+        "chainTxSent": false
+       },
+       "too_short_dwell": {
+        "status": 422,
+        "error": "proof_dwell_too_short",
+        "chainTxSent": false
+       },
+       "future_capture": {
+        "status": 422,
+        "error": "proof_capture_in_future",
+        "chainTxSent": false
+       }
+      }
+     },
+     {
+      "name": "no CCD left the sponsor during the refusals",
+      "pass": true,
+      "info": {
+       "spBefore": "19820917017",
+       "spAfter": "19820917017"
+      }
+     },
+     {
+      "name": "escrow nonce unchanged (no transaction was sent) and task still escrow_funded",
+      "pass": true
+     },
+     {
+      "name": "valid proof accepted: proof_submitted",
+      "pass": true,
+      "info": "proof_submitted"
+     },
+     {
+      "name": "agent got the photo decrypted locally (image block equals the fixture)",
+      "pass": true
+     },
+     {
+      "name": "approve returned status released",
+      "pass": true,
+      "info": {
+       "taskId": "T-a6360fb92e",
+       "status": "released",
+       "releaseTx": "6071498f2f0c2d088052ea016b5e9fd4470b02b2ee97185dfcbba2743b701e91",
+       "anchorTx": null
+      }
+     },
+     {
+      "name": "task has a release tx",
+      "pass": true
+     },
+     {
+      "name": "task has a anchor tx",
+      "pass": true
+     },
+     {
+      "name": "approve text carries explorer links",
+      "pass": true
+     },
+     {
+      "name": "the wage landed: worker +1.0 EUDemo",
+      "pass": true,
+      "info": {
+       "eudemoBefore": "101.000000",
+       "eudemoAfter": "102.000000",
+       "ccdBefore": "0",
+       "ccdAfter": "0"
+      }
+     },
+     {
+      "name": "worker held 0 CCD throughout",
+      "pass": true
+     },
+     {
+      "name": "agent account paid exactly the wage (1.0 EUDemo) and no CCD (fees sponsored)",
+      "pass": true,
+      "info": {
+       "before": "97.510000",
+       "after": "96.510000"
+      }
+     },
+     {
+      "name": "chain-read release signer set is keys 1,2,3 (worker, verifierA, verifierB)",
+      "pass": true,
+      "info": {
+       "blockHash": "373978c2a1d3fa926283d7e948bce28f6bf65341edb4da3c87459996cbe0eedd",
+       "senderKeyIndexes": [
+        1,
+        2,
+        3
+       ],
+       "sponsorKeyIndexes": [
+        0
+       ]
+      }
+     },
+     {
+      "name": "receipt tool: signatures valid, anchor matches, bogus control rejected",
+      "pass": true,
+      "info": "Task T-a6360fb92e: RELEASED\nQuestion: Is the shop open right now? Photograph the door sign.\nPlace: Test place (fixed coordinates, no real venue)   Wage: 1.000000 EUDemo (test wage token)   Deadline: 2026-12-04T01:59:16.851Z\nDone. The wage was released to the worker and a hybrid-signed receipt was anchored on chain.\nWorker account: 4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn\nEscrow account (4 keys, threshold 3): 3RsuqwWa2EfTb4o7whNdfniz5HNhyop5nHpzGKjsnAY7z1sMja\nTransactions (Concordium testnet):\n  - escrow account created: https://ccdexplorer.io/testnet/transaction/5f9f8bd82389adfe5785b"
+     },
+     {
+      "name": "GET /proof/:id verifies the hybrid receipt with the pinned PQ key",
+      "pass": true
+     },
+     {
+      "name": "GET /proof/:id anchor readback matches and bogus hash control does not",
+      "pass": true,
+      "info": {
+       "anchor": {
+        "found": true,
+        "dataHex": "484e4431f5a42bc6b41fe58c2f5c8100aae6840f06af97eaf936fa5ea1250e99ab3506b2",
+        "matches": true,
+        "sender": "3fy4XnqcpVKWmWDjE2bgyDEuhXRWnDmbAvStpkUXXdtfBcoY72",
+        "blockHash": "f756971f85ea983d001fd7563ac754042ef048d4258ce928110fdc1dd8e546fe"
+       },
+       "bogusHashControl": {
+        "tested": "484e4431d7e96fec6834d4a62f88fb18f354015e25c2778bb9e86abf3d915ca3e940526f",
+        "matchesChain": false,
+        "expected": false,
+        "pass": true
+       },
+       "receiptHashEqualsAnchor": true,
+       "releaseSignerSet": {
+        "blockHash": "373978c2a1d3fa926283d7e948bce28f6bf65341edb4da3c87459996cbe0eedd",
+        "senderKeyIndexes": [
+         1,
+         2,
+         3
+        ],
+        "sponsorKeyIndexes": [
+         0
+        ]
+       },
+       "policyTask": {
+        "agentToken": "1716",
+        "agentAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+        "escrow": "3RsuqwWa2EfTb4o7whNdfniz5HNhyop5nHpzGKjsnAY7z1sMja",
+        "wage": "1000000",
+        "deadlineMs": 1796349556851,
+        "country": "00",
+        "worker": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+        "status": "Released",
+        "proofHash": "3f9abc992ff5ac4a008144c363df50e2f65dd970292be59b6e0f679b7f7f6ffd",
+        "blind": false
+       }
+      }
+     },
+     {
+      "name": "replay returns ok for every line of this task",
+      "pass": false,
+      "info": [
+       {
+        "check": "release transfer memo on chain carries the attest tx hash (HND1A:12134fe9...)",
+        "ok": false,
+        "detail": {
+         "memo": "7846484e4431413a31323133346665393730633230303130323666636164326362303265623432346137303330346430363734396365306238313966316132316330356534316238"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "txs": [
+    {
+     "label": "escrow account created (4 keys, threshold 3)",
+     "hash": "5f9f8bd82389adfe5785bc34715578fdd5115f47c0fb0c334a272de2398b1f32",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/5f9f8bd82389adfe5785bc34715578fdd5115f47c0fb0c334a272de2398b1f32",
+     "ok": true,
+     "type": "accountCreation",
+     "rejectReason": null,
+     "sponsorCostMicro": "0",
+     "ms": 0
+    },
+    {
+     "label": "wage locked in escrow",
+     "hash": "adb7155c599cb65e1c34ae3e377f1cab958c54f26aeff15c113d09f14689bce7",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/adb7155c599cb65e1c34ae3e377f1cab958c54f26aeff15c113d09f14689bce7",
+     "ok": true,
+     "type": "tokenUpdate",
+     "rejectReason": null,
+     "sponsorCostMicro": "6600719",
+     "ms": 0
+    },
+    {
+     "label": "release 1.0 EUDemo escrow -> worker (verifierA + verifierB + worker)",
+     "hash": "6071498f2f0c2d088052ea016b5e9fd4470b02b2ee97185dfcbba2743b701e91",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/6071498f2f0c2d088052ea016b5e9fd4470b02b2ee97185dfcbba2743b701e91",
+     "ok": true,
+     "type": "tokenUpdate",
+     "rejectReason": null,
+     "sponsorCostMicro": "8945602",
+     "ms": 0
+    },
+    {
+     "label": "anchor hybrid receipt hash (RegisterData)",
+     "hash": "1f788be8017c6c174f72e109d1ca8dae65aaa6d5a223e51289aef6613328600f",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/1f788be8017c6c174f72e109d1ca8dae65aaa6d5a223e51289aef6613328600f",
+     "ok": true,
+     "type": "registerData",
+     "rejectReason": null,
+     "sponsorCostMicro": "5282245",
+     "ms": 0
+    }
+   ],
+   "ms": 69351,
+   "failure": "failed checks: worker verification is labelled DEV_DEMO (demo worker record), not a verified identity; replay returns ok for every line of this task"
+  },
+  {
+   "id": "E13",
+   "title": "On-chain refusals by the contract: expired-record accept, early refund, accept after deadline, release without proof",
+   "claim": "The contract itself (not the API) rejects WorkerExpired, RefundNotDue, PastDeadline and BadStatus; the rejected transactions are finalized on chain with the reject reason.",
+   "status": "pass",
+   "detail": {
+    "tasks": {
+     "t1": "4",
+     "t2": "5"
+    },
+    "checks": [
+     {
+      "name": "post task 1 (deadline +30 min): finalized OK, task id from the event log",
+      "pass": true,
+      "info": {
+       "id": "4",
+       "reject": null
+      }
+     },
+     {
+      "name": "accept with an expired record is rejected by the contract: WorkerExpired",
+      "pass": true,
+      "info": "WorkerExpired"
+     },
+     {
+      "name": "attest_refund before deadline + 24 h is rejected: RefundNotDue",
+      "pass": true,
+      "info": "RefundNotDue"
+     },
+     {
+      "name": "attest_release without a proof is rejected: BadStatus",
+      "pass": true,
+      "info": "BadStatus"
+     },
+     {
+      "name": "post task 2 (deadline +90 s): finalized OK, task id from the event log",
+      "pass": true,
+      "info": {
+       "id": "5",
+       "reject": null
+      }
+     },
+     {
+      "name": "accept after the deadline is rejected: PastDeadline",
+      "pass": true,
+      "info": "PastDeadline"
+     }
+    ]
+   },
+   "txs": [
+    {
+     "label": "post task 1 (deadline +30 min)",
+     "hash": "fe67e35f30ac9d14321efec10004dd7b45df5da326e0a105a5eb72c18fc7e9bc",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/fe67e35f30ac9d14321efec10004dd7b45df5da326e0a105a5eb72c18fc7e9bc",
+     "ok": true,
+     "sponsorCostMicro": "0"
+    },
+    {
+     "label": "verifier records demoWorker2 with a 40 s record",
+     "hash": "f7327dfe1d402bf88946804f1cfcb9c7ced6a7f3fa749afd050c1310e04d7ae6",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/f7327dfe1d402bf88946804f1cfcb9c7ced6a7f3fa749afd050c1310e04d7ae6",
+     "ok": true,
+     "sponsorCostMicro": "0"
+    },
+    {
+     "label": "demoWorker2 accept with an EXPIRED record",
+     "hash": "94851fed399a3b9f8e08189863994b6d6da1507338c513b4f610ba99d09afe21",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/94851fed399a3b9f8e08189863994b6d6da1507338c513b4f610ba99d09afe21",
+     "ok": false,
+     "sponsorCostMicro": "6492237"
+    },
+    {
+     "label": "verifier attest_refund before deadline + 24 h",
+     "hash": "da2bd2e242fcde8785c340f8e484799fa5b71df6aeb4089a1087b3c88c25fe38",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/da2bd2e242fcde8785c340f8e484799fa5b71df6aeb4089a1087b3c88c25fe38",
+     "ok": false,
+     "sponsorCostMicro": "0"
+    },
+    {
+     "label": "verifier attest_release on a task without proof",
+     "hash": "b5e32b9aef4f1780f0b35850edb42b456475fadad28eb3a0ac466e6a719de8fe",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/b5e32b9aef4f1780f0b35850edb42b456475fadad28eb3a0ac466e6a719de8fe",
+     "ok": false,
+     "sponsorCostMicro": "0"
+    },
+    {
+     "label": "post task 2 (deadline +90 s)",
+     "hash": "76bacc59ed42084dee14188428c90918c058c11db9b39221117d110a7f173886",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/76bacc59ed42084dee14188428c90918c058c11db9b39221117d110a7f173886",
+     "ok": true,
+     "sponsorCostMicro": "0"
+    },
+    {
+     "label": "demoWorker1 accept AFTER the deadline",
+     "hash": "3f9e2ba844e94b4373102b2cdaf39d92696eb81cff84a68a7dc19d20c0af723d",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/3f9e2ba844e94b4373102b2cdaf39d92696eb81cff84a68a7dc19d20c0af723d",
+     "ok": false,
+     "sponsorCostMicro": "6492237"
+    }
+   ],
+   "ms": 236363
+  }
+ ]
+}

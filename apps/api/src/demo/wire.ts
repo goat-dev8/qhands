@@ -1,0 +1,37 @@
+import { resolve } from 'node:path';
+import { REPO_ROOT, roleAddress, roleSigner, signControl, roleSigningKeyHex, signDigestHex, defaultConfig, safeErr } from '@qhands/chain';
+import { DevVerifier } from '../dev-verifier.js';
+import { loadOrCreateServiceKeys } from '../service-keys.js';
+import type { Hands } from '../service.js';
+import { DemoService } from './demo.js';
+import { createRealAttackPort } from './attack-real.js';
+import { EvidenceStore } from './evidence.js';
+import type { DemoRouteDeps } from './routes.js';
+import { getAccountState } from '@qhands/chain';
+import { readFileSync } from 'node:fs';
+
+/** Builds the demo, attack, evidence and node-read dependencies for the real (testnet) runtime. Returns a reason instead of throwing when demo cannot be enabled. */
+export async function createDemoDeps(hands: Hands, o: { dataDir?: string } = {}): Promise<DemoRouteDeps & { demoDisabledReason?: string }> {
+  const evidence = new EvidenceStore(resolve(REPO_ROOT, 'evidence'), resolve(REPO_ROOT, 'README.md'));
+  const base: DemoRouteDeps = { evidence, accountState: getAccountState };
+  if (process.env.HANDS_DEMO === '0') return { ...base, demoDisabledReason: 'HANDS_DEMO=0' };
+  try {
+    // All TEAM DEMO accounts are derived from the gowe seed (config roles). Nothing is read from the previous owner's files.
+    const agentAccount = await roleAddress('agent');
+    const workerAccount = await roleAddress('demoWorker1');
+    const attackChain = createRealAttackPort({ dataDir: o.dataDir ?? defaultConfig().dataDir, recipient: agentAccount });
+    const agentToken = process.env.QHANDS_AGENT_TOKEN ?? deployedAgentToken();
+    if (!agentToken) return { ...base, attackChain, demoDisabledReason: "BLOCKED-ON-REGISTRATION: the gowe QHands agent token is not registered yet (waits for the user's yes), so the live demo loop cannot pass the agent gate" };
+    if (hands.workers instanceof DevVerifier) hands.workers.add(workerAccount);
+    const sk = roleSigningKeyHex('agent');
+    const ownerKey = roleSigningKeyHex('owner'); const ownerAcct = await roleAddress('owner');
+    const hybridKeys = loadOrCreateServiceKeys(resolve(REPO_ROOT, 'data/gowe/agent-keys.private.json'));
+    const demo = new DemoService(hands, { agentToken, agentAccount, workerAccount, signFunding: d => signDigestHex(d, sk), hybridKeys,
+      control: { account: ownerAcct, sign: m => signControl(ownerAcct, m, [roleSigner('owner')]) as never, signDigest: d => signDigestHex(d, ownerKey) }, workerAccountKey: roleSigningKeyHex('demoWorker1') });
+    return { ...base, demo, attackChain };
+  } catch (e) { return { ...base, demoDisabledReason: safeErr(e) }; }
+}
+
+export function deployedAgentToken(): string {
+  try { return JSON.parse(readFileSync(resolve(REPO_ROOT, 'config/deployment.json'), 'utf8')).agentToken ?? ''; } catch { return ''; }
+}

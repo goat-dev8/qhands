@@ -1,0 +1,45 @@
+{
+  "name": "qhands",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Hands: AI agents hire verified humans, wage locked on Concordium testnet (milestone M1)",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "vitest run --project unit",
+    "test:unit": "vitest run --project unit",
+    "test:chain": "tsx scripts/test-chain.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "readme:proven": "tsx scripts/gen-proven.ts",
+    "api": "tsx apps/api/src/server.ts",
+    "mcp": "tsx apps/mcp/src/stdio.ts",
+    "qhands": "tsx scripts/qhands.ts",
+    "setup:accounts": "tsx scripts/setup-accounts.ts",
+    "deploy:policy": "tsx scripts/deploy-policy.ts",
+    "register-agent:dry-run": "tsx scripts/register-agent.ts",
+    "register-agent": "tsx scripts/register-agent.ts --send",
+    "set-agent-uri": "tsx scripts/set-agent-uri.ts",
+    "hosted:api": "tsx apps/mcp/src/hosted.ts",
+    "hosted:factory": "tsx apps/factory/src/server.ts",
+    "hosted:verifier": "tsx apps/verifier/src/server.ts",
+    "check:live": "tsx scripts/check-live.ts"
+  },
+  "devDependencies": {
+    "@concordium/web-sdk": "12.0.3",
+    "@electric-sql/pglite": "0.3.2",
+    "@electric-sql/pglite-socket": "^0.0.6",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@qhands/api": "workspace:*",
+    "@qhands/chain": "workspace:*",
+    "@qhands/mcp": "workspace:*",
+    "@qhands/receipt": "workspace:*",
+    "@qhands/verifier": "workspace:*",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.8",
+    "zod": "^3.24.0"
+  }
+}

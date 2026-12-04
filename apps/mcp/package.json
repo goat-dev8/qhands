@@ -1,0 +1,29 @@
+{
+  "name": "@qhands/mcp",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@qhands/api": "workspace:*",
+    "@qhands/chain": "workspace:*",
+    "@qhands/receipt": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.0",
+    "@hono/node-server": "^1.13.0"
+  },
+  "description": "MCP server: let an AI agent hire a verified human on Concordium (hire_human, task_status, approve, reject, receipt). Testnet.",
+  "license": "MIT",
+  "bin": {
+    "qhands-mcp": "src/stdio.ts"
+  },
+  "files": [
+    "src",
+    "server.json",
+    "README.md"
+  ],
+  "mcpName": "io.github.qhands/qhands-mcp",
+  "publishConfig": {
+    "access": "public"
+  },
+  "private": false
+}

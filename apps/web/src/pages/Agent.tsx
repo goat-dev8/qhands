@@ -1,0 +1,76 @@
+import { useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
+import { api, plain } from '../lib/api';
+import { TaskSchema, type Task } from '../lib/types';
+import { openPhoto } from '../lib/crypto';
+import { eudemo, short } from '../lib/format';
+import { Btn, Card, ErrorBox, Mono, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
+import { Link } from 'react-router-dom';
+
+interface Kit { agentToken: string; tasks: Record<string, string>; kemSecretKey: string; label?: string }
+const parseKit = (s: string): Kit => { const k = JSON.parse(s); if (!k || typeof k.kemSecretKey !== 'string' || typeof k.tasks !== 'object') throw new Error('This is not a QHands owner key file.'); return k; };
+
+export default function Agent() {
+  const { token = '' } = useParams(); const [sp] = useSearchParams();
+  const [kit, setKit] = useState<Kit | null>(() => { if (sp.get('kit') !== 'session') return null; try { const r = sessionStorage.getItem('hands.kit.' + token); return r ? parseKit(r) : null; } catch { return null; } });
+  const [kitErr, setKitErr] = useState('');
+  const q = useQuery({ queryKey: ['agent', token], retry: 0, refetchInterval: 8000, queryFn: () => api(`/agents/${token}`, z.object({ agentToken: z.string(), stats: z.record(z.number()), tasks: z.array(TaskSchema), note: z.string() })) });
+  const load = async (f?: File) => { if (!f) return; try { setKit(parseKit(await f.text())); setKitErr(''); } catch (e) { setKitErr(plain(e)); } };
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div><h1 className="font-display text-3xl font-bold sm:text-4xl">Agent #{token}: owner console</h1><p className="text-muted">Tasks, escrows, receipts and the sealed proofs. Proofs are decrypted <strong>in this browser</strong> with a key file you load; the key never leaves it.</p></div>
+      <Card>
+        <h2 className="font-display text-lg font-bold">Owner key</h2>
+        {kit ? <p className="mt-1 text-sm"><Tag kind="pass">key loaded</Tag> {kit.label ? <span className="text-muted">{kit.label}</span> : null} · {Object.keys(kit.tasks).length} task key(s)</p>
+          : <p className="mt-1 text-sm text-muted">No key loaded: you can read public data but not open sealed photos.</p>}
+        <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-control bg-card px-4 text-sm font-semibold hover:bg-ink-tint">Load key file (stays on this device)<input type="file" accept="application/json,.json" className="sr-only" onChange={e => void load(e.target.files?.[0])} /></label>
+        {kitErr && <div className="mt-2"><ErrorBox>{kitErr}</ErrorBox></div>}
+      </Card>
+      {q.isLoading && <Sk className="h-32 w-full" />}
+      {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
+      {q.data && <div className="flex flex-wrap items-center gap-2 text-sm"><Source /><span>{q.data.tasks.length} task(s)</span>{Object.entries(q.data.stats).map(([k, v]) => <Tag key={k}>{k} {v}</Tag>)}{token === '7002' && <TeamDemo />}</div>}
+      {q.data?.tasks.length === 0 && <Card><p className="text-sm text-muted">No tasks for this agent on this server yet.</p></Card>}
+      {q.data?.tasks.map(t => <TaskRow key={t.id} t={t} kit={kit} />)}
+    </div>
+  );
+}
+
+function TaskRow({ t, kit }: { t: Task; kit: Kit | null }) {
+  const [open, setOpen] = useState(false); const [img, setImg] = useState<{ url: string; meta: unknown; hashOk: boolean } | null>(null); const [err, setErr] = useState(''); const [rep, setRep] = useState<{ check: string; ok: boolean }[] | null>(null); const [busy, setBusy] = useState('');
+  const key = kit?.tasks[t.id];
+  const decrypt = async () => {
+    setBusy('decrypt'); setErr('');
+    try {
+      const r = await api(`/tasks/${t.id}/sealed-proof`, z.object({ sealed: z.any(), meta: z.any() }), { headers: { 'x-agent-key': key! } });
+      const bytes = openPhoto(r.sealed, kit!.kemSecretKey, t.id); // throws on a wrong key, tampering or a hash mismatch
+      setImg({ url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'image/jpeg' })), meta: r.meta, hashOk: true });
+    } catch (e) { setErr('Could not open the proof: ' + plain(e)); } finally { setBusy(''); }
+  };
+  const replay = async () => {
+    setBusy('replay'); setErr('');
+    try { const r = await api(`/replay?agent=${t.agentToken}&date=${t.createdAt.slice(0, 10)}`, z.object({ tasks: z.array(z.object({ taskId: z.string(), lines: z.array(z.object({ check: z.string(), ok: z.boolean() })) })) })); setRep(r.tasks.find(x => x.taskId === t.id)?.lines ?? []); }
+    catch (e) { setErr(plain(e)); } finally { setBusy(''); }
+  };
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center gap-2"><span className="hash font-semibold">{t.id}</span><Tag kind={t.status === 'released' ? 'pass' : 'neutral'}>{t.status}</Tag><span className="num text-sm">{eudemo(t.wageMicro)} EUDemo</span><button className="ml-auto min-h-11 font-semibold underline" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Open'}</button></div>
+      <p className="text-sm text-muted">{t.question}</p>
+      {open && (
+        <div className="mt-3 space-y-3 border-t border-line pt-3 text-sm">
+          <div className="flex flex-wrap gap-3">{t.escrowAccount && <span>Escrow <Mono>{short(t.escrowAccount, 8, 6)}</Mono></span>}{(['deploy', 'fund', 'release', 'refund', 'anchor'] as const).map(k => t.txs[k] && <TxLink key={k} hash={t.txs[k]!.hash} label={`${k} ${short(t.txs[k]!.hash, 6, 4)}`} />)}</div>
+          <div className="flex flex-wrap gap-2">
+            {t.proof && <Btn tone="ink" disabled={!key} busy={busy === 'decrypt'} onClick={decrypt}>Decrypt the proof here</Btn>}
+            {t.proof && !key && <span className="self-center text-muted">Load a key file that contains a key for this task.</span>}
+            <Btn tone="quiet" busy={busy === 'replay'} onClick={replay}>Replay from the chain</Btn>
+            <Link to={`/proof/${t.id}`} className="inline-flex min-h-11 items-center font-semibold underline">Public proof page</Link>
+          </div>
+          {err && <ErrorBox>{err}</ErrorBox>}
+          {img && <figure><img src={img.url} alt="Decrypted proof photo" className="max-h-80 rounded-xl" /><figcaption className="mt-1 text-xs text-muted">Decrypted in this browser. Hash check passed. Capture: <Mono>{JSON.stringify(img.meta)}</Mono></figcaption></figure>}
+          {rep && <ul className="space-y-1">{rep.map(l => <li key={l.check} className="flex gap-2"><Tag kind={l.ok ? 'pass' : 'fail'}>{l.ok ? 'ok' : 'fail'}</Tag><span>{l.check}</span></li>)}{rep.length === 0 && <li className="text-muted">Nothing to replay yet.</li>}</ul>}
+        </div>
+      )}
+    </Card>
+  );
+}

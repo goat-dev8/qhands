@@ -1,0 +1,66 @@
+import type { PreparedEscrow } from './escrow.js';
+import type { TransferParams } from './tx.js';
+
+/** Wire protocol between the Hands API and the verifier process (apps/verifier). The verifier owns keys A and B; the API never sees them. */
+export interface VerifierSigs { verifierA: string; verifierB: string }
+export interface VerifierPublicKeys { verifierA: string; verifierB: string }
+
+export interface CosignDeployRequest { taskId: string; prep: PreparedEscrow; agentSig: string; workerSig: string }
+
+export type ReleaseReason = 'approved' | 'auto_release' | 'arbiter_release';
+export type RefundReason = 'no_proof_by_deadline' | 'arbiter_refund';
+
+export interface TransferFacts {
+  reason: ReleaseReason | RefundReason;
+  /** Who must receive the wage: the worker for a release, the agent account for a refund. */
+  recipient: string;
+  amountMicro: string;
+  deadline: string;
+  autoReleaseGraceHours: number;
+  proofCiphertextSha256: string | null;
+  proofPlaintextSha256: string | null;
+}
+export interface CosignTransferRequest {
+  taskId: string;
+  kind: 'release' | 'refund';
+  params: TransferParams;
+  digest: string;
+  /** Signature of the party (worker for release, agent for refund) over the digest. The verifier checks it against the key read from the chain. */
+  partySignature: string;
+  facts: TransferFacts;
+  /** The attest transaction on qhands_policy that authorises this transfer. Required when the verifier runs with requirePolicyAttest (default). */
+  policyAttest?: { policyTaskId: string; attestTx: string };
+}
+
+/** DEV_DEMO: the team's labelled demo worker verification (a fixed, real V&A audit-record hash from the v11 lab, NOT the worker's own presentation). */
+export interface RecordWorkerRequest { workerAccount: string; mode: 'DEV_DEMO'; residence: string; ttlDays?: number }
+export interface RecordWorkerResult { recordTx: string; vaaTx: string; expiresMs: number; mode: string }
+/** V1 path: the worker's wallet produced a VerifiablePresentationV1 for the request the verifier anchored. */
+export interface CreateV1RequestRequest { workerAccount: string }
+export interface CreateV1RequestResult { requestJson: unknown; vraTx: string }
+export interface RecordFromPresentationRequest { workerAccount: string; requestJson: unknown; presentationJson: unknown; ttlDays?: number }
+export interface RecordFromPresentationResult { recordTx: string; vraTx: string; vaaTx: string; expiresMs: number; residence: string; mode: 'V1' }
+export interface AttestRequest {
+  taskId: string; policyTaskId: string; kind: 'release' | 'refund'; reason: ReleaseReason | RefundReason;
+  /** release by the agent: signature of the agent's escrow key over approvalDigestHex(policyTaskId, proofHash) */
+  approvalSig?: string;
+}
+export interface AttestResult { attestTx: string }
+
+export interface VerifierPort {
+  provision(taskId: string): Promise<VerifierPublicKeys>;
+  cosignDeploy(req: CosignDeployRequest): Promise<VerifierSigs>;
+  cosignTransfer(req: CosignTransferRequest): Promise<VerifierSigs>;
+  /** Sends record_worker from the verifier policy account. */
+  recordWorker(req: RecordWorkerRequest): Promise<RecordWorkerResult>;
+  /** Reads the task from the chain, checks the facts itself and sends attest_release / attest_refund. Throws VerifierRefusal if it or the contract refuses. */
+  attest(req: AttestRequest): Promise<AttestResult>;
+  /** Optional (V1 path): builds and anchors the verification request for a worker. */
+  createV1Request?(req: CreateV1RequestRequest): Promise<CreateV1RequestResult>;
+  /** Optional (V1 path): verifies a VerifiablePresentationV1, anchors VAA, checks holder binding and records the worker on the policy contract. */
+  recordFromPresentation?(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult>;
+}
+
+export class VerifierRefusal extends Error {
+  constructor(public code: string, message: string) { super(message); this.name = 'VerifierRefusal'; }
+}

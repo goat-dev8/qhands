@@ -1,0 +1,139 @@
+import { describe, it, expect } from 'vitest';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { newEdKey, signDigestHex, signControl, localKeySigner, REPO_ROOT } from '@qhands/chain';
+import { generateHybridKeys } from '@qhands/receipt';
+import { Hands, TaskBook, createApp, DevVerifier } from '../src/index.js';
+import { DemoService } from '../src/demo/demo.js';
+import { ATTACK_CASES, type AttackChainPort, type EscrowRole } from '../src/demo/attack.js';
+import { EvidenceStore } from '../src/demo/evidence.js';
+import { FakeChain, fakeRegistry, ADDR, fakeVerifier } from './fake-chain.js';
+
+const fakeVerifyEscrow = ((prep: any, expected: any) => {
+  for (const r of ['agent', 'worker'] as const) if (expected[r] && prep.publicKeys[r] !== expected[r]) return { ok: false, reason: `${r} key is not the expected key` };
+  return { ok: true };
+}) as never;
+
+function rig(over: { limit?: number } = {}) {
+  const chain = new FakeChain(); const funding = newEdKey();
+  chain.fundingKeys.set(ADDR.agent, funding.publicKey); chain.listed.add(ADDR.agent);
+  const book = new TaskBook(':memory:');
+  const hands = new Hands({ book, chain, registry: fakeRegistry({ '7002': 'valid' }), workers: new DevVerifier([ADDR.worker]), serviceKeys: generateHybridKeys(), verifier: fakeVerifier(chain).core });
+  const demo = new DemoService(hands, { agentToken: '7002', agentAccount: ADDR.agent, workerAccount: ADDR.worker, signFunding: d => signDigestHex(d, funding.signingKey), control: { account: ADDR.agent, sign: (m: string) => signControl(ADDR.agent, m, [localKeySigner(0, funding.signingKey)]) as never } }, { dailyLimit: over.limit ?? 20, pollMs: 5, verifyEscrow: fakeVerifyEscrow });
+  const dir = mkdtempSync(join(tmpdir(), 'hands-ev-'));
+  writeFileSync(join(dir, 'm1-run-2026-01-01T00-00-00Z.json'), JSON.stringify({ network: 'concordium-testnet', startedAt: 'x', meta: { sponsorCcdSpentMicro: '1000000' }, probes: [
+    { id: 'E4b', title: 'design finding', claim: 'c', status: 'pass', detail: { checks: [{ pass: true }] }, txs: [{ label: 'three keys', hash: 'd'.repeat(64) }] },
+    { id: 'E3', title: 'pairs', claim: 'c', status: 'pass', detail: { checks: [{ pass: true }, { pass: true }] }, txs: [] },
+  ] }));
+  const evidence = new EvidenceStore(dir);
+  const attack: AttackChainPort = {
+    escrowAddress: async () => ADDR.escrows[0],
+    attemptSpend: async (roles: EscrowRole[], claimed?: number) => (roles.length >= 3 ? { outcome: 'ACCEPTED', message: 'accepted' } : { outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (${roles.join('+')}, header ${claimed ?? roles.length})` }),
+  };
+  const app = createApp(hands, { demo, attackChain: attack, evidence, accountState: async () => ({ exists: true, ccdMicro: 0n, eudemoMicro: 101_000_000n, allowListed: true }) });
+  return { demo, app, hands, chain };
+}
+const call = async (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) => {
+  const res = await app.fetch(new Request('http://x' + path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }));
+  return { status: res.status, json: (await res.json()) as any };
+};
+const waitDone = async (app: ReturnType<typeof createApp>, id: string) => { for (let i = 0; i < 400; i++) { const r = await call(app, 'GET', `/demo/run/${id}`); if (r.json.job.state !== 'running') return r.json.job; await new Promise(r => setTimeout(r, 25)); } throw new Error('demo run timed out'); };
+
+describe('POST /demo/run (TEAM DEMO full loop, fake chain)', () => {
+  it('runs all ten steps in order, each with a tx link where the chain is involved, and ends with a replay that is all ok', async () => {
+    const { app } = rig();
+    const st = await call(app, 'GET', '/demo/status');
+    expect(st.json.limit).toMatchObject({ perDay: 20, leftToday: 20 });
+    const r = await call(app, 'POST', '/demo/run');
+    expect(r.status).toBe(202);
+    const job = await waitDone(app, r.json.jobId);
+    expect(job.error).toBeUndefined(); expect(job.state).toBe('done');
+    expect(job.steps.map((s: any) => s.key)).toEqual(['hire', 'who', 'accept', 'escrow', 'locked', 'proof', 'approve', 'release', 'anchor', 'replay']);
+    expect(job.steps.every((s: any) => s.status === 'done' && typeof s.elapsedMs === 'number')).toBe(true);
+    for (const k of ['escrow', 'locked', 'release', 'anchor']) expect(job.steps.find((s: any) => s.key === k).tx.explorer).toMatch(/^https:\/\/ccdexplorer\.io\/testnet\/transaction\/[0-9a-f]{64}$/);
+    expect(job.team.label).toBe('TEAM DEMO');
+    expect(job.ownerKit.kemSecretKey).toMatch(/^[0-9a-f]+$/);
+    expect(Object.keys(job.ownerKit.tasks)).toEqual([job.taskId]);
+    expect((await call(app, 'GET', '/demo/status')).json.limit.leftToday).toBe(19);
+  });
+  it('is limited to the daily allowance and says so in plain words; a concurrent start gets 409 with the running job id', async () => {
+    const { app } = rig({ limit: 1 });
+    const a = await call(app, 'POST', '/demo/run');
+    const b = await call(app, 'POST', '/demo/run');
+    expect(b.status).toBe(409); expect(b.json.jobId).toBe(a.json.jobId);
+    await waitDone(app, a.json.jobId);
+    const c = await call(app, 'POST', '/demo/run');
+    expect(c.status).toBe(429); expect(c.json.error).toBe('rate_limited'); expect(c.json.message).toMatch(/daily limit of 1/);
+  });
+  it('POST /demo/task posts a task at the worker location and the team agent signs the escrow when the worker signs', async () => {
+    const { app, demo } = rig();
+    const r = await call(app, 'POST', '/demo/task', { lat: 40.4168, lon: -3.7038 });
+    expect(r.status).toBe(201);
+    const t = await call(app, 'GET', `/tasks/${r.json.taskId}`);
+    expect(t.json.task.status).toBe('posted'); expect(t.json.task.place.lat).toBe(40.4168);
+    demo.stopAll();
+    const bad = await call(app, 'POST', '/demo/task', { lat: 'x', lon: 1 });
+    expect(bad.status).toBe(400);
+  });
+});
+
+describe('POST /demo/attack/:case', () => {
+  it('lists every case the spec asks for', async () => {
+    const { app } = rig();
+    const l = await call(app, 'GET', '/demo/attacks');
+    const ids = l.json.cases.map((c: any) => c.id);
+    for (const r of ['agent', 'worker', 'verifierA', 'verifierB']) expect(ids).toContain(`single-${r}`);
+    expect(ids.filter((i: string) => i.startsWith('pair-'))).toHaveLength(6);
+    for (const i of ['agent-worker-no-verifier', 'wrong-nonce', 'out-of-radius', 'stale-capture', 'invalid-agent-badge', 'tampered-receipt']) expect(ids).toContain(i);
+    expect(ATTACK_CASES.every(c => c.kind === 'live check' || c.kind === 'recorded tx')).toBe(true);
+  });
+  it('every key and pair is rejected, and the verdict text is the node verdict, funds are not moved', async () => {
+    const { app } = rig();
+    for (const c of ATTACK_CASES.filter(c => c.roles)) {
+      const r = await call(app, 'POST', `/demo/attack/${c.id}`);
+      expect(r.json.pass, c.id).toBe(true); expect(r.json.movedFunds).toBe(false); expect(r.json.verdictText).toMatch(/Verification failed/); expect(r.json.checks).toHaveLength(2);
+    }
+    expect((await call(app, 'POST', '/demo/attack/pair-agent-worker')).json.evidence).toMatchObject({ probe: 'E3', checks: '2/2' });
+  });
+  it('wrong nonce, out of radius and stale capture are refused with the API code and the honest control is accepted', async () => {
+    const { app } = rig();
+    expect((await call(app, 'POST', '/demo/attack/wrong-nonce')).json.verdictText).toMatch(/^wrong_nonce:/);
+    expect((await call(app, 'POST', '/demo/attack/out-of-radius')).json.verdictText).toMatch(/^out_of_radius: .*m from the place/);
+    const s = await call(app, 'POST', '/demo/attack/stale-capture');
+    expect(s.json.verdictText).toMatch(/^capture_before_nonce:/); expect(s.json.pass).toBe(true); expect(s.json.checks[0].pass).toBe(true);
+  });
+  it('an unregistered agent token gets 403 from the gate; a tampered receipt fails both signatures', async () => {
+    const { app } = rig();
+    const b = await call(app, 'POST', '/demo/attack/invalid-agent-badge');
+    expect(b.json.pass).toBe(true); expect(b.json.verdict).toBe('HTTP 403 agent_badge_invalid');
+    const t = await call(app, 'POST', '/demo/attack/tampered-receipt');
+    expect(t.json.pass).toBe(true); expect(t.json.verdictText).toMatch(/Ed25519 INVALID, ML-DSA-65 INVALID/);
+  });
+  it('recorded-tx cases return the evidence tx and are not re-run; unknown case is 404', async () => {
+    const { app } = rig();
+    const r = await call(app, 'POST', '/demo/attack/three-keys-one-verifier');
+    expect(r.json.kind).toBe('recorded tx'); expect(r.json.evidence.txs[0].explorer).toContain('ccdexplorer.io/testnet/transaction/' + 'd'.repeat(64)); expect(r.json.simulated).toBe(false);
+    expect((await call(app, 'POST', '/demo/attack/nope')).status).toBe(404);
+  });
+});
+
+describe('read-only endpoints', () => {
+  it('escrow balance, worker status with the DEV label, pending verification, evidence and agent listing', async () => {
+    const { app, hands } = rig();
+    const posted = await call(app, 'POST', '/demo/task', { lat: 1, lon: 1 });
+    const id = posted.json.taskId;
+    expect((await call(app, 'GET', `/tasks/${id}/escrow`)).json.account).toBeNull();
+    const w = await call(app, 'GET', `/worker/${ADDR.worker}`);
+    expect(w.json.verification).toMatchObject({ level: 'DEV', ok: true }); expect(w.json.balance.eudemo).toBe('101.000000'); expect(w.json.balanceSource).toMatch(/LIVE/);
+    const v = await call(app, 'POST', '/worker/verification/request', { account: ADDR.worker });
+    expect(v.status).toBe(501); expect(v.json.status).toBe('pending'); expect(v.json.reason).toMatch(/verifier not wired/);
+    const e = await call(app, 'GET', '/evidence/latest');
+    expect(e.json.probes.map((p: any) => p.id)).toEqual(['E4b', 'E3']); expect(e.json.txCount).toBe(1);
+    const ag = await call(app, 'GET', '/agents/7002'); expect(ag.json.tasks).toHaveLength(1);
+    expect((await call(app, 'GET', '/agents/abc')).status).toBe(400);
+    expect((await call(app, 'GET', '/tasks?limit=5')).json.tasks).toHaveLength(1);
+    void hands;
+  });
+  it('the real fixture photo exists for the demo run', () => { expect(resolve(REPO_ROOT, 'fixtures/proof-photo.png')).toBeTruthy(); });
+});

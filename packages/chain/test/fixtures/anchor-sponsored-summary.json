@@ -1,0 +1,31 @@
+{
+ "recordedAt": "2026-12-03T18:42:54.020Z",
+ "note": "getBlockItemStatus of a sponsored RegisterData tx on testnet (E8 run, anchor of receipt hash). Recorded, not hand written.",
+ "tx": "a116671632e6cbb3eb727830b92399538143be64021ebb4e153ccdb2f2ee8469",
+ "item": {
+  "status": "finalized",
+  "outcome": {
+   "blockHash": "51097db4a9727a26b2461607186c7a9cf104a63fd21575bbd5594f2ae5b27d45",
+   "summary": {
+    "index": "0",
+    "energyCost": {
+     "value": "633",
+     "__type": "ccd_energy"
+    },
+    "hash": "a116671632e6cbb3eb727830b92399538143be64021ebb4e153ccdb2f2ee8469",
+    "type": "accountTransaction",
+    "cost": "0",
+    "sender": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+    "sponsor": {
+     "cost": "5536702",
+     "sponsor": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE"
+    },
+    "transactionType": "registerData",
+    "dataRegistered": {
+     "tag": "DataRegistered",
+     "data": "484e443137f641f790131453f67ce8e79b1803103afe0d8e92206c406cc582312e932c9b"
+    }
+   }
+  }
+ }
+}

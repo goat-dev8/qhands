@@ -1,0 +1,6 @@
+target/
+mock_registry/target/
+scripts/node_modules/
+scripts/*.private.json
+*.private.json
+hands_policy.wasm.v1

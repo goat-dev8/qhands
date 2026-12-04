@@ -1,0 +1,234 @@
+import { describe, it, expect } from 'vitest';
+import { newEdKey, signDigestHex, signControl, localKeySigner, verifyAttestTx, attestMemo, approvalDigestHex } from '@qhands/chain';
+import { generateHybridKeys, signHire, verifyQSeal, verifyDay, generateHistoryKeys, pqKeyHash, type HybridKeys } from '@qhands/receipt';
+import { Hands, TaskBook, createApp, HandsHttp, ApiError, AgentSide, WorkerSide, DevVerifier } from '../src/index.js';
+import { FakeChain, fakeRegistry, fakeVerifier, ADDR } from './fake-chain.js';
+import { FakePolicy } from './fake-policy.js';
+
+const ARBITER = 'arbiter-test-secret';
+const fakeVerifyEscrow = ((prep: any, expected: any) => {
+  for (const r of ['agent', 'worker'] as const) if (expected[r] && prep.publicKeys[r] !== expected[r]) return { ok: false, reason: `${r} key is not the expected key` };
+  return { ok: true };
+}) as never;
+const PLACE = { lat: 55.6761, lon: 12.5683, label: 'Cafe Ruby' };
+
+/** Policy-mode rig: the contract (fake) is the source of truth; the verifier reads it and attests before it co-signs. */
+class PRig {
+  chain = new FakeChain(); offsetMs = 0;
+  fundingKey = newEdKey(); workerAcct = newEdKey(); workerKey = newEdKey(); agentPq: HybridKeys = generateHybridKeys();
+  registryPq: string | null = null;
+  book = new TaskBook(':memory:');
+  policy = new FakePolicy(this.chain, () => this.now().getTime());
+  vf = fakeVerifier(this.chain, { now: () => this.now(), policy: this.policy });
+  hands: Hands; http: HandsHttp; agent: AgentSide; worker: WorkerSide;
+  constructor(cfg: Partial<import('../src/service.js').HandsConfig> = {}, o: { agentPq?: boolean } = {}) {
+    this.chain.fundingKeys.set(ADDR.agent, this.fundingKey.publicKey); this.chain.listed.add(ADDR.agent);
+    this.chain.fundingKeys.set(ADDR.worker, this.workerAcct.publicKey);
+    const reg = fakeRegistry({ '7002': 'valid' });
+    this.hands = new Hands({ book: this.book, chain: this.chain, policy: this.policy, registry: { checkBadge: async t => ({ ...(await reg.checkBadge(t)), pqKeyHash: this.registryPq }) }, workers: new DevVerifier([ADDR.worker]), serviceKeys: generateHybridKeys(),
+      historyKeys: generateHistoryKeys(), verifier: this.vf.core, now: () => this.now(), cfg: { arbiterSecret: ARBITER, ...cfg } });
+    this.http = new HandsHttp(createApp(this.hands));
+    const attestOk = (h: string, x: { kind: 'release' | 'refund'; policyTaskId: string }) => verifyAttestTx(h, { ...x, verifier: this.policy.verifier, read: t => this.policy.readTx(t) });
+    this.agent = new AgentSide(this.http, { agentToken: '7002', agentAccount: ADDR.agent, signFunding: d => signDigestHex(d, this.fundingKey.signingKey), verifyAttest: attestOk,
+      control: { account: ADDR.agent, sign: (m: string) => signControl(ADDR.agent, m, [localKeySigner(0, this.fundingKey.signingKey)]) as never, signDigest: d => signDigestHex(d, this.fundingKey.signingKey) },
+      ...(o.agentPq === false ? {} : { hybridKeys: this.agentPq }) }, fakeVerifyEscrow);
+    this.worker = new WorkerSide(this.http, ADDR.worker, this.workerKey, fakeVerifyEscrow, { accountKey: this.workerAcct.signingKey, verifyAttest: attestOk });
+  }
+  now() { return new Date(Date.now() + this.offsetMs); }
+  hire(over: { hours?: number; country?: string } = {}) {
+    return this.agent.hire({ question: 'Is the cafe open, and what is the special?', place: PLACE, radiusM: 300, wageMicro: '1500000', deadline: new Date(this.now().getTime() + (over.hours ?? 2) * 3600_000).toISOString(), ...(over.country ? { country: over.country } : {}) });
+  }
+  async toPosted(over: Parameters<PRig['hire']>[0] = {}) { const { task } = await this.hire(over); expect(await this.agent.advance(task.id)).toEqual(['policy_post']); return task.id as string; }
+  async toFunded(over: Parameters<PRig['hire']>[0] = {}) {
+    const id = await this.toPosted(over);
+    await this.worker.accept(id);
+    expect((await this.worker.signPending()).sort()).toEqual(['escrow_deploy', 'policy_accept']);
+    expect(await this.agent.advance(id)).toEqual(['escrow_deploy']);
+    expect(await this.agent.advance(id)).toEqual(['fund']);
+    return id;
+  }
+  photo = new Uint8Array(Buffer.from('synthetic test photo bytes '.repeat(500)));
+  submit() { return this.worker.submitProof(this.photo, Buffer.from(this.agent.kem.publicKey).toString('hex'), { capturedAt: this.now().toISOString(), lat: PLACE.lat + 0.0001, lon: PLACE.lon, dwellSeconds: 60 }); }
+  async toSubmitted(over: Parameters<PRig['hire']>[0] = {}) { const id = await this.toFunded(over); await this.submit(); return id; }
+  async release(id: string) { await this.agent.approve(id, { retries: 0 }); return this.worker.signPending({ expectRelease: { escrow: (await this.agent.status(id)).escrowAccount, micro: '1500000' } }); }
+}
+const code = async (p: Promise<unknown>) => { try { await p; return 'NO ERROR'; } catch (e) { return e instanceof ApiError ? (e.body.error as string) : String(e); } };
+
+describe('policy mode: the contract is the source of truth', () => {
+  it('happy path through the contract: post_task, record_worker, accept, submit_proof, attest_release, memo transfer, replay all checks', async () => {
+    const r = new PRig();
+    const id = await r.toSubmitted();
+    expect((await r.agent.status(id)).policy.taskId).toBe('1');
+    expect(await r.release(id)).toEqual(['release']);
+    const t = await r.agent.status(id);
+    expect(t.status).toBe('released');
+    expect(r.policy.calls.map(c => c.method)).toEqual(['post_task', 'record_worker', 'accept', 'submit_proof', 'attest_release']);
+    expect(r.policy.calls.every(c => c.ok)).toBe(true);
+    expect((await r.policy.viewTask('1') as any).value.status).toBe('Released');
+    // the PLT transfer memo carries the attest tx hash
+    const rel = await r.chain.readTransfer(t.txs.release.hash);
+    expect((rel.transfers[0] as any).memo).toBe(attestMemo(t.policy.txs.attest.hash));
+    const rep = await r.http.get(`/replay?agent=7002&date=${new Date().toISOString().slice(0, 10)}`);
+    const lines = rep.tasks[0].lines.map((l: any) => `${l.ok ? 'OK ' : 'BAD'} ${l.check}`);
+    expect(lines.filter((l: string) => l.startsWith('BAD')), lines.join('\n')).toEqual([]);
+    for (const k of ['post_task tx on chain', 'record_worker tx on chain', 'accept tx on chain', 'submit_proof tx on chain', 'attest_release tx on chain', 'contract view_task status is Released', 'transfer memo on chain carries the attest tx hash', 'Q-Seals recomputed']) expect(lines.some((l: string) => l.includes(k)), k).toBe(true);
+    expect(rep.allOk).toBe(true);
+  });
+
+  it('a task is not visible to workers until post_task succeeded on the contract', async () => {
+    const r = new PRig(); const { task } = await r.hire();
+    expect(r.hands.nearby(PLACE.lat, PLACE.lon)).toEqual([]);
+    expect(await code(r.worker.accept(task.id))).toBe('policy_pending');
+    await r.agent.advance(task.id);
+    expect(r.hands.nearby(PLACE.lat, PLACE.lon)).toHaveLength(1);
+  });
+
+  it('post_task is refused before anything is stored when the contract says the sender does not control the token', async () => {
+    const r = new PRig(); r.policy.controllers.set('7002', new Set(['someone-else']));
+    expect(await code(r.hire())).toBe('policy_refused');
+    expect(r.book.listTasks()).toHaveLength(0);
+  });
+
+  it('on-chain refusal: a worker whose record expired has accept rejected by the contract and the task is cancelled', async () => {
+    const r = new PRig({ policyPreflight: false });
+    const id = await r.toPosted();
+    // an expired record already exists on the contract
+    await r.policy.send('record_worker', (await import('@qhands/chain')).policyParams.recordWorker({ worker: ADDR.worker, vaaTx: 'ab'.repeat(32), expiresMs: Date.now() - 1000, residence: 'DK' }).toString('hex'));
+    await r.worker.accept(id);
+    expect(await code(r.worker.signPending())).toBe('policy_refused');
+    expect((await r.policy.calls.at(-1))).toMatchObject({ method: 'accept', ok: false, reject: 'WorkerExpired' });
+    expect((await r.agent.status(id)).status).toBe('cancelled');
+  });
+
+  it('preflight refuses an expired worker before any state is stored', async () => {
+    const r = new PRig(); const id = await r.toPosted();
+    await r.policy.send('record_worker', (await import('@qhands/chain')).policyParams.recordWorker({ worker: ADDR.worker, vaaTx: 'ab'.repeat(32), expiresMs: Date.now() - 1000, residence: 'DK' }).toString('hex'));
+    expect(await code(r.worker.accept(id))).toBe('policy_refused');
+    expect((await r.agent.status(id)).status).toBe('posted');
+  });
+
+  it('wrong residence is refused by the contract', async () => {
+    const r = new PRig(); const id = await r.toPosted({ country: 'DE' });
+    // the DEV record would be written with the task country, so write a DK record first
+    await r.policy.send('record_worker', (await import('@qhands/chain')).policyParams.recordWorker({ worker: ADDR.worker, vaaTx: 'ab'.repeat(32), expiresMs: Date.now() + 86400_000, residence: 'DK' }).toString('hex'));
+    expect(await code(r.worker.accept(id))).toBe('policy_refused');
+  });
+
+  it('approve needs the proof hash on chain first, and the agent approval signature', async () => {
+    const r = new PRig(); const id = await r.toFunded();
+    expect(await code(r.agent.approve(id, { retries: 0 }))).not.toBe('NO ERROR'); // nothing submitted yet
+    await r.worker.submitProof(r.photo, Buffer.from(r.agent.kem.publicKey).toString('hex'), { capturedAt: r.now().toISOString(), lat: PLACE.lat, lon: PLACE.lon, dwellSeconds: 60 });
+    // no approvalSig
+    const bad = await code(r.http.post(`/tasks/${id}/approve`, {}, { 'x-agent-key': (r.agent as any).keys.get(id) }));
+    expect(bad).toBe('approval_signature_required');
+    // a signature over another proof hash
+    const wrong = await signDigestHex(approvalDigestHex('1', 'ff'.repeat(32)), r.agent.escrowKey.signingKey);
+    expect(await code(r.http.post(`/tasks/${id}/approve`, { approvalSig: wrong }, { 'x-agent-key': (r.agent as any).keys.get(id) }))).toBe('approval_signature_required');
+  });
+
+  it('approve answers policy_pending until the worker has signed submit_proof', async () => {
+    const r = new PRig(); const id = await r.toFunded();
+    const { sealProof } = await import('@qhands/receipt'); const sealed = sealProof(r.photo, r.agent.kem.publicKey, id); r.worker.proofSha256 = sealed.plaintextSha256;
+    await r.http.post(`/tasks/${id}/proof`, { sealed, meta: { nonceWord: r.worker.nonceWord, capturedAt: r.now().toISOString(), lat: PLACE.lat, lon: PLACE.lon, dwellSeconds: 60 } }, { 'x-worker-key': r.worker.workerKey });
+    expect(await code(r.agent.approve(id, { retries: 0 }))).toBe('policy_pending');
+    await r.worker.signPending();
+    await expect(r.agent.approve(id, { retries: 0 })).resolves.toBeTruthy();
+  });
+
+  it('verifier: no co-signature without the attest, and none for a memo that names another tx', async () => {
+    const r = new PRig(); const id = await r.toSubmitted();
+    const row = r.hands.taskRow(id);
+    // the verifier core refuses a release request without policyAttest
+    await r.agent.approve(id, { retries: 0 });
+    const act = r.book.actionsForTask(id).find(a => a.kind === 'release')!;
+    const params = JSON.parse(act.paramsJson);
+    const sig = await signDigestHex(act.digest, r.workerKey.signingKey);
+    const base = { taskId: id, kind: 'release' as const, params, digest: act.digest, partySignature: sig, facts: { reason: 'approved' as const, recipient: ADDR.worker, amountMicro: row.wageMicro, deadline: row.deadline, autoReleaseGraceHours: 24, proofCiphertextSha256: row.proofCiphertextSha256, proofPlaintextSha256: row.proofPlaintextSha256 } };
+    await expect(r.vf.core.cosignTransfer(base as never)).rejects.toMatchObject({ code: 'no_attest' });
+    await expect(r.vf.core.cosignTransfer({ ...base, policyAttest: { policyTaskId: '1', attestTx: 'cd'.repeat(32) } } as never)).rejects.toMatchObject({ code: 'bad_memo' });
+  });
+
+  it('verifier: a refund attest is refused before deadline + 24 h and for a task with a proof; a release attest is refused without the agent approval', async () => {
+    const r = new PRig(); const id = await r.toFunded();
+    await expect(r.vf.core.attest({ taskId: id, policyTaskId: '1', kind: 'refund', reason: 'no_proof_by_deadline' })).rejects.toMatchObject({ code: 'policy_refused' }); // the CONTRACT answers RefundNotDue
+    expect(r.policy.calls.at(-1)).toMatchObject({ method: 'attest_refund', ok: false, reject: 'RefundNotDue' });
+    await r.submit();
+    await expect(r.vf.core.attest({ taskId: id, policyTaskId: '1', kind: 'release', reason: 'approved' })).rejects.toMatchObject({ code: 'no_agent_approval' });
+  });
+
+  it('no-show: refund attested only after deadline + 24 h, memo carries the attest, agent gets the wage back', async () => {
+    const r = new PRig(); const id = await r.toFunded({ hours: 1 });
+    r.offsetMs = 3 * 3600_000; expect(await r.hands.sweepTimeouts()).toEqual([]); // past the deadline but inside the 24 h grace: the contract would refuse
+    r.offsetMs = 26 * 3600_000; expect(await r.hands.sweepTimeouts()).toEqual([{ taskId: id, rule: 'refund_no_show' }]);
+    expect(await r.agent.advance(id)).toEqual(['refund']);
+    const t = await r.agent.status(id);
+    expect(t.status).toBe('refunded'); expect((await r.policy.viewTask('1') as any).value.status).toBe('Refunded');
+    expect(((await r.chain.readTransfer(t.txs.refund.hash)).transfers[0] as any).memo).toBe(attestMemo(t.policy.txs.attest.hash));
+  });
+
+  it('the worker client refuses to sign a release whose memo does not point at a valid attest tx', async () => {
+    const r = new PRig(); const id = await r.toSubmitted();
+    await r.agent.approve(id, { retries: 0 });
+    const act = r.book.actionsForTask(id).find(a => a.kind === 'release')!; const p = JSON.parse(act.paramsJson);
+    // tamper the stored request memo: the digest stays what the server stored, but the client checks the memo itself
+    r.book.updateAction(act.id, { paramsJson: JSON.stringify({ ...p, memo: attestMemo('ee'.repeat(32)) }) });
+    await expect(r.worker.signPending({ expectRelease: { escrow: p.sender, micro: '1500000' } })).rejects.toThrow(/refusing to sign release/);
+  });
+});
+
+describe('Q1 agent hybrid signature on hire requests', () => {
+  it('a signed hire is accepted, who shows pq_signed and the ML-DSA key hash, and the registry key must match', async () => {
+    const r = new PRig(); const id = await r.toPosted();
+    const who = await r.http.get(`/tasks/${id}/who`);
+    expect(who).toMatchObject({ pq_signed: true, ml_dsa_key_hash: pqKeyHash(r.agentPq.mldsa65.publicKey), pq_registry_match: 'not_in_registry' });
+    r.registryPq = pqKeyHash(r.agentPq.mldsa65.publicKey);
+    const r2 = new PRig(); r2.registryPq = pqKeyHash(r2.agentPq.mldsa65.publicKey);
+    const id2 = await r2.toPosted(); expect((await r2.http.get(`/tasks/${id2}/who`)).pq_registry_match).toBe('match');
+  });
+  it('a key that differs from the registry metadata key is refused', async () => {
+    const r = new PRig(); r.registryPq = 'aa'.repeat(32);
+    expect(await code(r.hire())).toBe('pq_key_mismatch');
+  });
+  it('a tampered body or a broken signature half is refused; an unsigned hire still works unless required', async () => {
+    const r = new PRig();
+    const { task } = await r.hire(); expect(task.status).toBe('posted');
+    const mk = (over: Record<string, unknown>, mut?: (h: any) => void) => {
+      const body: any = { agentToken: '7002', agentAccount: ADDR.agent, agentPublicKey: r.agent.escrowKey.publicKey, agentKemPublicKey: Buffer.from(r.agent.kem.publicKey).toString('hex'), question: 'Is the cafe open?', place: { ...PLACE }, radiusM: 300, wageMicro: '1500000', deadline: new Date(Date.now() + 7200_000).toISOString(), ...over };
+      body.hybrid = signHire(JSON.parse(JSON.stringify(body)), '7002', r.agentPq); mut?.(body.hybrid); return body;
+    };
+    expect(await code(r.http.post('/tasks', mk({}, h => { h.receipt.bodyHash = '00'.repeat(32); })))).toBe('hire_signature_invalid');
+    const tampered = mk({}); tampered.wageMicro = '9000000';
+    expect(await code(r.http.post('/tasks', tampered))).toBe('hire_signature_invalid');
+    expect(await code(r.http.post('/tasks', mk({}, h => { h.mldsa65.sig = '00'.repeat(h.mldsa65.sig.length / 2); })))).toBe('hire_signature_invalid');
+    const strict = new PRig({ requireAgentPq: true }, { agentPq: false });
+    expect(await code(strict.hire())).toBe('hire_signature_required');
+  });
+});
+
+describe('Q2 Q-Seals and Q3 daily history root', () => {
+  it('every lifecycle step is sealed (post, accept, proof, attest, release) and the seals verify', async () => {
+    const r = new PRig(); const id = await r.toSubmitted(); await r.release(id);
+    const page = await r.agent.proofPage(id, false);
+    expect(page.qseals.map((q: any) => q.kind)).toEqual(expect.arrayContaining(['post', 'accept', 'proof', 'attest', 'release']));
+    expect(page.qseals.every((q: any) => q.ok && q.ed25519 && q.mldsa65)).toBe(true);
+    const serviceMlDsaSha256 = pqKeyHash(r.hands.keys.mldsa65.publicKey);
+    expect(page.qseals.every((q: any) => verifyQSeal(q.envelope, { mldsa65PkSha256: serviceMlDsaSha256 }).ok)).toBe(true);
+  });
+  it('closing the day builds an SLH-DSA signed root over the seals that verifies without Ed25519, anchors it, and chains the next day', async () => {
+    const r = new PRig(); const id = await r.toSubmitted(); await r.release(id);
+    const day = new Date().toISOString().slice(0, 10);
+    const b = await r.hands.closeDay(day);
+    expect(b.anchor?.txHash).toBeTruthy();
+    expect(verifyDay(b, { pinnedHistoryKeySha256: b.historyKeySha256, pinnedServiceMldsaSha256: b.serviceMlDsaSha256 }).ok).toBe(true);
+    expect((await r.chain.readAnchor(b.anchor!.txHash, '51483152' + (await import('@qhands/receipt')).recordHash(b.signed))).matches).toBe(true);
+    // a second day, one day later
+    r.offsetMs = 24 * 3600_000; const id2 = await r.toPosted();
+    const day2 = r.now().toISOString().slice(0, 10);
+    const b2 = await r.hands.closeDay(day2);
+    expect(b2.signed.record.prevAnchor?.txHash).toBe(b.anchor!.txHash);
+    expect(verifyDay(b2).ok).toBe(true);
+    // idempotent: the closed root is immutable
+    expect((await r.hands.closeDay(day2)).signed.sig).toBe(b2.signed.sig);
+    void id2;
+  }, 60_000);
+});

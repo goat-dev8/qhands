@@ -1,0 +1,30 @@
+import { createServer } from 'node:http';
+import { getRequestListener } from '@hono/node-server';
+import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr } from '@qhands/chain';
+import { buildServer, AgentSide, HandsHttp, FactoryClient } from '@qhands/api';
+import { createMcpHandler } from './http.js';
+
+/**
+ * The hosted QHands API service: REST API, demo routes and the streamable-HTTP MCP endpoint (/mcp) on one port.
+ * Secrets: role keys (QHANDS_CRED_KEY_<n>) for owner, sponsor, agent, anchor and the DEMO worker only. No seed, no identity secrets
+ * (escrow credentials are prepared by the isolated qhands-factory service).
+ */
+async function main() {
+  if (process.env.QHANDS_HOSTED !== '1') throw new Error('the hosted entry needs QHANDS_HOSTED=1');
+  for (const k of ['DATABASE_URL', 'STATE_KEK', 'FACTORY_URL', 'FACTORY_HMAC_SECRET', 'VERIFIER_URL', 'VERIFIER_HMAC_SECRET']) if (!process.env[k]) throw new Error(`${k} is required`);
+  const port = Number(process.env.PORT ?? 8787);
+  const built = await buildServer();
+  const token = process.env.QHANDS_AGENT_TOKEN; if (!token) throw new Error('QHANDS_AGENT_TOKEN is required');
+  const cred = Number(process.env.HANDS_AGENT_CRED ?? ROLE_CRED.agent);
+  const account = (await addressForCredNumber(IDENTITY, cred)).address, key = accountKeyHex(IDENTITY, cred);
+  // the MCP agent talks to this same process over loopback
+  const http = new HandsHttp(`http://127.0.0.1:${port}`);
+  const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, key) });
+  const mcp = createMcpHandler({ agent, http });
+  const rest = getRequestListener(built.app.fetch);
+  const server = createServer((req, res) => { if (req.url?.startsWith('/mcp')) void mcp.handler(req, res); else void rest(req, res); });
+  await new Promise<void>(r => server.listen(port, process.env.HOST ?? '0.0.0.0', r));
+  console.log(`qhands-api listening on :${port} (testnet, free tier; REST + /mcp)`);
+  for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { void (async () => { await mcp.close(); await built.state?.sync.stop(); process.exit(0); })(); });
+}
+main().catch(e => { console.error(safeErr(e)); process.exit(2); });

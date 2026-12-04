@@ -1,0 +1,213 @@
+import { createHash } from 'node:crypto';
+import { signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams } from '@qhands/chain';
+import { KeyStore } from './keystore.js';
+import type { V1Port } from './v1.js';
+
+/** What the verifier reads from the chain itself. It never takes balances or keys from the API's word. */
+export interface ChainView {
+  readEscrowStructure(address: string): Promise<{ credentialThreshold: number; keyIndexes: number[]; keys: Record<number, string> }>;
+  eudemoBalanceMicro(address: string): Promise<bigint>;
+  transferDigest(p: TransferParams): Promise<string>;
+  verifyEscrowPayload(prep: PreparedEscrow, expected: { verifierA: string; verifierB: string }): { ok: boolean; reason?: string };
+}
+
+/** The verifier's own connection to qhands_policy: it reads the contract itself and sends record_worker / attest_* from the policy verifier account. */
+export interface PolicyClient {
+  verifierAddress(): Promise<string>;
+  viewTask(id: string): Promise<PolicyRead<PolicyTask>>;
+  viewWorker(account: string): Promise<PolicyRead<PolicyWorker>>;
+  /** Sends a call from the verifier account (it pays its own fee) and waits for finalization. A contract reject comes back as ok=false. */
+  send(method: 'record_worker' | 'attest_release' | 'attest_refund', paramHex: string): Promise<PolicyTx>;
+  readTx(hash: string): Promise<PolicyTx>;
+}
+
+export interface VerifierOptions {
+  /** Default TRUE: no co-signature without a successful attest tx on qhands_policy that matches the transfer. Tests of the M1 behaviour pass false. */
+  requirePolicyAttest?: boolean;
+  policy?: PolicyClient;
+  /** The labelled DEV/TEAM DEMO worker records. Default true in M3 (worker verification is still a DEV allow-list). */
+  allowDevWorkerRecords?: boolean;
+  autoReleaseGraceHours?: number;
+  /** Verify & Access V1 port for recordFromPresentation. */
+  v1?: V1Port;
+  now?: () => Date;
+}
+/** Real V&A V1 audit-record hash from the v11 lab, used as the labelled TEAM DEMO value of DEV worker records. NOT a presentation by the worker. */
+export { DEMO_VAA } from '@qhands/chain';
+import { DEMO_VAA } from '@qhands/chain';
+
+const refuse = (code: string, msg: string): never => { throw new VerifierRefusal(code, msg); };
+
+/**
+ * The verifier signs only after re-checking everything it can on chain. It is a co-signer, not a rubber stamp:
+ *  - deploy: both party signatures verify, and the payload carries exactly its own two keys at indexes 2 and 3
+ *  - transfer: the escrow on chain has the 4 expected keys at threshold 3 with ITS keys at 2 and 3, the transfer is exactly
+ *    "whole wage, escrow -> the declared recipient", the digest is recomputed, the party signature verifies against the key read
+ *    from the chain, the escrow holds the wage, the reason fits the facts, and the task was not already decided the other way.
+ */
+export class VerifierCore implements VerifierPort {
+  private requirePolicy: boolean;
+  constructor(private store: KeyStore, private chain: ChainView, private opts: VerifierOptions = {}) { this.requirePolicy = opts.requirePolicyAttest ?? true; }
+  private now = () => (this.opts.now ?? (() => new Date()))();
+
+  async provision(taskId: string): Promise<VerifierPublicKeys> {
+    const k = this.store.getOrCreate(taskId);
+    return { verifierA: k.a.publicKey, verifierB: k.b.publicKey };
+  }
+
+  async cosignDeploy(req: CosignDeployRequest): Promise<VerifierSigs> {
+    if (!this.store.has(req.taskId)) refuse('unknown_task', 'No verifier keys were provisioned for this task.');
+    const k = this.store.getOrCreate(req.taskId);
+    const v = this.chain.verifyEscrowPayload(req.prep, { verifierA: k.a.publicKey, verifierB: k.b.publicKey });
+    if (!v.ok) refuse('bad_escrow_payload', 'Escrow deployment payload rejected: ' + v.reason);
+    if (req.prep.publicKeys.verifierA !== k.a.publicKey || req.prep.publicKeys.verifierB !== k.b.publicKey) refuse('bad_escrow_payload', 'Escrow does not carry this verifier\'s keys at indexes 2 and 3.');
+    if (!verifyKeySig(req.prep.digestHex, req.agentSig, req.prep.publicKeys.agent)) refuse('bad_party_signature', 'Agent signature over the deployment digest does not verify.');
+    if (!verifyKeySig(req.prep.digestHex, req.workerSig, req.prep.publicKeys.worker)) refuse('bad_party_signature', 'Worker signature over the deployment digest does not verify.');
+    return { verifierA: await signDigestHex(req.prep.digestHex, k.a.signingKey), verifierB: await signDigestHex(req.prep.digestHex, k.b.signingKey) };
+  }
+
+  async cosignTransfer(req: CosignTransferRequest): Promise<VerifierSigs> {
+    if (!this.store.has(req.taskId)) refuse('unknown_task', 'No verifier keys were provisioned for this task.');
+    const k = this.store.getOrCreate(req.taskId);
+    const { params, facts } = req;
+    const isRelease = req.kind === 'release';
+
+    // 1. internal consistency of the request
+    const releaseReasons = ['approved', 'auto_release', 'arbiter_release'], refundReasons = ['no_proof_by_deadline', 'arbiter_refund'];
+    if (!(isRelease ? releaseReasons : refundReasons).includes(facts.reason)) refuse('bad_reason', `Reason "${facts.reason}" is not valid for a ${req.kind}.`);
+    if (params.numSignatures !== 3) refuse('bad_transfer', 'Transfers out of an escrow must carry exactly 3 signatures.');
+    if (params.recipient !== facts.recipient) refuse('bad_transfer', 'Transfer recipient differs from the declared recipient.');
+    if (params.micro !== facts.amountMicro) refuse('bad_transfer', 'Transfer amount differs from the wage.');
+    const digest = await this.chain.transferDigest(params);
+    if (digest !== req.digest) refuse('bad_digest', 'The digest does not match the transfer parameters.');
+
+    // 2. chain truth: the escrow's own keys and balance
+    const s = await this.chain.readEscrowStructure(params.sender);
+    if (s.credentialThreshold !== 3 || s.keyIndexes.join(',') !== '0,1,2,3') refuse('bad_escrow', 'Sender is not a 4-key, threshold-3 escrow.');
+    if (s.keys[2] !== k.a.publicKey || s.keys[3] !== k.b.publicKey) refuse('bad_escrow', 'This escrow does not hold this verifier\'s keys at indexes 2 and 3.');
+    if (facts.recipient === params.sender) refuse('bad_transfer', 'Recipient cannot be the escrow itself.');
+    const bal = await this.chain.eudemoBalanceMicro(params.sender);
+    if (bal < BigInt(params.micro)) refuse('insufficient_escrow', `Escrow holds ${bal} micro EUDemo on chain, less than the wage ${params.micro}.`);
+
+    // 3. the party key: worker for a release, agent for a refund. Read from the chain, not from the request.
+    const partyKey = isRelease ? s.keys[1] : s.keys[0];
+    if (!partyKey || !verifyKeySig(digest, req.partySignature, partyKey)) refuse('bad_party_signature', `The ${isRelease ? 'worker' : 'agent'} signature does not verify against the key held by the escrow on chain.`);
+
+    // 3b. policy mode: the facts come from qhands_policy on chain, not from the API
+    if (this.requirePolicy) await this.checkPolicyFacts(req, s.keys);
+
+    // 4. the reason must fit the facts (M1 behaviour, kept when no policy contract is used)
+    const hasProof = !!facts.proofCiphertextSha256 && !!facts.proofPlaintextSha256;
+    if (!this.requirePolicy) {
+    const deadline = Date.parse(facts.deadline), now = this.now().getTime();
+    if (isRelease && !hasProof) refuse('no_proof', 'A release needs a submitted proof (hashes are missing).');
+    if (facts.reason === 'auto_release' && !(now > deadline + facts.autoReleaseGraceHours * 3600_000)) refuse('too_early', 'Auto-release is only allowed after the deadline plus the grace period.');
+    if (facts.reason === 'no_proof_by_deadline') {
+      if (hasProof) refuse('has_proof', 'A no-show refund is not allowed when a proof was submitted.');
+      if (!(now > deadline)) refuse('too_early', 'A no-show refund is only allowed after the deadline.');
+    }
+
+    }
+    // 5. never both directions for one escrow
+    const prior = this.store.decision(req.taskId);
+    if (prior && prior !== req.kind) refuse('already_decided', `This task was already decided as a ${prior}; the opposite direction is refused.`);
+
+    this.store.decide(req.taskId, req.kind);
+    return { verifierA: await signDigestHex(digest, k.a.signingKey), verifierB: await signDigestHex(digest, k.b.signingKey) };
+  }
+
+  // ------------------------------------------------------------------ qhands_policy
+  private policy(): PolicyClient { if (!this.opts.policy) refuse('policy_unavailable', 'No policy client is configured on this verifier.'); return this.opts.policy!; }
+
+  /** DEV / TEAM DEMO worker record: labelled, and only when the operator allows it. */
+  async recordWorker(req: RecordWorkerRequest): Promise<RecordWorkerResult> {
+    if (req.mode !== 'DEV_DEMO' || !(this.opts.allowDevWorkerRecords ?? true)) refuse('dev_records_disabled', 'DEV worker records are not enabled on this verifier.');
+    const pc = this.policy();
+    const expiresMs = this.now().getTime() + (req.ttlDays ?? 30) * 86_400_000;
+    const tx = await pc.send('record_worker', policyParams.recordWorker({ worker: req.workerAccount, vaaTx: DEMO_VAA, expiresMs, residence: req.residence }).toString('hex'));
+    if (!tx.ok) refuse('policy_refused', `record_worker was refused on chain: ${tx.reject ?? 'failed'}`);
+    return { recordTx: tx.hash, vaaTx: DEMO_VAA, expiresMs, mode: 'DEV_DEMO (labelled team demo value, not the worker\'s own presentation)' };
+  }
+
+  /**
+   * Reads qhands_policy itself, checks that this task's escrow is one this verifier guards and that the reason fits the on-chain facts,
+   * then sends attest_release / attest_refund. Only after a finalized success may cosignTransfer sign.
+   */
+  async createV1Request(req: { workerAccount: string }) {
+    if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
+    return this.opts.v1!.createRequest({ contextString: `qhands-worker-onboarding|${req.workerAccount}`, connectionId: req.workerAccount, nonceHex: createHash('sha256').update(req.workerAccount + '|' + this.now().getTime()).digest('hex') });
+  }
+
+  /**
+   * V1 path. The presentation is verified server-side against the anchored request (VRA), the audit record is anchored (VAA), and the
+   * holder credential must belong to the worker account. Only then record_worker is sent, with the VAA tx hash and an expiry
+   * (at most ttlDays, at most the credential's own validity). The worker never asks to be recorded on someone else's presentation.
+   */
+  async recordFromPresentation(req: { workerAccount: string; requestJson: unknown; presentationJson: unknown; ttlDays?: number }) {
+    if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
+    const pc = this.policy();
+    const a = await this.opts.v1!.audit({ requestJson: req.requestJson, presentationJson: req.presentationJson });
+    if (!a.ok) return refuse('presentation_refused', 'The presentation was refused by the verifier-side check: ' + a.reason);
+    if (a.holderAccount !== req.workerAccount) refuse('holder_mismatch', 'The presentation was made with a credential of another account than the worker account.');
+    if (!a.residence || !/^[A-Z0-9]{2}$/.test(a.residence)) refuse('no_residence', 'The presentation does not reveal a country of residence.');
+    const now = this.now().getTime();
+    const ttl = (req.ttlDays ?? 90) * 86_400_000;
+    const expiresMs = Math.min(now + ttl, a.validToMs ?? Number.MAX_SAFE_INTEGER);
+    if (expiresMs <= now) refuse('credential_expired', 'The credential is no longer valid.');
+    const tx = await pc.send('record_worker', policyParams.recordWorker({ worker: req.workerAccount, vaaTx: a.vaaTx, expiresMs, residence: a.residence! }).toString('hex'));
+    if (!tx.ok) refuse('policy_refused', `The contract refused record_worker: ${tx.reject ?? 'failed'}.`);
+    return { recordTx: tx.hash, vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const };
+  }
+
+  async attest(req: AttestRequest): Promise<AttestResult> {
+    if (!this.store.has(req.taskId)) refuse('unknown_task', 'No verifier keys were provisioned for this task.');
+    const k = this.store.getOrCreate(req.taskId); const pc = this.policy();
+    const t = await pc.viewTask(req.policyTaskId);
+    if (!t.ok) refuse('policy_unreadable', `Could not read the policy task: ${t.reject ?? t.error ?? 'unknown'}.`);
+    const task = (t as { ok: true; value: PolicyTask }).value;
+    const esc = await this.chain.readEscrowStructure(task.escrow).catch(() => null);
+    if (!esc || esc.keys[2] !== k.a.publicKey || esc.keys[3] !== k.b.publicKey) refuse('bad_escrow', 'The policy task\'s escrow is not an escrow guarded by this verifier for this task.');
+    const prior = this.store.decision(req.taskId);
+    if (prior && prior !== req.kind) refuse('already_decided', `This task was already decided as a ${prior}; the opposite direction is refused.`);
+    const now = this.now().getTime();
+    if (req.kind === 'release') {
+      if (task.status !== 'ProofSubmitted' || !task.proofHash || !task.worker) refuse('bad_policy_state', `Policy task is ${task.status}; a release needs ProofSubmitted with a worker and a proof hash.`);
+      if (req.reason === 'approved') {
+        const sig = req.approvalSig;
+        if (!sig || !verifyKeySig(approvalDigestHex(req.policyTaskId, task.proofHash!), sig, esc!.keys[0])) refuse('no_agent_approval', 'The agent has not signed approval of this exact proof hash (checked against the agent key the escrow holds on chain).');
+      } else if (req.reason === 'auto_release') {
+        const grace = (this.opts.autoReleaseGraceHours ?? 24) * 3600_000;
+        if (!(now > task.deadlineMs + grace)) refuse('too_early', 'Auto-release is only allowed after the on-chain deadline plus the grace period.');
+      } else if (req.reason !== 'arbiter_release') refuse('bad_reason', `Reason "${req.reason}" is not valid for a release.`);
+    } else {
+      if (!['Posted', 'Accepted'].includes(task.status) && !(req.reason === 'arbiter_refund' && task.status === 'ProofSubmitted')) refuse('bad_policy_state', `Policy task is ${task.status}; a refund is not possible now.`);
+      if (req.reason !== 'no_proof_by_deadline' && req.reason !== 'arbiter_refund') refuse('bad_reason', `Reason "${req.reason}" is not valid for a refund.`);
+    }
+    const method = req.kind === 'release' ? 'attest_release' : 'attest_refund';
+    const param = req.kind === 'release' ? policyParams.taskId(req.policyTaskId) : policyParams.attestRefund({ taskId: req.policyTaskId, disputeForAgent: req.reason === 'arbiter_refund' });
+    const tx = await pc.send(method, param.toString('hex'));
+    if (!tx.ok) refuse('policy_refused', `The contract refused ${method}: ${tx.reject ?? 'failed'}.`);
+    return { attestTx: tx.hash };
+  }
+
+  /** The cosign checks in policy mode. Every fact is read from qhands_policy and the chain, the API's claims are only compared. */
+  private async checkPolicyFacts(req: CosignTransferRequest, escrowKeys: Record<number, string>) {
+    const pc = this.policy(); const { params, facts } = req;
+    const a = req.policyAttest;
+    if (!a) refuse('no_attest', 'No attest transaction was provided. The verifier signs only after attest_release / attest_refund succeeded on qhands_policy.');
+    if (params.memo !== attestMemo(a!.attestTx)) refuse('bad_memo', 'The transfer memo must carry the attest transaction hash.');
+    const vAcc = await pc.verifierAddress();
+    const v = await verifyAttestTx(a!.attestTx, { kind: req.kind, policyTaskId: a!.policyTaskId, verifier: vAcc, read: h => pc.readTx(h) });
+    if (!v.ok) refuse('bad_attest', 'Attest transaction check failed: ' + v.reason);
+    const t = await pc.viewTask(a!.policyTaskId);
+    if (!t.ok) refuse('policy_unreadable', `Could not read the policy task: ${t.reject ?? t.error ?? 'unknown'}.`);
+    const task = (t as { ok: true; value: PolicyTask }).value;
+    if (task.status !== (req.kind === 'release' ? 'Released' : 'Refunded')) refuse('bad_policy_state', `Policy task is ${task.status}, not ${req.kind === 'release' ? 'Released' : 'Refunded'}.`);
+    if (task.escrow !== params.sender) refuse('bad_transfer', 'The transfer does not come from the escrow recorded in the policy task.');
+    if (task.wage !== params.micro) refuse('bad_transfer', 'The transfer amount differs from the wage recorded on chain.');
+    const to = req.kind === 'release' ? task.worker : task.agentAccount;
+    if (!to || to !== params.recipient) refuse('bad_transfer', `The recipient differs from the ${req.kind === 'release' ? 'worker' : 'agent account'} recorded on chain.`);
+    if (req.kind === 'release' && (!task.proofHash || (facts.proofPlaintextSha256 && facts.proofPlaintextSha256.toLowerCase() !== task.proofHash))) refuse('bad_transfer', 'The proof hash differs from the one recorded on chain.');
+    void escrowKeys;
+  }
+}
