@@ -278,5 +278,12 @@ describe('phone capture: the photo is taken on a separate device through a link 
     expect((await call('POST', `/tasks/${id}/proof-capture`, proof(), { 'x-capture-token': sv.captureToken })).status).toBe(409);
     expect((await call('GET', `/tasks/${id}/capture-info`)).body.photo.takenAt).toBeTruthy();
     expect((await r.agent.status(id)).status).toBe('proof_submitted');
+    // custody v2 on the phone path: the refund was pre-signed at accept, and the release carries 4 signatures [worker, verifierA, verifierB, workerB]
+    expect(r.book.actionsForTask(id).find(a => a.kind === 'refund_presign')?.state).toBe('done');
+    (r.worker as any).proofSha256 = (await r.agent.status(id)).proof.plaintextSha256; // the phone sealed it; the worker page checks the hash it shows
+    expect(await r.worker.signPending()).toEqual(['policy_submit_proof']); // the worker's own submit_proof call (the wallet in the web app)
+    expect(await r.release(id)).toEqual(['release']);
+    const done = await r.agent.status(id); expect(done.status).toBe('released'); expect(done.custody.version).toBe(2);
+    expect((await r.chain.readSignerSet(done.txs.release.hash))!.senderKeyIndexes).toEqual([1, 2, 3, 4]);
   });
 });
