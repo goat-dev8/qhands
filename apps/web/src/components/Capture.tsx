@@ -46,10 +46,10 @@ export function Capture({ taskId, nonceWord, place, radiusM, onCaptured }: { tas
 
   return (
     <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-2xl bg-ink aspect-[3/4] sm:aspect-video">
+      <div className="relative overflow-hidden rounded-2xl bg-black aspect-[3/4] sm:aspect-video">
         <video ref={video} playsInline muted autoPlay className="size-full object-cover" aria-label="Live camera" />
-        {cam !== 'on' && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-paper">{cam === 'starting' ? 'Opening the camera…' : 'The photo is taken live, in this app. Nothing can be uploaded from your gallery.'}</div>}
-        {cam === 'on' && <div className="absolute inset-x-0 bottom-0 bg-ink/80 px-3 py-2 text-paper"><div className="hash text-[13px]">{nonceWord} · {clock.toISOString().slice(0, 19)}Z · {taskId}</div></div>}
+        {cam !== 'on' && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-ink">{cam === 'starting' ? 'Opening the camera…' : 'The photo is taken live, in this app. Nothing can be uploaded from your gallery.'}</div>}
+        {cam === 'on' && <div className="absolute inset-x-0 bottom-0 bg-black/75 px-3 py-2 text-ink"><div className="hash text-[13px]">{nonceWord} · {clock.toISOString().slice(0, 19)}Z · {taskId}</div></div>}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Tag kind={inside ? 'pass' : 'neutral'}>{geo.status === 'ok' ? (inside ? `at the place (${Math.round(dist!)} m)` : `${Math.round(dist!)} m away`) : geo.status === 'asking' ? 'locating…' : 'no location'}</Tag>

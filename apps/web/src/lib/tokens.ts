@@ -1,20 +1,23 @@
-/** Design tokens. The same values are in styles.css; test/tokens.test.ts checks every text/background pair used in the UI for WCAG AA. */
+/** Design tokens (dark system). The same values are in styles.css; test/tokens.test.ts checks every text/background pair used in the UI for WCAG AA. */
 export const COLORS = {
-  paper: '#F7F5F0', card: '#FFFFFF', ink: '#101828', muted: '#475467', line: '#E4E1D8', control: '#667085',
-  orange: '#FF5A1F', green: '#12B76A', danger: '#D92D20',
-  greenText: '#067647', greenTint: '#DCFAE6', dangerText: '#B42318', dangerTint: '#FEE4E2', amberText: '#93370D', amberTint: '#FEF0C7', inkTint: '#EAECF0',
+  paper: '#14120E', card: '#1C1A15', raise: '#25221C', ink: '#EDE6D6', muted: '#A89F8E', line: '#3A352C', control: '#7D7565',
+  lime: '#D7F25A', green: '#6BD49A', danger: '#F08A6E',
+  greenText: '#7FDDA8', greenTint: '#1D2B21', dangerText: '#F4A28C', dangerTint: '#36201A', amberText: '#F2C46B', amberTint: '#322818', inkTint: '#25221C',
 } as const;
 
 /** [foreground, background, minimum ratio, where it is used] */
 export const PAIRS: ReadonlyArray<readonly [keyof typeof COLORS, keyof typeof COLORS, number, string]> = [
   ['ink', 'paper', 4.5, 'body text on the page'],
   ['ink', 'card', 4.5, 'text on cards'],
+  ['ink', 'raise', 4.5, 'text on raised rows and flap digits'],
   ['muted', 'paper', 4.5, 'secondary text on the page'],
   ['muted', 'card', 4.5, 'secondary text on cards'],
-  ['ink', 'orange', 4.5, 'primary (accept / paid) button label'],
-  ['paper', 'ink', 4.5, 'dark button label, header chips'],
-  ['card', 'danger', 4.5, 'danger button label'],
-  ['ink', 'green', 4.5, 'solid success badge'],
+  ['lime', 'paper', 4.5, 'accent text and accent flap digits'],
+  ['lime', 'raise', 4.5, 'accent digits on flaps'],
+  ['paper', 'lime', 4.5, 'primary button label'],
+  ['paper', 'ink', 4.5, 'cream button label, testnet chip'],
+  ['paper', 'danger', 4.5, 'danger button label'],
+  ['paper', 'green', 4.5, 'solid success mark'],
   ['greenText', 'greenTint', 4.5, 'LIVE / PASS tag'],
   ['greenText', 'card', 4.5, 'success text on cards'],
   ['greenText', 'paper', 4.5, 'success text on the page'],

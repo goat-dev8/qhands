@@ -17,10 +17,11 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
         (ml as unknown as { setWorkerUrl?: (u: string) => void }).setWorkerUrl?.(workerUrl);
         const m = new ml.Map({
           container: el.current, center: [center.lon, center.lat], zoom: 13, attributionControl: { compact: true },
-          style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] },
+          style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#14120E' } }, { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.9, 'raster-brightness-max': 0.34, 'raster-brightness-min': 0.04, 'raster-contrast': 0.15, 'raster-hue-rotate': 20 } }] },
         });
         m.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
         map.current = m;
+        const ro = new ResizeObserver(() => m.resize()); ro.observe(el.current); m.once('remove', () => ro.disconnect());
       } catch (e) { setFailed(e instanceof Error ? e.message : 'map failed'); }
     })();
     return () => { dead = true; map.current?.remove(); map.current = null; };
@@ -32,14 +33,14 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
       markers.current.forEach(x => x.remove()); markers.current = [];
       for (const p of pins) {
         const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Task ${p.label}`); b.textContent = p.label;
-        b.className = `rounded-full border-2 border-ink px-2.5 py-1 text-xs font-bold shadow ${p.selected ? 'bg-ink text-paper' : 'bg-signal text-ink'}`;
+        b.className = `rounded-full border-2 border-paper px-2.5 py-1 text-xs font-bold shadow-[0_4px_14px_rgba(0,0,0,.5)] ${p.selected ? 'bg-ink text-paper' : 'bg-signal text-paper'}`;
         b.onclick = e => { e.stopPropagation(); onPick(p.id); };
         markers.current.push(new ml.Marker({ element: b }).setLngLat([p.lon, p.lat]).addTo(m));
       }
-      if (me) { const d = document.createElement('div'); d.className = 'size-4 rounded-full border-2 border-card bg-ink shadow'; d.setAttribute('aria-label', 'You are here'); markers.current.push(new ml.Marker({ element: d }).setLngLat([me.lon, me.lat]).addTo(m)); }
+      if (me) { const d = document.createElement('div'); d.className = 'size-4 rounded-full border-[3px] border-paper bg-ink shadow-[0_0_0_6px_rgba(215,242,90,.25)]'; d.setAttribute('aria-label', 'You are here'); markers.current.push(new ml.Marker({ element: d }).setLngLat([me.lon, me.lat]).addTo(m)); }
     })();
   }, [pins, me, onPick]);
   useEffect(() => { map.current?.easeTo({ center: [center.lon, center.lat], duration: 400 }); }, [center.lat, center.lon]);
   if (failed) return <div role="status" className="flex h-64 items-center justify-center rounded-2xl border border-line bg-card p-4 text-center text-sm text-muted">Map unavailable here ({failed}). The task list below works the same.</div>;
-  return <div ref={el} role="region" aria-label="Map of nearby tasks" className="h-64 overflow-hidden rounded-2xl border border-line sm:h-80" />;
+  return <div ref={el} role="region" aria-label="Map of nearby tasks" className="h-64 overflow-hidden rounded-2xl border border-line bg-card sm:h-[420px]" />;
 }
