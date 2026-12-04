@@ -1,0 +1,93 @@
+{
+ "schema": "hands-m1-evidence/1",
+ "network": "concordium-testnet",
+ "startedAt": "2026-12-04T21:03:18.610Z",
+ "finishedAt": "2026-12-04T21:03:50.335Z",
+ "meta": {
+  "sponsorAddress": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE",
+  "sponsorCcdBefore": "18792463033",
+  "agentFundingAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "sponsorCcdAfter": "18779249087",
+  "sponsorCcdSpentMicro": "13213946",
+  "agentEUDemoAfter": "80.860000"
+ },
+ "summary": {
+  "probes": 1,
+  "pass": 1,
+  "fail": 0,
+  "error": 0,
+  "txCount": 5,
+  "sponsorCostMicroCcd": "13213946"
+ },
+ "probes": [
+  {
+   "id": "E14",
+   "title": "On-chain refusals by the contract: wrong residence, self-dealing",
+   "claim": "The contract itself rejects an accept by a worker whose verified residence is not the task country (WrongResidence) and an accept by the account that posted the task (SelfDealing); both rejected transactions are finalized on chain with the reject reason.",
+   "status": "pass",
+   "detail": {
+    "tasks": {
+     "t": "18"
+    },
+    "checks": [
+     {
+      "name": "post task: finalized OK, task id from the event log",
+      "pass": true,
+      "info": {
+       "id": "18",
+       "reject": null
+      }
+     },
+     {
+      "name": "accept with the wrong residence is rejected by the contract: WrongResidence",
+      "pass": true,
+      "info": "WrongResidence"
+     },
+     {
+      "name": "accept by the posting account is rejected by the contract: SelfDealing",
+      "pass": true,
+      "info": "SelfDealing"
+     }
+    ]
+   },
+   "txs": [
+    {
+     "label": "post task (country DK, deadline +60 min)",
+     "hash": "86ba5578dfea776242075af047da82bf1ded0c0d485a1dacfd3b6fcc054ab4da",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/86ba5578dfea776242075af047da82bf1ded0c0d485a1dacfd3b6fcc054ab4da",
+     "ok": true,
+     "sponsorCostMicro": "0"
+    },
+    {
+     "label": "verifier records the TEAM DEMO worker 1 with residence US",
+     "hash": "3ed8ddcf5f36e8a1c258b10f305fbdf8f8364b28be751f4ec2db15443010dd6c",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/3ed8ddcf5f36e8a1c258b10f305fbdf8f8364b28be751f4ec2db15443010dd6c",
+     "ok": true,
+     "sponsorCostMicro": "0"
+    },
+    {
+     "label": "TEAM DEMO worker 1 (residence US) accepts a DK task",
+     "hash": "e9e9383ad26ddb01212a54727c1bb6489be71c9cbdc2c9ead17e9ed34f2dcb90",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/e9e9383ad26ddb01212a54727c1bb6489be71c9cbdc2c9ead17e9ed34f2dcb90",
+     "ok": false,
+     "sponsorCostMicro": "6606973"
+    },
+    {
+     "label": "verifier records the task-posting account as a worker (residence DK)",
+     "hash": "9a52b1aad9844bc81b915e3a82e50af574a5688d296b3920a95e6273bd2e6526",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/9a52b1aad9844bc81b915e3a82e50af574a5688d296b3920a95e6273bd2e6526",
+     "ok": true,
+     "sponsorCostMicro": "0"
+    },
+    {
+     "label": "the account that posted the task accepts it",
+     "hash": "a2825cf70d257847e17493a7d64ad118ccc53974c782aa06b1ee3b7ccea4c15b",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/a2825cf70d257847e17493a7d64ad118ccc53974c782aa06b1ee3b7ccea4c15b",
+     "ok": false,
+     "sponsorCostMicro": "6606973"
+    }
+   ],
+   "ms": 30198
+  }
+ ]
+}

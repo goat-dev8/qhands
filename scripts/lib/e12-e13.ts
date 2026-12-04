@@ -63,3 +63,27 @@ export async function runE13(ev: Evidence, _w: World): Promise<void> {
     p.detail.tasks = { t1, t2 };
   });
 }
+
+/** E14: two more refusals made by the contract itself: a worker whose verified residence differs from the task's country (WrongResidence, -15) and the agent's own account accepting its own task (SelfDealing, -16). */
+export async function runE14(ev: Evidence, _w: World): Promise<void> {
+  const title = 'On-chain refusals by the contract: wrong residence, self-dealing';
+  const claim = 'The contract itself rejects an accept by a worker whose verified residence is not the task country (WrongResidence) and an accept by the account that posted the task (SelfDealing); both rejected transactions are finalized on chain with the reject reason.';
+  if (!GATE_TOKEN) return blocked(ev, 'E14', title, claim);
+  await ev.probe('E14', title, claim, async p => {
+    const owner = await roleAddress('owner'), w1 = await roleAddress('demoWorker1'), esc = await roleAddress('anchor');
+    const ver = await policyVerifierActor();
+    const send = async (label: string, sender: string, method: string, param: Buffer, signer: KeySigner, sponsored: boolean) => {
+      const r = await submitPolicyCall(await preparePolicyCall({ sender, method, param, sponsored }), [signer]);
+      p.tx(label, { hash: r.hash, explorer: r.explorer, costMicro: r.costMicro, sponsorCostMicro: r.sponsorCostMicro, ok: r.ok, reject: r.reject } as never); return r;
+    };
+    const post = await send('post task (country DK, deadline +60 min)', owner, 'post_task', policyParams.postTask({ agentToken: GATE_TOKEN, escrow: esc, wage: '1000000', deadlineMs: Date.now() + 60 * 60_000, country: 'DK' }), roleSigner('owner'), false);
+    const id = taskIdFromEvents(post.events); p.check('post task: finalized OK, task id from the event log', post.ok && !!id, { id, reject: post.reject });
+    await send('verifier records the TEAM DEMO worker 1 with residence US', ver.address, 'record_worker', policyParams.recordWorker({ worker: w1, vaaTx: DEMO_VAA, expiresMs: Date.now() + 6 * 3600_000, residence: 'US' }), ver.signer, false);
+    const a = await send('TEAM DEMO worker 1 (residence US) accepts a DK task', w1, 'accept', policyParams.taskId(id!), roleWorker(1), true);
+    p.check('accept with the wrong residence is rejected by the contract: WrongResidence', !a.ok && a.reject === 'WrongResidence', a.reject);
+    await send('verifier records the task-posting account as a worker (residence DK)', ver.address, 'record_worker', policyParams.recordWorker({ worker: owner, vaaTx: DEMO_VAA, expiresMs: Date.now() + 6 * 3600_000, residence: 'DK' }), ver.signer, false);
+    const s = await send('the account that posted the task accepts it', owner, 'accept', policyParams.taskId(id!), roleSigner('owner'), true);
+    p.check('accept by the posting account is rejected by the contract: SelfDealing', !s.ok && /^SelfDealing/.test(String(s.reject)), s.reject);
+    p.detail.tasks = { t: id };
+  });
+}
