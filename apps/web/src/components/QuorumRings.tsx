@@ -19,17 +19,18 @@ const arcD = (i: number, a0: number, a1: number) => {
 // strands below the gate end where they enter their ring
 const below = (i: 1 | 2 | 3) => { const [tx, ty] = C[i - 1]; const x = XS[i]; return `M${x} ${GATE + 8} C${x} ${GATE + 70}, ${tx + (i - 2) * 14} ${ty - R - 70}, ${tx + (i - 2) * 8} ${ty - R + 6}`; };
 
-export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel }: { stage: RingsStage; anchorLabel?: string; wageLabel?: string; decidedLabel?: string }) {
+/** v2: custody v2 escrow (5 keys, threshold 4): the worker holds keys 1 and 4, so the worker strand stands for two keys. Default true (new tasks). */
+export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel, v2 = true }: { stage: RingsStage; anchorLabel?: string; wageLabel?: string; decidedLabel?: string; v2?: boolean }) {
   const reduce = useReducedMotion();
   const t = (delay = 0, duration = 0.7) => (reduce ? { duration: 0 } : { duration, delay, ease: [0.16, 1, 0.3, 1] as const });
   const draw = (on: boolean, delay = 0, duration = 0.7) => ({ initial: false as const, animate: { pathLength: on ? 1 : 0, opacity: on ? 1 : 0 }, transition: t(on ? delay : 0, duration) });
   const fade = (on: boolean, delay = 0) => ({ initial: false as const, animate: { opacity: on ? 1 : 0 }, transition: t(on ? delay : 0, 0.5) });
   const sw = (i: number) => (i === 1 ? 5 : 3.5);
   const col = ['var(--color-dim)', 'var(--color-signal)', 'var(--color-ink)', 'var(--color-ink)'];
-  const names = [['agent', 'key 0'], ['worker', 'key 1'], ['verifier A', 'key 2'], ['verifier B', 'key 3']];
+  const names = [['agent', 'key 0'], ['worker', v2 ? 'keys 1 + 4' : 'key 1'], ['verifier A', 'key 2'], ['verifier B', 'key 3']];
   return (
     <svg viewBox="0 0 440 600" className="block h-auto w-full overflow-visible" role="img"
-      aria-label={`Quorum rings, stage ${stage} of 4: ${['waiting', 'wage locked, the contract has not decided yet', 'the contract decided; the worker passes the gate', 'verifier A and B co-signed with the worker; the wage is released; the agent key alone or in any pair is refused', 'the receipt hash is anchored on chain'][stage]}`}>
+      aria-label={`Quorum rings, stage ${stage} of 4: ${['waiting', 'wage locked, the contract has not decided yet', 'the contract decided; the worker passes the gate', v2 ? 'verifier A and B co-signed with both worker keys; the wage is released; the team keys alone are refused' : 'verifier A and B co-signed with the worker; the wage is released; the agent key alone or in any pair is refused', 'the receipt hash is anchored on chain'][stage]}`}>
       <defs><style>{'.rt{font-family:var(--font-mono);font-size:13px;paint-order:stroke;stroke:var(--color-paper);stroke-width:6px;stroke-linejoin:round}'}</style></defs>
       {names.map(([n, k], i) => <g key={n}><text x={XS[i]} y={18} textAnchor="middle" className="rt" fill={i === 1 ? 'var(--color-signal)' : i === 0 ? 'var(--color-muted)' : 'var(--color-ink)'}>{n}</text><text x={XS[i]} y={36} textAnchor="middle" className="rt" fill="var(--color-dim)">{k}</text></g>)}
       {/* strands above the gate: they always hang there, brighter once the wage is locked */}
@@ -59,7 +60,7 @@ export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel }: { stag
       <motion.g {...fade(stage >= 3, 0.9)}>
         <text x={CX + R + 26} y={CY + 62} fill="var(--color-ink)" style={{ font: '800 30px var(--font-display)', letterSpacing: '-0.02em' }}>{wageLabel ?? '1.0'}</text>
         <text x={CX + R + 26} y={CY + 84} className="rt" fill="var(--color-muted)">EUDemo released</text>
-        <text x={CX + R + 26} y={CY + 102} className="rt" fill="var(--color-muted)">keys 1 + 2 + 3</text>
+        <text x={CX + R + 26} y={CY + 102} className="rt" fill="var(--color-muted)">{v2 ? 'keys 1 + 2 + 3 + 4' : 'keys 1 + 2 + 3'}</text>
       </motion.g>
       {/* anchor drops onto the chain */}
       <motion.path d={`M${CX} ${CY + R + D - 4} L${CX} 500`} stroke="var(--color-ok)" strokeWidth={2.5} strokeDasharray="2 7" strokeLinecap="round" fill="none" {...draw(stage >= 4, 0, 0.6)} />

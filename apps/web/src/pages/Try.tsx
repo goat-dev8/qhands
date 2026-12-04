@@ -72,7 +72,7 @@ export default function Try() {
             {pf.fields && <Tag kind="neutral">checked in your browser</Tag>}
           </div>
           <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
-            <div className="mx-auto w-full max-w-[440px]"><RingsArt stage={stage} wageLabel={pf.fields?.wage?.split(' ')[0]} anchorLabel={pf.fields?.anchor ?? undefined} decidedLabel={pf.fields?.decided ?? undefined} /></div>
+            <div className="mx-auto w-full max-w-[440px]"><RingsArt v2={keyTotal === 5} stage={stage} wageLabel={pf.fields?.wage?.split(' ')[0]} anchorLabel={pf.fields?.anchor ?? undefined} decidedLabel={pf.fields?.decided ?? undefined} /></div>
             <RingsFacts f={pf.fields ?? { task: j?.taskId, agent: status.data ? `#${status.data.team.agentToken}` : undefined, worker: status.data ? short(status.data.team.workerAccount, 8, 6) : undefined, wage: '1.0 EUDemo' }} />
           </div>
         </Card>
