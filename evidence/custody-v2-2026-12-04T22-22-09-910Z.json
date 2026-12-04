@@ -1,0 +1,168 @@
+{
+ "network": "concordium-testnet",
+ "kind": "custody-v2",
+ "startedAt": "2026-12-04T22:22:59.680Z",
+ "design": {
+  "keys": [
+   "agent",
+   "worker",
+   "verifierA",
+   "verifierB",
+   "workerB"
+  ],
+  "credentialThreshold": 4,
+  "accountThreshold": 1,
+  "teamHolds": [
+   "agent",
+   "verifierA",
+   "verifierB"
+  ]
+ },
+ "probes": [
+  {
+   "id": "C1",
+   "title": "create escrow 1 (5 keys, threshold 4)",
+   "escrow": "4BRRe2fBw2gtDd496MBJ9Yi86KQG4FHX5UsC1NYm4ZVo29XKCq",
+   "credNumber": 180,
+   "deployTx": "61b51d6399d80e210f1eb64cb6211d19f004607a1f7d0f5853014b8112270b83",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/61b51d6399d80e210f1eb64cb6211d19f004607a1f7d0f5853014b8112270b83",
+   "onChain": {
+    "accountThreshold": 1,
+    "credentialThreshold": 4,
+    "keyIndexes": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "publicKeys": {
+    "agent": "73d8f71460dc329a7c779961f874d7b93b5808ebbeab3be789382ff773210156",
+    "worker": "235db241d25432f50a3c99aacc97ffafc8e759339bcb96569dce6d4d6ecb326c",
+    "verifierA": "1dd90a559f935673c0ab3cf85029a987f880754991cfc4c8e22c809aa744b82e",
+    "verifierB": "f8489832365a8cb078da7f8bf9da98deeb86d63cd01aaf8215b2b5efcaf86176",
+    "workerB": "5a0331bbeec5bf79d8eb6e0ba71fe301dcaa231bf615a53222c0e0cfe6579a93"
+   },
+   "matchesDesign": true,
+   "pass": true
+  },
+  {
+   "id": "C2",
+   "title": "fund escrow 1 with the wage (EUDemo)",
+   "fundTx": "2ef39a5c575debba15781c3220f9fe6a8f0ed51827e22b68d743fba75183befe",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/2ef39a5c575debba15781c3220f9fe6a8f0ed51827e22b68d743fba75183befe",
+   "ok": true,
+   "wageMicro": "100000",
+   "pass": true
+  },
+  {
+   "id": "C3",
+   "title": "team keys alone (agent + verifierA + verifierB) pay a team account",
+   "recipient": "3fy4XnqcpVKWmWDjE2bgyDEuhXRWnDmbAvStpkUXXdtfBcoY72",
+   "threeSignatures": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification%20failed"
+   },
+   "plusForgedFourth": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification%20failed"
+   },
+   "pass": true
+  },
+  {
+   "id": "C4",
+   "title": "team keys + the worker's pre-signed refund signature, redirected to a team account",
+   "recipient": "3fy4XnqcpVKWmWDjE2bgyDEuhXRWnDmbAvStpkUXXdtfBcoY72",
+   "result": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification%20failed"
+   },
+   "pass": true
+  },
+  {
+   "id": "C5",
+   "title": "team keys + the pre-signature, a different amount",
+   "micro": "50000",
+   "result": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification%20failed"
+   },
+   "pass": true
+  },
+  {
+   "id": "C6",
+   "title": "hirer + both worker keys, no verifier key",
+   "result": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification%20failed"
+   },
+   "pass": true
+  },
+  {
+   "id": "C7",
+   "title": "the worker-pre-signed no-show refund: agent + verifierA + verifierB + pre-signature",
+   "refundTx": "30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352",
+   "ok": true,
+   "transfers": [
+    {
+     "from": "4BRRe2fBw2gtDd496MBJ9Yi86KQG4FHX5UsC1NYm4ZVo29XKCq",
+     "to": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+     "amountMicro": "100000",
+     "tokenId": "EUDemo",
+     "memo": "QHR2:CUSTODY-V2-2026-12-04T22-22-09-1"
+    }
+   ],
+   "note": "finalized during the first run; the client lost the gRPC-web stream (relay Bad Gateway) before reading the outcome, so it was read back from chain afterwards",
+   "pass": true
+  },
+  {
+   "id": "C8",
+   "title": "escrow 2: worker + workerB + verifierA + verifierB release the wage to the worker",
+   "escrow": "332sJCFCsA8azDcD3xaUUR1cjejkZ3Y4pvQaeA2yWdRFxLqYEs",
+   "credNumber": 179,
+   "deployTx": "a65a85d3a10699ac7514a30f47df6c1cbbd7914d9d63ea576fcd23b1e987a364",
+   "matchesDesign": true,
+   "fundTx": "0bd7928db0c4461575876954f4a6078dd2f1c444d53ec6fb8aebd6c56ebe4022",
+   "releaseTx": "c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55",
+   "ok": true,
+   "recipient": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+   "recipientLabel": "TEAM DEMO worker (labelled demo account)",
+   "pass": true
+  },
+  {
+   "id": "C9",
+   "title": "after the release, the pre-signed refund of escrow 2 is dead (nonce 1 is used)",
+   "result": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Duplicate%20nonce"
+   },
+   "pass": true
+  }
+ ],
+ "presignedRefund1": {
+  "params": {
+   "sender": "4BRRe2fBw2gtDd496MBJ9Yi86KQG4FHX5UsC1NYm4ZVo29XKCq",
+   "recipient": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+   "micro": "100000",
+   "nonce": "1",
+   "expirySec": 1800310989,
+   "numSignatures": 4,
+   "sponsor": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE",
+   "memo": "QHR2:CUSTODY-V2-2026-12-04T22-22-09-1"
+  },
+  "digest": "6005d3a20b1c0fa30716521ac53ee8f14847501c8456affb64a6a2b2a104a9f0",
+  "signedBy": "worker key (index 1)",
+  "expiresAt": "2027-01-18T22:23:09.000Z"
+ },
+ "error": "ChainError [DATA_LOSS]: RpcError [DATA_LOSS]: missing trailers",
+ "finishedAt": "2026-12-04T22:26:33.892Z",
+ "allPass": true,
+ "notes": [
+  "Probe escrows use throwaway keys generated on the box for this test (the verifier keys here are NOT the hosted verifier keys). They reproduce the custody v2 key structure so every team-only spend could be attempted with real signatures.",
+  "Refusals C3-C6 and C9 are the testnet node's own answers at submission (signature threshold not met / signature does not match the digest / duplicate nonce). A refused transaction is never broadcast, so it has no hash.",
+  "Escrow 1 was funded twice with 0.1 EUDemo (5727108eeacac82e2df047f0b82350175f05a0830d0cc4af9a7b6e688c8a3f5c from an interrupted first run, then C2); C7 refunded exactly the pre-signed 0.1. Each probe escrow also received the public faucet's 100 EUDemo when it was allow-listed. Those test tokens stay in the probe escrows."
+ ]
+}

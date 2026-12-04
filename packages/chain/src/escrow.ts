@@ -4,7 +4,7 @@ import { ChainError } from './redact.js';
 import { defaultConfig, ChainConfig } from './config.js';
 import { CredentialIndexAllocator, CreatedAccount, addressForCredNumber, readKeyStructure } from './accounts.js';
 import { seedIdentitySecrets, type IdentitySecrets } from './identity.js';
-import { EdKey, KeySigner, localKeySigner, newEdKey } from './keys.js';
+import { EdKey, KeySigner, fixedSigner, localKeySigner, newEdKey } from './keys.js';
 import { SubmitCtx, TransferParams, TxResult, buildMultiSig, prepareTransfer, submitTransfer, transferDigest, verifyKeySig } from './tx.js';
 import { payEUDemo } from './plt.js';
 
@@ -22,7 +22,33 @@ export const KEY_INDEX = { agent: 0, worker: 1, verifierA: 2, verifierB: 3 } as 
 export type EscrowRole = keyof typeof KEY_INDEX;
 export const ESCROW_THRESHOLD = 3;
 
-export interface EscrowPublicKeys { agent: string; worker: string; verifierA: string; verifierB: string }
+/**
+ * Custody v2 (tasks posted from 5 Dec 2026): 5 keys, credential threshold 4.
+ *
+ *   index 0 agent   index 1 worker   index 2 verifierA   index 3 verifierB   index 4 workerB (the worker's second key)
+ *
+ * The team holds agent + verifierA + verifierB = 3 keys, below the threshold of 4, so the team alone cannot move the wage.
+ * Every 4-subset contains at least one verifier key (only 3 keys are not verifier keys), and at least one worker key
+ * (only 3 keys are not worker keys). Release = worker + workerB + verifierA + verifierB.
+ * The no-show refund works without the absent worker: at accept the worker pre-signs, with key 1, exactly one transfer
+ * (escrow nonce 1, the whole wage, recipient = the hirer's account). agent + verifierA + verifierB + that pre-signature = 4.
+ * A signature covers one transaction digest, so the pre-signature cannot be reused for any other recipient, amount or nonce.
+ */
+export const KEY_INDEX_V2 = { agent: 0, worker: 1, verifierA: 2, verifierB: 3, workerB: 4 } as const;
+export type EscrowRoleV2 = keyof typeof KEY_INDEX_V2;
+export const ESCROW_THRESHOLD_V2 = 4;
+export type CustodyVersion = 1 | 2;
+/** Memo of the worker-pre-signed no-show refund (v2). Fixed at accept, so it cannot carry the later attest tx hash. */
+export const PRESIGNED_REFUND_MEMO_PREFIX = 'QHR2:';
+export const presignedRefundMemo = (taskId: string) => `${PRESIGNED_REFUND_MEMO_PREFIX}${taskId}`;
+/** The pre-signed refund stays valid this long after the task deadline (the node has no upper bound on expiry; only "expired" is refused). */
+export const PRESIGNED_REFUND_VALID_DAYS_AFTER_DEADLINE = 45;
+
+export interface EscrowPublicKeys { agent: string; worker: string; verifierA: string; verifierB: string; /** v2 only */ workerB?: string }
+export const custodyVersionOf = (k: Pick<EscrowPublicKeys, 'workerB'>): CustodyVersion => (k.workerB ? 2 : 1);
+export const thresholdFor = (v: CustodyVersion) => (v === 2 ? ESCROW_THRESHOLD_V2 : ESCROW_THRESHOLD);
+export const keyCountFor = (v: CustodyVersion) => (v === 2 ? 5 : 4);
+const orderedKeys = (k: EscrowPublicKeys): string[] => (k.workerB ? [k.agent, k.worker, k.verifierA, k.verifierB, k.workerB] : [k.agent, k.worker, k.verifierA, k.verifierB]);
 
 export interface PreparedEscrow {
   identity: number;
@@ -44,7 +70,7 @@ const bigintReviver = (_k: string, v: any) => (v && typeof v === 'object' && '$b
  * Step 1 of escrow creation. Only PUBLIC keys of agent and worker are needed here, but both must sign the deployment digest
  * in step 2 (the chain requires every key of a new credential to sign it), which proves they hold the keys.
  */
-export async function prepareTaskEscrow(o: { agentPublicKey: string; workerPublicKey: string; verifierA: Pick<EdKey, 'publicKey'>; verifierB: Pick<EdKey, 'publicKey'>; credNumber: number; cfg?: ChainConfig; ttlMinutes?: number; secrets?: IdentitySecrets }): Promise<PreparedEscrow> {
+export async function prepareTaskEscrow(o: { agentPublicKey: string; workerPublicKey: string; /** custody v2: the worker's second key */ workerPublicKeyB?: string; verifierA: Pick<EdKey, 'publicKey'>; verifierB: Pick<EdKey, 'publicKey'>; credNumber: number; cfg?: ChainConfig; ttlMinutes?: number; secrets?: IdentitySecrets }): Promise<PreparedEscrow> {
   const cfg = o.cfg ?? defaultConfig();
   const client = getClient();
   const cp = await withRetry(() => client.getCryptographicParameters(), { label: 'cryptoParams' });
@@ -55,14 +81,15 @@ export async function prepareTaskEscrow(o: { agentPublicKey: string; workerPubli
   const identity = sec.identity;
   const attributeRandomness = sec.attributeRandomness(o.credNumber);
   const expiry = sdk.TransactionExpiry.futureMinutes(o.ttlMinutes ?? 30);
-  const publicKeys: EscrowPublicKeys = { agent: o.agentPublicKey, worker: o.workerPublicKey, verifierA: o.verifierA.publicKey, verifierB: o.verifierB.publicKey };
-  const ordered = [publicKeys.agent, publicKeys.worker, publicKeys.verifierA, publicKeys.verifierB];
-  if (new Set(ordered).size !== 4) throw new Error('escrow keys must be 4 distinct keys');
+  const publicKeys: EscrowPublicKeys = { agent: o.agentPublicKey, worker: o.workerPublicKey, verifierA: o.verifierA.publicKey, verifierB: o.verifierB.publicKey, ...(o.workerPublicKeyB ? { workerB: o.workerPublicKeyB } : {}) };
+  const ordered = orderedKeys(publicKeys);
+  const version = custodyVersionOf(publicKeys);
+  if (new Set(ordered).size !== ordered.length) throw new Error(`escrow keys must be ${ordered.length} distinct keys`);
   const payload = sdk.createCredentialPayloadNoSeed({
     ipInfo: ip.ipInfo, globalContext: cp, arsInfos: ip.arsInfos, idObject: sec.idObject as any, revealedAttributes: [], credNumber: o.credNumber,
     idCredSec: sec.idCredSec, prfKey: sec.prfKey,
     sigRetrievelRandomness: sec.sigBlinding,
-    credentialPublicKeys: { keys: Object.fromEntries(ordered.map((k, i) => [i, { schemeId: 'Ed25519', verifyKey: k }])), threshold: ESCROW_THRESHOLD },
+    credentialPublicKeys: { keys: Object.fromEntries(ordered.map((k, i) => [i, { schemeId: 'Ed25519', verifyKey: k }])), threshold: thresholdFor(version) },
     attributeRandomness,
   } as any, expiry);
   const digestHex = Buffer.from((sdk as any).getCredentialDeploymentSignDigest(payload)).toString('hex');
@@ -73,19 +100,21 @@ export async function prepareTaskEscrow(o: { agentPublicKey: string; workerPubli
   };
 }
 
-/** Step 2: all four signatures over `digestHex`, in key index order, then deploy. */
-export async function submitTaskEscrow(prep: PreparedEscrow, sigs: { agent: string; worker: string; verifierA: string; verifierB: string }): Promise<CreatedAccount> {
+/** Step 2: every key signs `digestHex` (4 in v1, 5 in v2), in key index order, then deploy. */
+export async function submitTaskEscrow(prep: PreparedEscrow, sigs: { agent: string; worker: string; verifierA: string; verifierB: string; workerB?: string }): Promise<CreatedAccount> {
   const structural = verifyEscrowPayload(prep, {});
   if (!structural.ok) throw new Error('escrow payload refused before submission: ' + structural.reason);
-  for (const role of Object.keys(KEY_INDEX) as EscrowRole[]) {
-    if (!verifyKeySig(prep.digestHex, sigs[role], prep.publicKeys[role])) throw new Error(`invalid ${role} signature over the deployment digest`);
+  const v2 = custodyVersionOf(prep.publicKeys) === 2;
+  const roles = (v2 ? Object.keys(KEY_INDEX_V2) : Object.keys(KEY_INDEX)) as EscrowRoleV2[];
+  for (const role of roles) {
+    if (!sigs[role] || !verifyKeySig(prep.digestHex, sigs[role]!, prep.publicKeys[role]!)) throw new Error(`invalid ${role} signature over the deployment digest`);
   }
   const parsed = JSON.parse(prep.payloadJson, bigintReviver);
   const expiry = sdk.TransactionExpiry.fromEpochSeconds(BigInt(prep.expirySec));
   const payload = { ...parsed, expiry };
   const t0 = Date.now();
   try {
-    const h = await getClient().sendCredentialDeploymentTransaction(sdk.serializeCredentialDeploymentPayload([sigs.agent, sigs.worker, sigs.verifierA, sigs.verifierB], payload), expiry);
+    const h = await getClient().sendCredentialDeploymentTransaction(sdk.serializeCredentialDeploymentPayload(v2 ? [sigs.agent, sigs.worker, sigs.verifierA, sigs.verifierB, sigs.workerB!] : [sigs.agent, sigs.worker, sigs.verifierA, sigs.verifierB], payload), expiry);
     await getClient().waitForTransactionFinalization(h, 150_000);
     return { address: prep.address, credId: prep.credId, credNumber: prep.credNumber, identity: prep.identity, txHash: h.toString(), ms: Date.now() - t0 };
   } catch (e) { throw new ChainError(e); }
@@ -101,20 +130,26 @@ export interface TaskEscrow extends CreatedAccount {
  * Convenience for tests and single-process demos: caller supplies the full agent and worker keys.
  * In the API the agent and worker sign the digest on their own side (prepareTaskEscrow / submitTaskEscrow).
  */
-export async function createTaskEscrow(o: { agent: EdKey; worker: EdKey; allocator: CredentialIndexAllocator; cfg?: ChainConfig; verifierKeys?: { verifierA: EdKey; verifierB: EdKey } }): Promise<TaskEscrow> {
+export async function createTaskEscrow(o: { agent: EdKey; worker: EdKey; workerB?: EdKey; allocator?: CredentialIndexAllocator; credNumber?: number; cfg?: ChainConfig; verifierKeys?: { verifierA: EdKey; verifierB: EdKey } }): Promise<TaskEscrow> {
   const verifierKeys = o.verifierKeys ?? { verifierA: newEdKey(), verifierB: newEdKey() };
-  const credNumber = await o.allocator.allocate();
-  const prep = await prepareTaskEscrow({ agentPublicKey: o.agent.publicKey, workerPublicKey: o.worker.publicKey, verifierA: verifierKeys.verifierA, verifierB: verifierKeys.verifierB, credNumber, cfg: o.cfg });
+  const credNumber = o.credNumber ?? await o.allocator!.allocate();
+  const prep = await prepareTaskEscrow({ agentPublicKey: o.agent.publicKey, workerPublicKey: o.worker.publicKey, ...(o.workerB ? { workerPublicKeyB: o.workerB.publicKey } : {}), verifierA: verifierKeys.verifierA, verifierB: verifierKeys.verifierB, credNumber, cfg: o.cfg });
   const sign = async (k: EdKey) => (await sdk.getSignature(Buffer.from(prep.digestHex, "hex") as any, k.signingKey)).toString('hex');
-  const created = await submitTaskEscrow(prep, { agent: await sign(o.agent), worker: await sign(o.worker), verifierA: await sign(verifierKeys.verifierA), verifierB: await sign(verifierKeys.verifierB) });
+  const created = await submitTaskEscrow(prep, { agent: await sign(o.agent), worker: await sign(o.worker), verifierA: await sign(verifierKeys.verifierA), verifierB: await sign(verifierKeys.verifierB), ...(o.workerB ? { workerB: await sign(o.workerB) } : {}) });
   return { ...created, publicKeys: prep.publicKeys, verifierKeys };
 }
 
 /** Reads the key structure from the chain and checks it is exactly what the design promises. */
 export async function verifyEscrowStructure(address: string, expected: EscrowPublicKeys) {
   const s = await readKeyStructure(address);
-  const okKeys = s.keyIndexes.length === 4 && (Object.keys(KEY_INDEX) as EscrowRole[]).every(r => s.keys[KEY_INDEX[r]] === expected[r]);
-  return { ...s, matchesDesign: s.accountThreshold === 1 && s.credentialThreshold === ESCROW_THRESHOLD && okKeys };
+  return { ...s, ...escrowStructureMatches(s, expected) };
+}
+/** Pure check of a read key structure against the design of its custody version. */
+export function escrowStructureMatches(s: { accountThreshold?: number; credentialThreshold: number; keyIndexes: number[]; keys: Record<number, string> }, expected: EscrowPublicKeys): { matchesDesign: boolean; custodyVersion: CustodyVersion } {
+  const v = custodyVersionOf(expected);
+  const idx = v === 2 ? KEY_INDEX_V2 : KEY_INDEX;
+  const okKeys = s.keyIndexes.length === keyCountFor(v) && (Object.keys(idx) as EscrowRoleV2[]).every(r => s.keys[(idx as any)[r]] === expected[r]);
+  return { custodyVersion: v, matchesDesign: (s.accountThreshold ?? 1) === 1 && s.credentialThreshold === thresholdFor(v) && okKeys };
 }
 
 /** The agent funds the escrow with EUDemo. Sponsored, so the funder may hold 0 CCD. The escrow must already be allow-listed. */
@@ -135,12 +170,50 @@ export async function refundToAgent(o: { escrow: string; agentAccount: string; m
   return payEUDemo({ sender: o.escrow, recipient: o.agentAccount, micro: o.micro, signers: [o.signers.verifierA, o.signers.verifierB, o.signers.agent] }, ctx);
 }
 
+/** Custody v2 release: worker + workerB + verifierA + verifierB -> the worker's payout account. */
+export interface ReleaseSignersV2 extends ReleaseSigners { workerB: KeySigner }
+export async function releaseToWorkerV2(o: { escrow: string; workerAccount: string; micro: bigint; memo?: string; signers: ReleaseSignersV2 }, ctx: SubmitCtx = {}) {
+  const params = await prepareTransfer({ sender: o.escrow, recipient: o.workerAccount, micro: o.micro, numSignatures: 4, ...(o.memo ? { memo: o.memo } : {}) });
+  return { params, result: await submitTransfer(params, [o.signers.verifierA, o.signers.verifierB, o.signers.worker, o.signers.workerB], ctx) };
+}
+
+/**
+ * Custody v2: the exact no-show refund the worker pre-signs at accept. Deterministic, so every party can rebuild it and check the digest.
+ * nonce 1 = the escrow's first outgoing transaction (funding is incoming and does not use the escrow's nonce).
+ */
+export function presignedRefundParams(o: { escrow: string; agentAccount: string; micro: bigint | string; sponsor: string; deadline: string | number; taskId: string }): TransferParams {
+  const deadlineSec = Math.floor((typeof o.deadline === 'number' ? o.deadline : Date.parse(o.deadline)) / 1000);
+  if (!Number.isFinite(deadlineSec)) throw new Error('invalid deadline');
+  return {
+    sender: o.escrow, recipient: o.agentAccount, micro: String(o.micro), nonce: '1',
+    expirySec: deadlineSec + PRESIGNED_REFUND_VALID_DAYS_AFTER_DEADLINE * 86_400, numSignatures: 4, sponsor: o.sponsor, memo: presignedRefundMemo(o.taskId),
+  };
+}
+
+/** Worker-side check before pre-signing the refund: it must be exactly the refund to the hirer, nothing else. */
+export async function verifyPresignedRefund(p: TransferParams, digestHex: string, expected: { escrow: string; agentAccount: string; micro: string; taskId: string; sponsor?: string }): Promise<{ ok: boolean; reason?: string }> {
+  if (p.sender !== expected.escrow) return { ok: false, reason: 'sender is not this task\'s escrow' };
+  if (p.recipient !== expected.agentAccount) return { ok: false, reason: 'recipient is not the hirer\'s account' };
+  if (String(p.micro) !== String(expected.micro)) return { ok: false, reason: 'amount is not the wage' };
+  if (String(p.nonce) !== '1') return { ok: false, reason: 'nonce must be 1 (the escrow\'s first outgoing transaction)' };
+  if (p.numSignatures !== 4) return { ok: false, reason: 'a v2 escrow transfer carries exactly 4 signatures' };
+  if (p.memo !== presignedRefundMemo(expected.taskId)) return { ok: false, reason: 'memo is not the refund memo of this task' };
+  if (expected.sponsor && p.sponsor !== expected.sponsor) return { ok: false, reason: 'sponsor differs' };
+  return (await transferDigest(p)) === digestHex.toLowerCase() ? { ok: true } : { ok: false, reason: 'digest does not match the refund parameters' };
+}
+
+/** Custody v2 refund: agent + verifierA + verifierB + the worker's pre-signature over exactly these params. */
+export async function submitPresignedRefund(o: { params: TransferParams; workerPresignature: string; signers: RefundSigners }, ctx: SubmitCtx = {}) {
+  const digest = await transferDigest(o.params);
+  return submitTransfer(o.params, [o.signers.verifierA, o.signers.verifierB, o.signers.agent, fixedSigner(KEY_INDEX_V2.worker, o.workerPresignature, digest)], ctx);
+}
+
 export { localKeySigner, prepareTransfer, submitTransfer, transferDigest, buildMultiSig };
 export type { TransferParams, TxResult };
 
 /**
  * Client-side check before signing an escrow deployment: recompute the digest from the payload and confirm the credential
- * really has the 4 expected keys in the expected order and threshold 3. Stops a service from getting a signature on a different account.
+ * really has the expected keys in the expected order and threshold (v1: 4 keys, threshold 3; v2: 5 keys, threshold 4). Stops a service from getting a signature on a different account.
  */
 export function verifyEscrowPayload(prep: PreparedEscrow, expected: Partial<EscrowPublicKeys>): { ok: boolean; reason?: string } {
   try {
@@ -149,14 +222,18 @@ export function verifyEscrowPayload(prep: PreparedEscrow, expected: Partial<Escr
     const digest = Buffer.from((sdk as any).getCredentialDeploymentSignDigest(payload)).toString('hex');
     if (digest !== prep.digestHex) return { ok: false, reason: 'digest does not match the payload' };
     const cpk = payload.unsignedCdi?.credentialPublicKeys;
-    if (!cpk || cpk.threshold !== ESCROW_THRESHOLD) return { ok: false, reason: `credential threshold is ${cpk?.threshold}, expected ${ESCROW_THRESHOLD}` };
-    const order: EscrowRole[] = ['agent', 'worker', 'verifierA', 'verifierB'];
-    for (const r of order) {
-      const k = cpk.keys?.[KEY_INDEX[r]];
-      if (!k || k.verifyKey !== prep.publicKeys[r]) return { ok: false, reason: `key ${KEY_INDEX[r]} (${r}) in the payload differs from the announced public keys` };
+    // the version is what the caller expects (a worker that announced two keys expects v2); otherwise what the announcement says
+    const v: CustodyVersion = expected.workerB ? 2 : custodyVersionOf(prep.publicKeys);
+    if (expected.workerB && !prep.publicKeys.workerB) return { ok: false, reason: 'expected a custody v2 escrow (5 keys, threshold 4)' };
+    const th = thresholdFor(v);
+    if (!cpk || cpk.threshold !== th) return { ok: false, reason: `credential threshold is ${cpk?.threshold}, expected ${th}` };
+    const idx = (v === 2 ? KEY_INDEX_V2 : KEY_INDEX) as Record<string, number>;
+    for (const r of Object.keys(idx) as EscrowRoleV2[]) {
+      const k = cpk.keys?.[idx[r]!];
+      if (!k || k.verifyKey !== prep.publicKeys[r]) return { ok: false, reason: `key ${idx[r]} (${r}) in the payload differs from the announced public keys` };
       if (expected[r] && expected[r] !== k.verifyKey) return { ok: false, reason: `${r} key is not the expected key` };
     }
-    if (Object.keys(cpk.keys).length !== 4) return { ok: false, reason: 'credential does not have exactly 4 keys' };
+    if (Object.keys(cpk.keys).length !== keyCountFor(v)) return { ok: false, reason: `credential does not have exactly ${keyCountFor(v)} keys` };
     const addr = sdk.getAccountAddress(payload.unsignedCdi.credId).address;
     if (addr !== prep.address) return { ok: false, reason: 'announced escrow address does not match the credential' };
     return { ok: true };
