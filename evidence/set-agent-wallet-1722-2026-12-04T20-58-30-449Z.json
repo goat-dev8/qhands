@@ -1,0 +1,64 @@
+{
+ "network": "concordium-testnet",
+ "token": "1722",
+ "txHash": "2a4f239cb3ce733bf0c8dc240a21143cf175e6de6232c3e280e57ca786f8a430",
+ "explorer": "https://ccdexplorer.io/testnet/transaction/2a4f239cb3ce733bf0c8dc240a21143cf175e6de6232c3e280e57ca786f8a430",
+ "owner": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+ "paymentWallet": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+ "walletBefore": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+ "walletAfterChain": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+ "walletAfterRegistryMcp": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+ "walletOk": true,
+ "badgeAuthority": {
+  "state": "invalid",
+  "reason": "card sha256 does not equal the on-chain metadata_hash"
+ },
+ "badgeConvenience": {
+  "token_id": 1722,
+  "token_address": "JyP9XQ1FbDFYMQW1zcZx1",
+  "agent_uri": "https://qhands.vercel.app/agents/1722/agent-card-v2.json",
+  "http_status": 200,
+  "card_sha256": "e3464012d6c5d288f11c105bdc2c4d14d9a5b7655cc14fe6e7a604bb4d9ceb80",
+  "on_chain": {
+   "owner_account": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+   "status": "Active",
+   "agent_uri": "https://qhands.vercel.app/agents/1722/agent-card-v2.json",
+   "metadata_hash_hex": "6e56a0bc965433e4c83d00849c9a023013507eaf9a0fc22856fc6bd04bdb69bf"
+  },
+  "checks": {
+   "on_chain_agent_found": true,
+   "status_active": true,
+   "has_agent_uri": true,
+   "card_fetched": true,
+   "hash_matches_on_chain": false,
+   "badge_present": true,
+   "badge_embedding": "extension",
+   "badge_well_formed": true,
+   "token_address_matches": true,
+   "owner_matches": true,
+   "contracts_match": true,
+   "verify_present": true,
+   "extension_conformant": true,
+   "verification_present": true,
+   "verify_url_matches": true
+  },
+  "badge_valid": false,
+  "issues": [
+   {
+    "severity": "error",
+    "field": "metadata_hash",
+    "message": "card SHA-256 does not match the on-chain metadata_hash",
+    "expected": "6e56a0bc965433e4c83d00849c9a023013507eaf9a0fc22856fc6bd04bdb69bf",
+    "actual": "e3464012d6c5d288f11c105bdc2c4d14d9a5b7655cc14fe6e7a604bb4d9ceb80"
+   }
+  ],
+  "network": "testnet",
+  "expected": {
+   "chain": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+   "contracts": {
+    "cis8004": "12802,0",
+    "cis8": "12801,0"
+   }
+  }
+ }
+}

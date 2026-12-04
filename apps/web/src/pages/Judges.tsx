@@ -4,6 +4,7 @@ import { api, plain } from '../lib/api';
 import { EvidenceSchema } from '../lib/types';
 import { plainCopy } from '../lib/copy';
 import { Card, Check, ErrorBox, Sk, Source, Tag, TxLink, SectionTitle } from '../components/ui';
+import { WalletRun } from '../components/WalletRun';
 
 /** Parses the generated markdown table from the README, so this page shows exactly what the README says. */
 export function parseProvenTable(md: string): { head: string[]; rows: string[][] } | null {
@@ -23,14 +24,16 @@ function Cell({ text }: { text: string }) {
 
 const REAL = [
   'Concordium testnet transactions: escrow account creation (4 keys, threshold 3), EUDemo funding and release, daily history-root anchors (QH1R). Hashes link to the explorer.',
-  'The qhands_policy contract deployed on testnet (see the README for its address and the deploy transactions).',
+  'A real Concordium Browser Wallet run on production: Verify & Access V1 request, audit anchor, record_worker and a wallet-signed sponsored accept (the first card on this page, every hash links to the explorer).',
+  'The qhands_policy contract on testnet: new tasks run on <13232,0> with one policy instance per task; older tasks stay on <13225,0>. Deploy transactions are in the README.',
   'The CIS-8004 registry read for the agent badge (token, owner, card hash, age), read live.',
   'Node rejections of single keys and pairs (the /attack dry runs ask the real node).',
   'Signed proofs and encrypted photos, verified in your browser.',
 ];
 const TEST = [
   'EUDemo is a test wage token. CCD, EUDemo and every account here are testnet. No mainnet, no real funds.',
-  'Worker verification for TEAM DEMO workers is a DEV path with a labelled demo VAA. The Verify & Access V1 path is built in the verifier and has not been run live yet.',
+  'The no-wallet demo uses labelled TEAM DEMO worker records, which are not identity verification. Verify & Access V1 ran live once, through a Browser Wallet, on a team test account made from the team\'s own test identity (first card). No outside worker has verified yet.',
+  'The live-camera proof step was not done on the wallet-run task T-6b49fdfa8c; its wage stays in escrow until the refund path. A completed camera proof exists only for the no-wallet demo runs.',
   'TEAM DEMO accounts (agent, worker, sponsor) are run by the team. There are no outside users yet and none are claimed.',
   'The Try page and the demo task use a fixed fixture photo and a fixed test place in the loop run; the worker app uses your real camera and location.',
   'Verifier private keys live in a separate verifier process, encrypted at rest with AES-256-GCM. On the hosted deployment the key-encryption secret is an environment variable of the verifier service and the encrypted key file is stored in Postgres; there is no HSM.',
@@ -44,7 +47,7 @@ export default function Judges() {
   const steps: [string, string, React.ReactNode][] = [
     ['Run the full loop without a wallet', '/try', <>Ten steps with a transaction link each, on labelled TEAM DEMO accounts. </>],
     ['Try to break the escrow', '/attack', <>Run all live checks: every single key and every pair is rejected by the node, no funds move.</>],
-    ['Open the evidence run', '', e ? <>Newest run <strong className="hash">{e.file}</strong>: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions{e.sponsorCcdSpent ? `, ${e.sponsorCcdSpent} sponsor CCD` : ''}.</> : <>Reading the evidence…</>],
+    ['Open the evidence run', '', e ? <>Newest run of {e.startedAt.slice(0, 10)}: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions, every hash links to the explorer.</> : <>Reading the evidence…</>],
     ['Check a real proof in your browser', '/try', <>Run /try, then open its proof page (or any finished task): both signatures, the hash and the on-chain anchor are rechecked in the tab.</>],
     ['Read the roadmap', '/roadmap', <>Protocol-Level Locks and the post-quantum second witness, both clearly marked as not live.</>],
     ["Read who's behind an agent", '/w', <>Open a task, tap "Who's behind this agent": badge, owner, card hash, age, all read live.</>],
@@ -52,6 +55,7 @@ export default function Judges() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p></div>
+      <WalletRun />
       <Card>
         <SectionTitle>The checklist</SectionTitle>
         <ol className="space-y-3">{steps.map(([t, to, d], i) => (
@@ -63,7 +67,7 @@ export default function Judges() {
         {q.isLoading && <Sk className="h-40 w-full" />}
         {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
         {e && <>
-          <p className="text-sm">Source: <strong className="hash">{e.file}</strong> ({e.network}, started {e.startedAt}). {e.aborted.length > 0 && <>Aborted early runs kept, with real transactions: {e.aborted.join(', ')}.</>}</p>
+          <p className="text-sm">Source: the newest evidence run on the server ({e.network}, started {e.startedAt}). {e.aborted.length > 0 && <>Aborted early runs kept, with real transactions: {e.aborted.join(', ')}.</>}</p>
           {table ? (
             <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr>{table.head.map(h => <th key={h} className="border-b border-line py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
               <tbody>{table.rows.map(r => <tr key={r[0]} className="align-top">{r.map((c, i) => <td key={i} className="border-b border-line py-2 pr-3">{i === 1 ? <Tag kind={c === 'PASS' ? 'pass' : 'fail'}>{c}</Tag> : <Cell text={c} />}</td>)}</tr>)}</tbody></table></div>

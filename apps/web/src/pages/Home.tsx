@@ -122,7 +122,7 @@ export default function Home() {
         <p className="font-mono text-[13.5px] text-muted">anchored on Concordium testnet for every released task</p>
         <h2 className="display text-[44px] sm:text-[64px] lg:text-[clamp(52px,5.4vw,80px)]">Pull the anchor up yourself.</h2>
         <div className="flex flex-wrap gap-3"><Link to="/try" className={linkBtn('primary')}>Run the loop yourself</Link><Link to="/judges" className={linkBtn('quiet')}>Open the evidence</Link></div>
-        <p className="max-w-3xl text-sm text-muted">Latest on-chain evidence (gowe accounts, testnet): <TxLink hash="d306db27f0e9e6bc2223f97aad7dd0a66768e1886be232df477907b17e005159" label="release d306db27…" /> (escrow release, E5) and <TxLink hash="e9666653c1e213d2c4ce58bf8f5d1ae6ad8cc505a30bff69e660d46cc237ce5b" label="day anchor e9666653…" /> (QH1R history root).</p>
+        <p className="max-w-3xl text-sm text-muted">Latest on-chain evidence (team test accounts, testnet): <TxLink hash="d306db27f0e9e6bc2223f97aad7dd0a66768e1886be232df477907b17e005159" label="release d306db27…" /> (escrow release, E5) and <TxLink hash="e9666653c1e213d2c4ce58bf8f5d1ae6ad8cc505a30bff69e660d46cc237ce5b" label="day anchor e9666653…" /> (QH1R history root).</p>
       </section>
     </div>
   );

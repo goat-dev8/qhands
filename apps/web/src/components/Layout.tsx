@@ -30,7 +30,7 @@ const TestnetTags = () => (
 );
 const Fine = () => (
   <p className="text-[13px] leading-relaxed text-muted">
-    Concordium <strong className="text-ink">testnet</strong> only. No mainnet, no real funds. Hosted on free plans (testnet · free tier · may cold-start: the first request after a pause can take about a minute). Accounts marked <strong className="text-ink">TEAM DEMO</strong> are run by the team. Workers verify with <strong className="text-ink">Concordium Verify &amp; Access</strong>; TEAM DEMO accounts are not identity verification.
+    Concordium <strong className="text-ink">testnet</strong> only. No mainnet, no real funds. Hosted on free plans (testnet · free tier · may cold-start: the first request after a pause can take about a minute). Accounts marked <strong className="text-ink">TEAM DEMO</strong> are run by the team and are not identity verification. Live today: <strong className="text-ink">Verify &amp; Access</strong> ran once through a real Browser Wallet on a team test account (<Link className="underline" to="/judges">transactions on the judges page</Link>). No outside users yet.
     {' '}<Link className="underline" to="/judges">What is real / what is test</Link>
   </p>
 );
