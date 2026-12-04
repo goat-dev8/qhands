@@ -112,12 +112,19 @@ export class Hands {
   }
   requireArbiter(secret: string | undefined) { if (!secret || !eq(secret, this.cfg.arbiterSecret)) throw new HandsError('unauthorized', 401, 'Arbiter key required.'); }
 
+  /** Routes can mark tasks whose exact place is personal (a phone's consented location); once the task is over, the public place is coarsened to about 1 km. */
+  readonly privatePlace: Array<(taskId: string) => boolean> = [];
+  private publicPlace(t: TaskRow) {
+    const over = ['released', 'refunded', 'cancelled', 'rejected', 'disputed', 'expired'].includes(t.status);
+    if (over && this.privatePlace.some(f => f(t.id))) return { lat: Math.round(t.lat * 100) / 100, lon: Math.round(t.lon * 100) / 100, label: t.placeLabel + ' (rounded to about 1 km)' };
+    return { lat: t.lat, lon: t.lon, label: t.placeLabel };
+  }
   /** Public view of a task, without any secret and without the sealed blob. */
   view(t: TaskRow) {
     const link = (h: string | null) => (h ? { hash: h, explorer: EXPLORER_TX(h) } : null);
     return {
       id: t.id, status: t.status, agentToken: t.agentToken, agentAccount: t.agentAccount, ownerAccount: t.ownerAccount, question: t.question,
-      place: { lat: t.lat, lon: t.lon, label: t.placeLabel }, radiusM: t.radiusM, wageMicro: t.wageMicro, wage: formatEUDemo(BigInt(t.wageMicro)) + ' EUDemo (test wage token)', deadline: t.deadline,
+      place: this.publicPlace(t), radiusM: t.radiusM, wageMicro: t.wageMicro, wage: formatEUDemo(BigInt(t.wageMicro)) + ' EUDemo (test wage token)', deadline: t.deadline,
       worker: t.workerAccount, nonceWord: t.nonceWord, escrowAccount: t.escrowAccount,
       custody: this.custodyOf(t),
       txs: { deploy: link(t.deployTx), fund: link(t.fundTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) },
@@ -767,7 +774,7 @@ export class Hands {
     return {
       schema: 'qhands.art12/v1', network: 'concordium-testnet', generatedAt: this.iso(),
       note: 'Record-keeping log in the spirit of EU AI Act Article 12 (automatic event logging). It is evidence of what QHands saw and did, not legal advice and not a conformity assessment.',
-      task: { id: t.id, question: t.question, place: { lat: t.lat, lon: t.lon, label: t.placeLabel }, radiusM: t.radiusM, deadline: t.deadline, createdAt: t.createdAt, status: t.status },
+      task: { id: t.id, question: t.question, place: this.publicPlace(t), radiusM: t.radiusM, deadline: t.deadline, createdAt: t.createdAt, status: t.status },
       agent: { registryToken: t.agentToken, agentAccount: t.agentAccount, ownerAccount: t.ownerAccount, paymentWallet: this.badgeCache.get(t.agentToken)?.report.agent?.agentWallet ?? null,
         client: (posted?.agentClient as string | undefined) ?? null, model: (posted?.agentModel as string | undefined) ?? null, modelNote: 'Declared by the calling software when it created the task; QHands cannot verify it.' },
       givenBy: { instruction: 'the agent posted this task through the QHands API or MCP server', agentOperator: t.ownerAccount, workerAccount: t.workerAccount },

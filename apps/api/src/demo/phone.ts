@@ -27,6 +27,7 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService) {
   const tx = (hash: string) => ({ hash, explorer: EXPLORER_TX(hash) });
   const acceptTxOf = (taskId: string) => h.book.actionsForTask(taskId).find(a => a.kind === 'policy_accept' && a.state !== 'open' && a.resultTx)?.resultTx ?? null;
 
+  h.privatePlace.push(taskId => !!byTask(taskId));
   // a task assigned to one worker account can only be accepted by that account
   h.acceptGuards.push((taskId, account) => { const r = byTask(taskId); if (r?.assigned_worker && r.assigned_worker !== account) throw new HandsError('not_assigned', 403, 'This task is assigned to another worker account.'); });
 
