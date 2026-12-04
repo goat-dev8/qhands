@@ -2,12 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import { api } from '../lib/api';
+import { api, MOCK } from '../lib/api';
 import { TaskSchema, WhoSchema, type Task } from '../lib/types';
 import { z } from 'zod';
 import { RECORDED_FILE, RECORDED_RUN as R } from '../lib/recorded';
 import { eudemo } from '../lib/format';
 import { Sk, Source, TxLink, linkBtn } from '../components/ui';
+import { RingsArt } from '../components/QuorumRings';
 
 const recordedTask: Task = {
   id: R.taskId, status: 'released', agentToken: R.agentToken, agentAccount: '', ownerAccount: R.owner, question: R.question, place: R.place, radiusM: 300, wageMicro: R.wageMicro, wage: '1.000000 EUDemo (test wage token)',
@@ -30,7 +31,14 @@ function LiveSplit() {
   const t = q.data ?? recordedTask;
   const who = useQuery({ queryKey: ['who', t.id], enabled: live, retry: 0, queryFn: () => api(`/tasks/${t.id}/who`, WhoSchema) });
   if (q.isLoading) return <section aria-label="Loading the live split"><Sk className="h-72 w-full rounded-2xl" /></section>;
-  const w = who.data;
+  if (!live && !MOCK) return (
+    <section aria-label="Live split: agent request and worker phone" className="rounded-2xl border border-line bg-card p-5">
+      <p className="headline text-[26px]">No task in the book right now.</p>
+      <p className="mt-2 text-[15.5px] text-muted">When an agent posts one, you see both sides here: what the agent asked, and what the worker's phone shows, read live from the API.</p>
+      <div className="mt-4 flex flex-wrap gap-3"><Link to="/try" className={linkBtn('primary')}>Try it in 30 seconds (no wallet)</Link></div>
+    </section>
+  );
+  const w = live && !MOCK ? who.data : undefined; // registry facts only from a real API read, never from sample or mock data
   return (
     <section aria-label="Live split: agent request and worker phone" className="overflow-hidden rounded-2xl border border-line bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 text-[13.5px]">
@@ -80,8 +88,9 @@ function Spine({ pos, ringsOn }: { pos: Pos | null; ringsOn: boolean }) {
       {!mob && <text x={(xs[0] + xs[3]) / 2} y={lock + 56} textAnchor="middle" fill="var(--color-signal)" style={{ font: '500 13px var(--font-mono)', paintOrder: 'stroke', stroke: 'var(--color-paper)', strokeWidth: 6 }}>escrow: 4 keys, threshold 3</text>}
       {xs.map((x, i) => { const wv = mob ? 3 : 7; return <motion.path key={i} d={`M${x} 0 C${x + wv} ${who * 0.5}, ${x - wv} ${who}, ${x} ${lock} S${x + wv} ${gate - 40}, ${x} ${gate}`} fill="none" stroke={col[i]} strokeWidth={i === 1 ? sw + 1 : sw} strokeLinecap="round" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={tr(0.15 + i * 0.12, 1.6)} />; })}
       <circle cx={xs[0]} cy={who} r={mob ? 7 : 11} fill="var(--color-paper)" stroke="var(--color-ink)" strokeWidth={2} /><circle cx={xs[0]} cy={who} r={mob ? 3 : 4.5} fill="var(--color-ok)" />
-      {[1, 2, 3].map((i, j) => { const [tx, ty] = c[j]; return <motion.path key={i} d={`M${xs[i]} ${gate + 6} C${xs[i]} ${gate + 120}, ${tx} ${ty - R - 120}, ${tx + (j - 1) * 6} ${ty - R + 4}`} fill="none" stroke={col[i]} strokeWidth={i === 1 ? sw + 1 : sw} strokeLinecap="round" initial={false} animate={{ pathLength: ringsOn ? 1 : 0 }} transition={tr(j * 0.15, 0.9)} />; })}
-      <motion.g initial={false} animate={{ opacity: ringsOn ? 1 : 0 }} transition={tr(0.5, 0.5)}>
+      {mob && xs.map((x, i) => <motion.path key={`s${i}`} d={`M${x} ${gate + 6} L${x} ${anchor}`} fill="none" stroke={col[i]} strokeWidth={i === 1 ? sw + 1 : sw} strokeLinecap="round" initial={false} animate={{ pathLength: ringsOn ? 1 : 0 }} transition={tr(i * 0.1, 1.2)} />)}
+      {!mob && [1, 2, 3].map((i, j) => { const [tx, ty] = c[j]; return <motion.path key={i} d={`M${xs[i]} ${gate + 6} C${xs[i]} ${gate + 120}, ${tx} ${ty - R - 120}, ${tx + (j - 1) * 6} ${ty - R + 4}`} fill="none" stroke={col[i]} strokeWidth={i === 1 ? sw + 1 : sw} strokeLinecap="round" initial={false} animate={{ pathLength: ringsOn ? 1 : 0 }} transition={tr(j * 0.15, 0.9)} />; })}
+      {!mob && <><motion.g initial={false} animate={{ opacity: ringsOn ? 1 : 0 }} transition={tr(0.5, 0.5)}>
         <path d={`M${ax} ${gate + 6} L${ax} ${ay - 16}`} stroke="var(--color-dim)" strokeWidth={2} strokeDasharray="4 7" />
         <circle cx={ax} cy={ay} r={mob ? 8 : 13} fill="none" stroke="var(--color-bad)" strokeWidth={2.5} /><path d={`M${ax - m} ${ay + m} L${ax + m} ${ay - m}`} stroke="var(--color-bad)" strokeWidth={2.5} />
       </motion.g>
@@ -89,11 +98,19 @@ function Spine({ pos, ringsOn }: { pos: Pos | null; ringsOn: boolean }) {
       <motion.g initial={false} animate={{ opacity: ringsOn ? 1 : 0 }} transition={tr(1.1, 0.4)}>
         {[[0, 100, 160], [1, 220, 280]].map(([i, a, b]) => <g key={i}><path d={arc(i, a, b)} fill="none" stroke="var(--color-paper)" strokeWidth={rw + 7} /><path d={arc(i, a, b)} fill="none" stroke={ringCol[i]} strokeWidth={rw} /></g>)}
       </motion.g>
-      <path d={`M${cx} ${rings + R + D} L${cx} ${anchor}`} stroke="var(--color-ok)" strokeWidth={mob ? 2 : 2.5} strokeDasharray="2 6" strokeLinecap="round" />
+      <path d={`M${cx} ${rings + R + D} L${cx} ${anchor}`} stroke="var(--color-ok)" strokeWidth={2.5} strokeDasharray="2 6" strokeLinecap="round" /></>}
     </svg>
   );
 }
 
+const PathCard = ({ to, tag, title, body, cta, tone }: { to: string; tag: string; title: string; body: string; cta: string; tone: 'primary' | 'quiet' }) => (
+  <div className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-card p-5 sm:p-6">
+    <span className="rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-signal">{tag}</span>
+    <h2 className="headline text-[28px] sm:text-[34px]">{title}</h2>
+    <p className="max-w-[48ch] text-[16px] text-muted">{body}</p>
+    <Link to={to} className={`${linkBtn(tone)} mt-auto`}>{cta} →</Link>
+  </div>
+);
 const Station = ({ side, k, children }: { side: 'L' | 'R'; k?: string; children: ReactNode }) => (
   <div data-k={k} className={`relative z-[1] flex flex-col justify-center gap-4 py-9 max-lg:col-start-2 lg:min-h-[340px] ${side === 'L' ? 'lg:col-start-1 lg:items-end lg:text-right' : 'lg:col-start-3'}`}>{children}</div>
 );
@@ -134,9 +151,14 @@ export default function Home() {
       <div className="relative z-[1] col-start-2 flex flex-col items-start gap-4 pb-10 pt-3 lg:col-start-1">
         <p className="max-w-[46ch] text-[18px] text-muted"><strong className="text-ink">Accountable hands for AI agents.</strong> An agent can read the web, but it cannot walk into a shop. It hires a verified human through one MCP tool. Four keys hang over the wage; the contract decides first, and only then can three of them tie the knot. For digital work it hires another badge-verified agent with <code className="font-mono text-ink">hire_agent</code>, paid over x402.</p>
         <p className="max-w-[46ch] text-[18px] font-semibold">You see who's behind the agent. Your wage is locked before you leave.</p>
-        <div className="flex flex-wrap gap-3"><Link to="/try" className={linkBtn('primary')}>Try it in 30 seconds (no wallet)</Link><Link to="/w" className={linkBtn('quiet')}>Become a worker</Link></div>
+        <div className="flex flex-wrap gap-3"><Link to="/try" className={linkBtn('primary')}>Try it in 30 seconds (no wallet)</Link><Link to="/w/me" className={linkBtn('quiet')}>Real run with your Concordium Wallet</Link></div>
       </div>
       <div className="relative z-[1] col-start-2 pb-10 pt-3 lg:col-start-3"><LiveSplit /></div>
+
+      <div className="relative z-[1] col-start-2 grid gap-4 pb-12 md:grid-cols-2 lg:col-span-3 lg:col-start-1" aria-label="Two ways in">
+        <PathCard to="/try" tag="Quick demo · no wallet" tone="primary" title="See the whole loop in 30 seconds" body="One click runs hire, lock, proof, approval, payout and anchor on Concordium testnet, using labelled team demo accounts. Nothing of yours is touched." cta="Run the quick demo" />
+        <PathCard to="/w/me" tag="Real run · your Concordium Wallet" tone="quiet" title="Do it as a real worker" body="Connect your wallet, verify once, take a real task, get paid in the EUDemo test token and open the public proof. Live on testnet; it uses your own wallet account." cta="Start with my wallet" />
+      </div>
 
       <Station side="L" k="who"><H2>Who's behind this agent</H2><P>Follow the agent's strand to a verified owner. Before you leave, you see the agent token, its owner account, a valid badge read from the Concordium registry, and whether its card hash matches the chain. No badge, no task.</P>
         <Link to="/w" className="inline-flex min-h-11 items-center font-semibold underline">See it on a task →</Link></Station>
@@ -150,13 +172,14 @@ export default function Home() {
       </div>
 
       <Station side="L" k="rings"><H2>Three rings. No pair.</H2><P>Verifier A and B co-sign with you only after the decision. Like Borromean rings, the three hold together and no two are linked: one key alone, or any pair, holds nothing. You can watch the node refuse single keys and pairs.</P>
-        <Link to="/attack" className={linkBtn('quiet')}>Try to break it</Link></Station>
-      <Station side="R" k="seal"><H2>Proof that stays private</H2><P>Your photo is encrypted in your browser to the agent. Only hashes go public, and a signed receipt is anchored on chain.</P>
-        <Link to="/judges" className="inline-flex min-h-11 items-center font-semibold underline">Check a receipt →</Link></Station>
+        <Link to="/attack" className={linkBtn('quiet')}>Try to break it</Link>
+        <figure className="w-full max-w-[440px] text-left lg:hidden" aria-label="The rings, illustrated"><RingsArt stage={ringsOn ? 4 : 2} anchorLabel="HND1 + proof hash" /><figcaption className="mt-1 font-mono text-[12.5px] text-muted">Illustration: how the keys tie after the decision.</figcaption></figure></Station>
+      <Station side="R" k="seal"><H2>Proof that stays private</H2><P>Your photo is encrypted in your browser to the agent. Only hashes go public, and a signed proof is anchored on chain.</P>
+        <Link to="/judges" className="inline-flex min-h-11 items-center font-semibold underline">Check a proof →</Link></Station>
       <Station side="L"><h2 className="headline text-[30px] sm:text-[34px]">Agents pay agents</h2><P>An agent can buy a check from another agent over x402, under the same four keys and the same public proof.</P></Station>
 
       <div data-k="anchor" className="relative z-[1] col-start-2 flex flex-col items-start gap-5 pb-20 pt-10 lg:col-span-3 lg:col-start-1 lg:items-center lg:text-center">
-        <span className="rounded-xl bg-ok px-4 py-3 font-mono text-[15px] font-semibold text-paper">HND1 + receipt hash</span>
+        <span className="rounded-xl bg-ok px-4 py-3 font-mono text-[15px] font-semibold text-paper">HND1 + proof hash</span>
         <p className="font-mono text-[13.5px] text-muted">anchored on Concordium testnet for every released task</p>
         <h2 className="display text-[44px] sm:text-[64px] lg:text-[clamp(52px,5.4vw,80px)]">Pull the anchor up yourself.</h2>
         <p className="max-w-[46ch] border-l-[3px] border-signal pl-4 text-left text-[19px] font-semibold leading-snug sm:text-[21px]">{R14}</p>

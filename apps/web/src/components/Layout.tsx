@@ -6,9 +6,9 @@ import { Icon, Logo } from './Logo';
 /** True on the public free-tier deployment, false when served from this machine. */
 const HOSTED = typeof location !== 'undefined' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
-const NAV = [['/try', 'Run the loop', 'run'], ['/w', 'Tasks near you', 'pin'], ['/attack', 'Try to break it', 'keys']] as const;
-const PROOF = [['/judges', 'For judges', 'judge'], ['/roadmap', 'Roadmap', 'road']] as const;
-const TABS = [['/', 'Home', 'home'], ['/try', 'Run', 'run'], ['/w', 'Tasks', 'pin'], ['/attack', 'Break it', 'keys'], ['/judges', 'Judges', 'judge']] as const;
+const NAV = [['/try', 'Quick demo', 'run', 'no wallet'], ['/w/me', 'Real run', 'wallet', 'your Concordium Wallet'], ['/w', 'Tasks near you', 'pin', ''], ['/attack', 'Try to break it', 'keys', '']] as const;
+const PROOF = [['/judges', 'For judges', 'judge', ''], ['/roadmap', 'Roadmap', 'road', '']] as const;
+const TABS = [['/', 'Home', 'home'], ['/try', 'Demo', 'run'], ['/w/me', 'Real run', 'wallet'], ['/w', 'Tasks', 'pin'], ['/attack', 'Break it', 'keys']] as const;
 
 const TestnetTags = () => (
   <>
@@ -28,8 +28,8 @@ const Brand = () => <Link to="/" className="inline-flex items-center gap-2.5 fon
 export function Layout() {
   const { pathname } = useLocation();
   if (pathname === '/') return <LandingFrame />;
-  const item = ([to, label, icon]: readonly [string, string, string]) => (
-    <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${isActive ? 'bg-raise text-ink shadow-[inset_3px_0_0_var(--color-signal)]' : 'text-muted hover:text-ink'}`}><Icon name={icon} />{label}</NavLink>
+  const item = ([to, label, icon, sub]: readonly [string, string, string, string]) => (
+    <NavLink key={to} to={to} end className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${isActive ? 'bg-raise text-ink shadow-[inset_3px_0_0_var(--color-signal)]' : 'text-muted hover:text-ink'}`}><Icon name={icon} /><span className="leading-tight">{label}{sub && <span className="block text-[12.5px] font-normal text-dim">{sub}</span>}</span></NavLink>
   );
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
@@ -59,7 +59,7 @@ function LandingFrame() {
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 px-[clamp(18px,3.4vw,48px)] py-4">
         <Brand />
         <nav className="ml-auto hidden items-center gap-6 font-semibold text-muted md:flex" aria-label="Main">
-          <Link to="/try" className="hover:text-ink">Run the loop</Link><Link to="/attack" className="hover:text-ink">Try to break it</Link><Link to="/judges" className="hover:text-ink">For judges</Link>
+          <Link to="/try" className="hover:text-ink">Quick demo</Link><Link to="/w/me" className="hover:text-ink">Real run</Link><Link to="/attack" className="hover:text-ink">Try to break it</Link><Link to="/judges" className="hover:text-ink">For judges</Link>
         </nav>
         <div className="flex flex-wrap gap-1.5 max-md:ml-auto"><TestnetTags /></div>
       </header>

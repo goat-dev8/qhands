@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api, plain, ApiError } from '../lib/api';
@@ -7,7 +8,7 @@ import { getWorkerAccount, setWorkerAccount } from '../lib/worker';
 import { detectWallet, verifyWithConcordium, connectWalletAccount, type VerifyOutcome, type WalletInfo } from '../lib/wallet';
 import { checkReceipt } from '../lib/receipt';
 import { short, EXPLORER_ACCOUNT } from '../lib/format';
-import { Btn, Card, ErrorBox, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
+import { Btn, Card, ErrorBox, Flap, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
 import type { HybridEnvelope } from '@qhands/receipt';
 
 const Me = z.object({
@@ -34,10 +35,16 @@ export default function WorkerMe() {
   };
   const level = me.data?.verification.level;
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      <h1 className="font-display text-3xl font-bold">My account</h1>
+    <div className="mx-auto max-w-2xl space-y-5">
+      <h1 className="headline text-[40px] sm:text-[56px]">My account</h1>
+      <ol className="grid grid-cols-5 gap-1.5 text-[12.5px] leading-tight" aria-label="Real run with your Concordium Wallet">
+        {[['Connect', !!account], ['Verify', level === 'V1' || level === 'DEV_DEMO'], ['Take a task', false], ['Get paid', false], ['Open the proof', false]].map(([n, d], i) => (
+          <li key={String(n)} className={`rounded-lg border px-2 py-2 ${d ? 'border-ok/50 text-ok-text' : i === 0 || i === 1 ? 'border-signal text-ink' : 'border-line text-muted'}`}><span className="num block text-[11.5px] text-muted">{i + 1}</span>{n}</li>
+        ))}
+      </ol>
+      <p className="text-sm text-muted">Real run on Concordium testnet with your own wallet account. Steps 3 to 5 happen on <Link className="underline" to="/w">Tasks near you</Link> and the task page.</p>
       <Card>
-        <h2 className="font-display text-lg font-bold">Payout account</h2>
+        <h2 className="headline text-[21px]">Payout account</h2>
         {account ? <p className="mt-1 text-sm">Wages are paid to <a className="hash underline" href={EXPLORER_ACCOUNT(account)} target="_blank" rel="noreferrer">{short(account, 8, 6)} ↗</a> <button className="ml-2 font-semibold underline" onClick={() => save('')}>change</button></p>
           : <p className="mt-1 text-sm text-muted">No account set. Tasks need an account that can receive the EUDemo test token (allow-listed on testnet).</p>}
         {!account && (
@@ -53,7 +60,7 @@ export default function WorkerMe() {
       </Card>
       {account && (
         <Card>
-          <div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-lg font-bold">Verification</h2>{me.data && <Source />}</div>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="headline text-[21px]">Verification</h2>{me.data && <Source />}</div>
           {me.isLoading && <Sk className="mt-2 h-10 w-full" />}
           {me.isError && <div className="mt-2"><ErrorBox>{plain(me.error)}</ErrorBox></div>}
           {me.data && (
@@ -80,15 +87,15 @@ export default function WorkerMe() {
       )}
       {me.data && (
         <Card>
-          <h2 className="font-display text-lg font-bold">Balance</h2>
-          {me.data.balance ? <><p className="mt-1 text-sm"><strong className="num text-2xl">{me.data.balance.eudemo}</strong> EUDemo <Source /></p>
+          <h2 className="headline text-[21px]">Balance</h2>
+          {me.data.balance ? <><p className="mt-1 text-sm"><Flap acc value={me.data.balance.eudemo} className="text-[34px]" label={`${me.data.balance.eudemo} EUDemo`} /> EUDemo <Source /></p>
             <p className="text-sm text-muted">CCD: <span className="num">{me.data.balance.ccd}</span>. Fees are sponsored, you never need CCD.</p></> : <p className="text-sm text-muted">Balance unavailable on this server.</p>}
         </Card>
       )}
       {me.data && (
         <Card>
-          <h2 className="font-display text-lg font-bold">Receipts</h2>
-          {me.data.tasks.filter(t => t.receipt).length === 0 && <p className="mt-1 text-sm text-muted">No receipt yet. A receipt appears after a task is paid.</p>}
+          <h2 className="headline text-[21px]">Signed proofs</h2>
+          {me.data.tasks.filter(t => t.receipt).length === 0 && <p className="mt-1 text-sm text-muted">No signed proof yet. One appears after a task is paid.</p>}
           <ul className="mt-2 space-y-2">{me.data.tasks.filter(t => t.receipt).map(t => { const c = checkReceipt(t.receipt as HybridEnvelope, { recordedHash: t.receiptHash }); return (
             <li key={t.id} className="flex flex-wrap items-center gap-2 text-sm"><span className="hash">{t.id}</span><Tag kind={c.verdict.ok ? 'pass' : 'fail'}>hybrid verify {c.verdict.ok ? '✔' : 'FAILS'}</Tag><span className="text-muted">checked in your browser</span>{t.txs.release && <TxLink hash={t.txs.release.hash} />}</li>); })}</ul>
         </Card>
