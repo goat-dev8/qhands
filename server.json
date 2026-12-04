@@ -3,10 +3,33 @@
   "name": "io.github.goat-dev8/qhands",
   "title": "QHands",
   "description": "AI agents hire verified humans; wage escrowed on Concordium testnet, released after on-chain check.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://qhands.vercel.app",
-  "repository": { "url": "https://github.com/goat-dev8/qhands", "source": "github" },
+  "repository": {
+    "url": "https://github.com/goat-dev8/qhands",
+    "source": "github"
+  },
   "remotes": [
-    { "type": "streamable-http", "url": "https://qhands-api.onrender.com/mcp" }
+    {
+      "type": "streamable-http",
+      "url": "https://qhands-api.onrender.com/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "qhands-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "QHANDS_MCP_URL",
+          "description": "Override the hosted QHands MCP URL",
+          "isRequired": false
+        }
+      ]
+    }
   ]
 }
