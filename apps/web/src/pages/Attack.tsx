@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { api, plain } from '../lib/api';
 import { AttackCaseSchema, AttackResultSchema } from '../lib/types';
 import { AttackList, errState, type RunState } from '../components/AttackList';
-import { Btn, ErrorBox, Sk, Source, Tag } from '../components/ui';
+import { KeyGrid } from '../components/KeyGrid';
+import { Btn, Card, ErrorBox, Flap, PageHead, Sk, Source, StatRow, Tag } from '../components/ui';
 
 export default function Attack() {
   const q = useQuery({ queryKey: ['attacks'], retry: 0, queryFn: () => api('/demo/attacks', z.object({ cases: z.array(AttackCaseSchema), evidence: z.string().nullable(), note: z.string() })) });
@@ -19,17 +20,33 @@ export default function Attack() {
   const live = q.data?.cases.filter(c => c.kind === 'live check') ?? [];
   const done = live.filter(c => states[c.id]?.status === 'done');
   const passed = done.filter(c => (states[c.id] as { result: { pass: boolean } }).result.pass).length;
+  const moved = Object.values(states).filter(s => s.status === 'done' && s.result.movedFunds).length;
+  const big = 'text-[34px] sm:text-[44px]';
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="font-display text-4xl font-bold sm:text-5xl">Try to break it.</h1>
-      <p className="mt-3 text-lg text-muted">Each case below is a dry run: it asks the Concordium node (or the API's own check) and shows the exact verdict. <strong>No funds move.</strong> Cases tagged <Tag kind="recorded">recorded tx</Tag> are real transactions from an earlier run, linked, not re-run.</p>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Btn tone="ink" onClick={runAll} busy={all} disabled={!q.data}>Run all {live.length || ''} live checks</Btn>
-        <span className="num text-sm text-muted" data-testid="attack-score">{done.length > 0 ? <><strong className="text-ink">{passed}</strong> of {done.length} behaved as expected</> : 'not run yet'}</span>
-        {q.data && <Source title="Live checks run against the node or the API code on request" />}
+    <div>
+      <PageHead title="Try to break it." lead={<>Each case below is a dry run: it asks the Concordium node (or the API's own check) and shows the exact verdict. <strong className="text-ink">No funds move.</strong> Cases tagged <Tag kind="recorded">recorded tx</Tag> are real transactions from an earlier run, linked, not re-run.</>}
+        aside={q.data && <Source title="Live checks run against the node or the API code on request" />} />
+      <div className="mt-7"><StatRow n={3}>
+        <div><Flap acc value={live.length || 0} className={big} label={`${live.length} live checks`} /><p className="mt-2 text-[14.5px] text-muted">live checks against the node</p></div>
+        <div><Flap value={`${passed}/${done.length}`} className={big} label={`${passed} of ${done.length} behaved as expected`} /><p className="mt-2 text-[14.5px] text-muted">behaved as expected so far</p></div>
+        <div><Flap value={moved} className={big} label={`${moved} checks moved funds`} /><p className="mt-2 text-[14.5px] text-muted">times the wage moved</p></div>
+      </StatRow></div>
+      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <Card className="!p-5 sm:!p-6">
+          <h2 className="headline mb-4 text-[28px] sm:text-[32px]">Who can move the wage?</h2>
+          {q.isLoading ? <Sk className="h-72 w-full" /> : q.data ? <KeyGrid cases={q.data.cases} states={states} run={id => void run(id)} /> : null}
+        </Card>
+        <Card className="flex flex-col gap-4 !p-5 sm:!p-6">
+          <h2 className="headline text-[28px] sm:text-[32px]">No key alone. No pair.</h2>
+          <p className="text-[15.5px] text-muted">The escrow has four keys and needs three. The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Btn tone="primary" onClick={runAll} busy={all} disabled={!q.data}>Run all {live.length || ''} live checks</Btn>
+            <span className="num text-sm text-muted" data-testid="attack-score">{done.length > 0 ? <><strong className="text-ink">{passed}</strong> of {done.length} behaved as expected</> : 'not run yet'}</span>
+          </div>
+          <p className="text-sm text-muted">First node check on a fresh server creates a one-time attack escrow (4 keys, threshold 3, holds nothing), which can take a minute.</p>
+        </Card>
       </div>
-      <p className="mt-3 text-sm text-muted">First node check on a fresh server creates a one-time attack escrow (4 keys, threshold 3, holds nothing), which can take a minute.</p>
-      <div className="mt-6">
+      <div className="mt-8">
         {q.isLoading && <div className="space-y-3">{Array.from({ length: 6 }, (_, i) => <Sk key={i} className="h-20 w-full" />)}</div>}
         {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
         {q.data && <AttackList cases={q.data.cases} run={run} states={states} />}
