@@ -6,6 +6,7 @@ import { hireAgent } from '@qhands/worker-agent';
 import { buildServer, AgentSide, HandsHttp, FactoryClient } from '@qhands/api';
 import { createMcpHandler } from './http.js';
 import { mountX402 } from './x402-hosted.js';
+import { mountA2aDemo } from './a2a-demo.js';
 
 /**
  * The hosted QHands API service: REST API, demo routes and the streamable-HTTP MCP endpoint (/mcp) on one port.
@@ -33,11 +34,11 @@ async function main() {
     day.n++;
     return hireAgent(p, { ...i, maxPriceMicro: i.maxPriceMicro < capPerHire ? i.maxPriceMicro : capPerHire });
   };
-  const mcp = createMcpHandler({ agent, http,
-    a2a: { payer: { token, fundingAccount: account, fundingSigners: [roleSigner('agent')], ownerAccount: owner, control: { scheme: 'concordium-account', account: owner, signers: [roleSigner('owner')] } }, hire: guardedHire },
-    consent: { ownerAccount: owner, ledger: new ConsentLedger(resolve(defaultConfig().dataDir, 'consent-ledger.json')) } });
+  const ledger = new ConsentLedger(resolve(defaultConfig().dataDir, 'consent-ledger.json'));
+  const payer = { token, fundingAccount: account, fundingSigners: [roleSigner('agent')], ownerAccount: owner, control: { scheme: 'concordium-account' as const, account: owner, signers: [roleSigner('owner')] } };
+  const mcp = createMcpHandler({ agent, http, a2a: { payer, hire: guardedHire }, consent: { ownerAccount: owner, ledger } });
   const rest = getRequestListener(built.app.fetch);
-  const x402 = await mountX402({ token });
+  const x402 = await mountX402({ token, demo: (app, workerOn) => { if (workerOn && process.env.WORKER_TOKEN) mountA2aDemo(app, { payer, hire: guardedHire, ledger, endpoint: `${process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com'}/x402/worker`, workerToken: process.env.WORKER_TOKEN, perDay: Number(process.env.QHANDS_DEMO_A2A_PER_DAY ?? '10'), maxPriceMicro: capPerHire }); } });
   console.log('x402', JSON.stringify(x402.status));
   const x402Listener = getRequestListener(x402.app.fetch);
   const server = createServer((req, res) => { if (req.url?.startsWith('/mcp')) void mcp.handler(req, res); else if (req.url?.startsWith('/x402/')) void x402Listener(req, res); else void rest(req, res); });

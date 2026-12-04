@@ -15,7 +15,7 @@ export const AGENT_PAY_WALLET = '4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQW
  *                        attested with 1716's own keys; it checks the paying agent's badge and controller proof before taking money.
  * Both TEAM-operated; a payer must be another registered agent.
  */
-export async function mountX402(o: { token: string; priceMicro?: string; keyFile?: string }) {
+export async function mountX402(o: { token: string; priceMicro?: string; keyFile?: string; demo?: (app: Hono, workerOn: boolean) => void }) {
   const app = new Hono();
   const status: { facilitator: string; agentService: string; workerAgent: string; sponsor?: string } = { facilitator: 'off', agentService: 'off', workerAgent: 'off' };
   let f: Awaited<ReturnType<typeof createFacilitator>> | undefined;
@@ -42,6 +42,7 @@ export async function mountX402(o: { token: string; priceMicro?: string; keyFile
     app.route('/x402/worker', w);
     status.workerAgent = 'on';
   } catch (e) { status.workerAgent = `off: ${safeErr(e)}`; }
+  try { o.demo?.(app, status.workerAgent === 'on'); } catch (e) { console.error('a2a demo not mounted', safeErr(e)); }
   app.get('/x402/status', c => c.json(status));
   app.all('/x402/*', c => c.json({ error: 'x402_unavailable', ...status }, 503));
   return { app, status };

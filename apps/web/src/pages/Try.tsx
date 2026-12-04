@@ -10,6 +10,7 @@ import { RingsArt, RingsFacts, type RingsStage } from '../components/QuorumRings
 import { useProofFields } from '../lib/proofFields';
 import { StepTimeline } from '../components/StepTimeline';
 import { EXPLORER_ACCOUNT } from '../lib/format';
+import { AgentHireTrack } from '../components/AgentHireTrack';
 
 const JOB_KEY = 'hands.try.job';
 const JobEnvelope = z.object({ job: JobSchema });
@@ -112,6 +113,7 @@ export default function Try() {
           )}
         </div>
       </div>
+      <AgentHireTrack />
       {status.data && status.data.recent.length > 0 && (
         <section className="mt-8" aria-label="Recent runs"><h2 className="headline mb-3 text-2xl">Recent runs on this server</h2>
           <ul className="divide-y divide-line border-y border-line text-sm">{status.data.recent.map(r => <li key={r.jobId} className="flex flex-wrap items-center gap-2 py-2.5"><Tag kind={r.state === 'done' ? 'pass' : 'fail'}>{r.state}</Tag><Mono>{r.jobId}</Mono>{r.taskId && <Link className="underline" to={`/proof/${r.taskId}`}>proof</Link>}<span className="text-muted">{new Date(r.startedAt).toLocaleString()} {r.elapsedMs ? `(${ms(r.elapsedMs)})` : ''}</span></li>)}</ul></section>
