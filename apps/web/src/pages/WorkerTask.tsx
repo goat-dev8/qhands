@@ -7,7 +7,7 @@ import { TaskSchema, WhoSchema } from '../lib/types';
 import { eudemo, timeLeft, short, EXPLORER_ACCOUNT } from '../lib/format';
 import { getCreds, getWorkerAccount, putCreds } from '../lib/worker';
 import { loadOrCreateWorkerKey, sealPhoto, signDigest } from '../lib/crypto';
-import { verifyBeforeSign, type Pending } from '../lib/verifySign';
+import { verifyBeforeSign, verifyWalletTx, type Pending } from '../lib/verifySign';
 import { sendSponsoredWithWallet, walletPresent } from '../lib/wallet';
 import { TaskState, nextAction } from '../components/TaskState';
 import { Capture, type Captured } from '../components/Capture';
@@ -38,6 +38,7 @@ export default function WorkerTask() {
   });
 
   // signing loop: only for the two requests a worker ever signs, and only after verifying each one
+  const sealedHash = useRef<string | null>(null);
   const busySign = useRef(false); const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!t || !creds || !['accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(t.status) || refusal) return;
@@ -48,12 +49,14 @@ export default function WorkerTask() {
         const { pending } = await api(`/tasks/${id}/pending?role=worker`, z.object({ pending: z.array(z.any()) }), { headers: { 'x-worker-key': creds.workerKey } });
         for (const p of pending as Pending[]) {
           const tag = p.actionId + p.digest; if (seen.current.has(tag)) continue;
-          const v = await verifyBeforeSign(p, { myPub: key.pub, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount });
+          const v = await verifyBeforeSign(p, { myPub: key.pub, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount, policy: t.policy ?? null, proofSha256: sealedHash.current ?? t.proof?.plaintextSha256 ?? null });
           if (!v.ok) { setRefusal(`I refused to sign "${p.kind}": ${v.reason}`); return; }
           if (v.note) setNote(v.note); else setNote(`Verified before signing (${v.deep === 'recomputed' ? 'digest recomputed in your browser' : 'fields checked'}).`);
           const walletTx = (p as Pending & { walletTx?: string }).walletTx;
           if (walletTx && await walletPresent()) {
             // your own account sends this contract call: the Concordium Wallet asks you to sign it; the fee is sponsored
+            const w = await verifyWalletTx(walletTx, p.digest);
+            if (!w.ok) { setRefusal(`I refused to send "${p.kind}" to your wallet: ${w.reason}`); return; }
             seen.current.add(tag);
             setNote(`Approve "${p.kind === 'policy_accept' ? 'accept' : 'submit proof'}" in your Concordium Wallet (fee covered by QHands)…`);
             try {
@@ -64,7 +67,10 @@ export default function WorkerTask() {
             } catch (e) { setNote(`Wallet step not completed: ${(e as Error)?.message ?? String(e)}. Reload the page to try again.`); }
             qc.invalidateQueries({ queryKey: ['task', id] }); continue;
           }
-          if (p.kind.startsWith('policy_')) continue; // a contract call from your account needs the Concordium Wallet
+          if (p.kind.startsWith('policy_')) { // a contract call from your account needs the Concordium Wallet and the service's sponsored transaction
+            setNote(walletTx ? 'Install or unlock the Concordium Wallet extension to send this call from your account, then reload the page.' : 'The service did not return a sponsored transaction for this call. Reload the page to ask again.');
+            continue;
+          }
           await api(`/tasks/${id}/signatures`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { role: 'worker', actionId: p.actionId, signature: signDigest(p.digest, key.secret) } });
           seen.current.add(tag); qc.invalidateQueries({ queryKey: ['task', id] });
         }
@@ -80,6 +86,7 @@ export default function WorkerTask() {
       if (!shot || !t || !creds) throw new Error('Nothing to send.');
       const k = await api(`/tasks/${id}/seal-key`, z.object({ agentKemPublicKey: z.string() }));
       const sealed = sealPhoto(shot.bytes, k.agentKemPublicKey, id); // sealed here, in the browser, before anything is uploaded
+      sealedHash.current = sealed.plaintextSha256;
       return api(`/tasks/${id}/proof`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { sealed, meta: { nonceWord: creds.nonceWord, capturedAt: shot.capturedAt, lat: shot.lat, lon: shot.lon, dwellSeconds: shot.dwellSeconds } } });
     },
     onSuccess: () => { setShot(null); qc.invalidateQueries({ queryKey: ['task', id] }); },

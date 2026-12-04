@@ -9,6 +9,7 @@ export const TaskSchema = z.object({
   proof: z.object({ plaintextSha256: z.string().nullable(), ciphertextSha256: z.string(), submittedAt: z.string().nullable() }).nullable(),
   rejectReason: z.string().nullable(), verdict: z.string().nullable(), receiptHash: z.string().nullable(), anchorError: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(),
   distanceM: z.number().optional(),
+  policy: z.object({ contract: z.string().nullable().optional(), taskId: z.union([z.string(), z.number()]).nullable().optional() }).passthrough().nullable().optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;
 

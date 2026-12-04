@@ -3,7 +3,8 @@
  * with the Concordium SDK (loaded on demand) so the service cannot get a signature over a different transaction than the one shown.
  */
 export interface Pending { actionId: string; kind: string; digest: string; params: any; rolesNeeded: string[]; signed: string[] }
-export interface Ctx { myPub: string; escrow: string | null; wageMicro: string; workerAccount: string }
+/** policy: the task's contract call target (from the task view); proofSha256: the hash of the photo sealed in this browser (submit_proof only) */
+export interface Ctx { myPub: string; escrow: string | null; wageMicro: string; workerAccount: string; policy?: { contract?: string | null; taskId?: string | number | null } | null; proofSha256?: string | null }
 export interface Verdict { ok: boolean; reason?: string; deep: 'recomputed' | 'fields-only'; note?: string }
 
 const bigintReviver = (_k: string, v: any) => (v && typeof v === 'object' && '$bigint' in v ? BigInt(v.$bigint) : v);
@@ -26,7 +27,56 @@ export function fieldCheck(p: Pending, c: Ctx): { ok: boolean; reason?: string }
     if (t.expirySec < Math.floor(Date.now() / 1000)) return { ok: false, reason: 'the release request has expired' };
     return { ok: true };
   }
+  if (p.kind === 'policy_accept' || p.kind === 'policy_submit_proof') return policyFieldCheck(p, c);
   return { ok: false, reason: `unexpected action "${p.kind}": the worker never signs it` };
+}
+
+/** The worker's own contract calls (accept, submit_proof): my account sends them, on this task's policy contract, for this task, with my proof hash. */
+function policyFieldCheck(p: Pending, c: Ctx): { ok: boolean; reason?: string } {
+  const call = p.params?.call;
+  if (!call || typeof call.paramHex !== 'string') return { ok: false, reason: 'the contract call is missing' };
+  const accept = p.kind === 'policy_accept';
+  if (call.sender !== c.workerAccount) return { ok: false, reason: `the call is sent from ${String(call.sender).slice(0, 8)}…, not from your account` };
+  if (call.method !== (accept ? 'accept' : 'submit_proof')) return { ok: false, reason: `the entrypoint is "${call.method}", expected "${accept ? 'accept' : 'submit_proof'}"` };
+  if (!c.policy?.taskId && c.policy?.taskId !== 0) return { ok: false, reason: 'this task has no contract task id to compare with' };
+  if (c.policy.contract && call.contract && call.contract !== c.policy.contract) return { ok: false, reason: `the call targets ${call.contract}, this task lives on ${c.policy.contract}` };
+  if (!call.sponsor) return { ok: false, reason: 'the call is not sponsored, it would cost you a fee' };
+  const hex = call.paramHex as string;
+  if (!/^[0-9a-f]*$/i.test(hex) || hex.length !== (accept ? 16 : 80)) return { ok: false, reason: 'the call parameters have an unexpected size' };
+  const id = BigInt('0x' + (hex.slice(0, 16).match(/../g) ?? []).reverse().join(''));
+  if (id !== BigInt(c.policy.taskId)) return { ok: false, reason: `the call is for contract task ${id}, this task is ${c.policy.taskId}` };
+  if (!accept) {
+    if (!c.proofSha256) return { ok: false, reason: 'I do not know the hash of the photo I sealed, so I cannot check the proof hash' };
+    if (hex.slice(16).toLowerCase() !== c.proofSha256.toLowerCase()) return { ok: false, reason: 'the proof hash in the call is not the hash of the photo sealed in this browser' };
+  }
+  if (Number(call.expirySec) < Math.floor(Date.now() / 1000)) return { ok: false, reason: 'the request has expired' };
+  return { ok: true };
+}
+
+/** Recomputes the sponsored contract-call digest from its parameters (the same transaction the service describes). */
+async function recomputePolicy(sdk: any, call: any): Promise<string> {
+  const [index, subindex] = String(call.contract).replace(/[<>]/g, '').split(',').map(x => BigInt(x));
+  let d: Uint8Array | undefined;
+  const tx = sdk.Transaction.updateContract({ amount: sdk.CcdAmount.zero(), address: sdk.ContractAddress.create(index, subindex), receiveName: sdk.ReceiveName.fromString(`qhands_policy.${call.method}`), message: sdk.Parameter.fromHexString(call.paramHex) }, sdk.Energy.create(BigInt(call.energy)))
+    .addMetadata({ sender: sdk.AccountAddress.fromBase58(call.sender), nonce: sdk.SequenceNumber.create(BigInt(call.nonce)), expiry: sdk.TransactionExpiry.fromEpochSeconds(BigInt(call.expirySec)) })
+    .addMultiSig(1n).addSponsor(sdk.AccountAddress.fromBase58(call.sponsor)).build();
+  try { await sdk.Transaction.sign(tx, { getSignatureCount: () => 1n, sign: async (dg: ArrayBuffer) => { d = new Uint8Array(dg); throw new Error('captured'); } }); } catch (e) { if (!d) throw e; }
+  return bytesHex(d!);
+}
+
+/** What the wallet will be asked to sign: the sponsored transaction JSON must be the very call that was checked (same digest). */
+export async function verifyWalletTx(txJson: string, digest: string, deepDigest?: (txJson: string) => Promise<string>): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    const d = await (deepDigest ?? walletTxDigest)(txJson);
+    return d.toLowerCase() === digest.toLowerCase() ? { ok: true } : { ok: false, reason: 'the transaction the wallet would sign is not the call I checked (digest differs)' };
+  } catch { return { ok: false, reason: 'I could not read the transaction the wallet would sign' }; }
+}
+async function walletTxDigest(txJson: string): Promise<string> {
+  const sdk: any = await import('@concordium/web-sdk');
+  const signable = sdk.Transaction.fromJSONString(txJson, sdk.Transaction.signableFromJSON);
+  let d: Uint8Array | undefined;
+  try { await sdk.Transaction.sign(signable, { getSignatureCount: () => 1n, sign: async (dg: ArrayBuffer) => { d = new Uint8Array(dg); throw new Error('captured'); } }); } catch (e) { if (!d) throw e; }
+  return bytesHex(d!);
 }
 
 const bytesHex = (u: Uint8Array) => Array.from(u, b => b.toString(16).padStart(2, '0')).join('');
@@ -43,6 +93,7 @@ async function recompute(p: Pending): Promise<string> {
     if (sdk.getAccountAddress(payload.unsignedCdi.credId).address !== p.params.address) throw Object.assign(new Error('the announced address does not match the credential'), { mismatch: true });
     return bytesHex(sdk.getCredentialDeploymentSignDigest(payload));
   }
+  if (p.kind === 'policy_accept' || p.kind === 'policy_submit_proof') return recomputePolicy(sdk, p.params.call);
   const t = p.params; let d: Uint8Array | undefined;
   const ops = sdk.Cbor.encode([{ [sdk.TokenOperationType.Transfer]: { amount: sdk.TokenAmount.create(BigInt(t.micro), 6), recipient: sdk.CborAccountAddress.fromAccountAddress(sdk.AccountAddress.fromBase58(t.recipient)) } }]);
   const tx = sdk.Transaction.tokenUpdate({ tokenId: sdk.TokenId.fromString('EUDemo'), operations: ops })
