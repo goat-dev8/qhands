@@ -4,6 +4,10 @@ import { generateHybridKeys, signHire, verifyQSeal, verifyDay, generateHistoryKe
 import { Hands, TaskBook, createApp, HandsHttp, ApiError, AgentSide, WorkerSide, DevVerifier } from '../src/index.js';
 import { FakeChain, fakeRegistry, fakeVerifier, ADDR } from './fake-chain.js';
 import { FakePolicy } from './fake-policy.js';
+import { Hono } from 'hono';
+import { createHash } from 'node:crypto';
+import { sealProof } from '@qhands/receipt';
+import { mountPhoneRoutes, captureDigest } from '../src/demo/phone.js';
 
 const ARBITER = 'arbiter-test-secret';
 const fakeVerifyEscrow = ((prep: any, expected: any) => {
@@ -242,4 +246,35 @@ describe('Q2 Q-Seals and Q3 daily history root', () => {
     expect((await r.hands.closeDay(day2)).signed.sig).toBe(b2.signed.sig);
     void id2;
   }, 60_000);
+});
+
+describe('phone capture: the photo is taken on a separate device through a link bound to the worker\'s signed hand-over', () => {
+  const sha = (x: string) => createHash('sha256').update(x).digest('hex');
+  it('assigned worker only; no upload without the hand-over; hand-over needs the worker key signature; one upload only', async () => {
+    const r = new PRig(); const app = new Hono(); app.onError((err, c) => c.json({ error: (err as any).code ?? 'internal', message: String(err) }, ((err as any).httpStatus ?? 500) as 400)); mountPhoneRoutes(app, r.hands);
+    const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => { const res = await app.request(path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: res.status, body: await res.json().catch(() => ({})) as any }; };
+    const secret = 'phone-secret-1'; const sid = (await call('POST', '/phone/sessions', { secretHash: sha(secret) })).body.sid; const H = { 'x-session-secret': secret };
+    expect((await call('GET', `/phone/sessions/${sid}`, undefined, { 'x-session-secret': 'nope' })).status).toBe(401);
+    expect((await call('POST', `/phone/sessions/${sid}/location`, { lat: PLACE.lat, lon: PLACE.lon, accuracyM: 20 }, H)).status).toBe(200);
+    expect((await call('POST', `/phone/sessions/${sid}/location`, { lat: 1, lon: 1, accuracyM: 20 }, H)).status).toBe(409); // asked once
+    const id = await r.toPosted(); // PRig posts at PLACE
+    expect((await call('POST', `/phone/sessions/${sid}/task`, { taskId: id, assignedWorker: ADDR.worker }, H)).status).toBe(200);
+    await expect(r.hands.accept(id, { workerAccount: ADDR.agent, workerPublicKey: r.workerKey.publicKey })).rejects.toMatchObject({ code: 'not_assigned' });
+    await r.worker.accept(id); await r.worker.signPending(); await r.agent.advance(id); await r.agent.advance(id);
+    const t = (await r.agent.status(id)); expect(t.status).toBe('escrow_funded');
+    const info = (await call('GET', `/tasks/${id}/capture-info`)).body; expect(info.phoneSession).toBe(true); expect(info.acceptTx.hash).toHaveLength(64); expect(info.handOver).toBeNull();
+    const proof = () => ({ sealed: sealProof(new Uint8Array(Buffer.from('phone photo '.repeat(400))), r.agent.kem.publicKey, id), meta: { nonceWord: r.worker.nonceWord, capturedAt: r.now().toISOString(), lat: PLACE.lat, lon: PLACE.lon, dwellSeconds: 60 } });
+    expect((await call('POST', `/tasks/${id}/proof-capture`, proof(), { 'x-capture-token': 'x'.repeat(48) })).status).toBe(401); // no hand-over yet
+    // hand-over: wrong worker key secret, wrong signature, then the real one
+    expect((await call('POST', `/tasks/${id}/capture-grant`, { signature: '0'.repeat(128) }, { 'x-worker-key': 'bad' })).status).toBe(401);
+    expect((await call('POST', `/tasks/${id}/capture-grant`, { signature: '0'.repeat(128) }, { 'x-worker-key': r.worker.workerKey })).status).toBe(403);
+    const sig = await signDigestHex(captureDigest(id, info.acceptTx.hash, sid), r.workerKey.signingKey);
+    const gr = await call('POST', `/tasks/${id}/capture-grant`, { signature: sig }, { 'x-worker-key': r.worker.workerKey }); expect(gr.body.message ?? gr.status).toBe(gr.status === 200 ? gr.status : 'ok'); expect(gr.status).toBe(200);
+    const sv = (await call('GET', `/phone/sessions/${sid}`, undefined, H)).body; expect(sv.grantReady).toBe(true); expect(sv.nonceWord).toBe(r.worker.nonceWord);
+    expect((await call('POST', `/tasks/${id}/proof-capture`, proof(), { 'x-capture-token': 'y'.repeat(48) })).status).toBe(401);
+    const up = await call('POST', `/tasks/${id}/proof-capture`, proof(), { 'x-capture-token': sv.captureToken }); expect(up.status).toBe(201);
+    expect((await call('POST', `/tasks/${id}/proof-capture`, proof(), { 'x-capture-token': sv.captureToken })).status).toBe(409);
+    expect((await call('GET', `/tasks/${id}/capture-info`)).body.photo.takenAt).toBeTruthy();
+    expect((await r.agent.status(id)).status).toBe('proof_submitted');
+  });
 });

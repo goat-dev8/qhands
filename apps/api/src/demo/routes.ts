@@ -5,6 +5,7 @@ import { formatEUDemo, safeErr, EXPLORER_TX, DEMO_VAA, tokenFromAddress } from '
 import { HandsError } from '../errors.js';
 import type { Hands } from '../service.js';
 import type { DemoService } from './demo.js';
+import { mountPhoneRoutes } from './phone.js';
 import { ATTACK_CASES, runAttack, type AttackChainPort } from './attack.js';
 import type { EvidenceStore } from './evidence.js';
 
@@ -143,6 +144,8 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
     h.book.db.prepare('INSERT OR REPLACE INTO owner_proofs (token, owner, vra_tx, vaa_tx, expires_ms, binding_hash, bind_tx, at) VALUES (?,?,?,?,?,?,?,?)').run(token, owner, r.vraTx, r.vaaTx, r.expiresMs, bindingHash, bindTx, h.now().toISOString());
     return c.json({ status: 'recorded', residence: r.residence, ownerProof: ownerProofView(ownerProofRow(token)) });
   });
+
+  mountPhoneRoutes(app, h, d.demo);
 
   // ---------------- evidence
   app.get('/evidence/latest', c => c.json({ ...d.evidence.summary(), readmeProven: d.evidence.readmeProven() }));

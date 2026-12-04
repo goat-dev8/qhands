@@ -47,6 +47,8 @@ export class DemoService {
   private pollMs: number; private photoPath: string; private now: () => Date;
   private proofCheck?: ProofCheck;
   setProofCheck(f: ProofCheck) { this.proofCheck = f; }
+  /** The hirer agent pays agent 1722 over x402 to check a photo hash (same call the demo loop uses). */
+  runProofCheck(a: { url: string; sha256: string; taskId: string }) { return this.proofCheck ? this.proofCheck(a) : Promise.resolve({ status: 'unavailable' as const, reason: 'no paying agent wired on this server' }); }
   private autopilots = new Map<string, { stop: () => void }>();
 
   constructor(readonly hands: Hands, readonly team: DemoTeam, private o: DemoOpts = {}) {

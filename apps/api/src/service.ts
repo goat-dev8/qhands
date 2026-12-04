@@ -262,8 +262,13 @@ export class Hands {
   }
 
   // ------------------------------------------------------------------ POST /tasks/:id/accept
+  /** Extra refusals registered by routes (for example: a task assigned to one worker account). Run before anything is created. */
+  readonly acceptGuards: Array<(taskId: string, workerAccount: string) => void> = [];
+  /** Checks the worker key secret of a task (used by routes that act for the worker on a separate device after the worker's own signed hand-over). */
+  authWorker(id: string, secret: string | undefined) { this.requireAuth(this.task(id), 'worker', secret); }
   async accept(id: string, body: { workerAccount: string; workerPublicKey: string }) {
     const b = z.object({ workerAccount: z.string().length(50), workerPublicKey: hex.length(64) }).parse(body);
+    for (const g of this.acceptGuards) g(id, b.workerAccount);
     let t = this.task(id);
     if (t.status !== 'posted') throw new HandsError('not_open', 409, `Task is ${t.status}, only posted tasks can be accepted.`);
     if (Date.parse(t.deadline) <= this.now().getTime()) throw new HandsError('deadline_passed', 409, 'The task deadline has passed.');
@@ -549,8 +554,8 @@ export class Hands {
   }
 
   // ------------------------------------------------------------------ POST /tasks/:id/proof
-  async submitProof(id: string, secret: string | undefined, raw: unknown) {
-    const t = this.task(id); this.requireAuth(t, 'worker', secret);
+  async submitProof(id: string, secret: string | undefined, raw: unknown, viaCapture = false) {
+    const t = this.task(id); if (!viaCapture) this.requireAuth(t, 'worker', secret);
     if (t.status !== 'escrow_funded') throw new HandsError('wrong_state', 409, `Task is ${t.status}. A proof can only be submitted once the wage is locked on chain (escrow_funded).`);
     const body = ProofSubmitSchema.safeParse(raw);
     if (!body.success) throw new HandsError('bad_proof_format', 422, 'Proof body is malformed.', { issues: body.error.issues.slice(0, 5) });
