@@ -25,7 +25,7 @@ const REAL = [
   'The qhands_policy contract deployed on testnet (see the README for its address and the deploy transactions).',
   'The CIS-8004 registry read for the agent badge (token, owner, card hash, age), read live.',
   'Node rejections of single keys and pairs (the /attack dry runs ask the real node).',
-  'Signed receipts and encrypted proofs, verified in your browser.',
+  'Signed proofs and encrypted photos, verified in your browser.',
 ];
 const TEST = [
   'EUDemo is a test wage token. CCD, EUDemo and every account here are testnet. No mainnet, no real funds.',
@@ -44,17 +44,17 @@ export default function Judges() {
     ['Run the full loop without a wallet', '/try', <>Ten steps with a transaction link each, on labelled TEAM DEMO accounts. </>],
     ['Try to break the escrow', '/attack', <>Run all live checks: every single key and every pair is rejected by the node, no funds move.</>],
     ['Open the evidence run', '', e ? <>Newest run <strong className="hash">{e.file}</strong>: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions{e.sponsorCcdSpent ? `, ${e.sponsorCcdSpent} sponsor CCD` : ''}.</> : <>Reading the evidence…</>],
-    ['Check a real receipt in your browser', '/try', <>Run /try, then open its proof page (or any finished task): both signatures, the hash and the on-chain anchor are rechecked in the tab.</>],
+    ['Check a real proof in your browser', '/try', <>Run /try, then open its proof page (or any finished task): both signatures, the hash and the on-chain anchor are rechecked in the tab.</>],
     ['Read the roadmap', '/roadmap', <>Protocol-Level Locks and the post-quantum second witness, both clearly marked as not live.</>],
     ["Read who's behind an agent", '/w', <>Open a task, tap "Who's behind this agent": badge, owner, card hash, age, all read live.</>],
   ];
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div><h1 className="font-display text-4xl font-bold sm:text-5xl">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p></div>
+      <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p></div>
       <Card>
         <SectionTitle>The checklist</SectionTitle>
         <ol className="space-y-3">{steps.map(([t, to, d], i) => (
-          <li key={t} className="flex gap-3"><span aria-hidden className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-ink text-xs font-bold">{i + 1}</span>
+          <li key={t} className="flex gap-3"><span aria-hidden className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-signal text-xs font-bold text-signal">{i + 1}</span>
             <div>{to ? <Link to={to} className="font-semibold underline">{t}</Link> : <span className="font-semibold">{t}</span>}<p className="text-sm text-muted">{d}</p></div></li>))}</ol>
       </Card>
       <Card>
@@ -75,7 +75,7 @@ export default function Judges() {
         <ul className="space-y-2 text-sm">
           <li><strong>Services.</strong> This site is static on Vercel and proxies <span className="hash">/api</span> to three Render free services: the API with the MCP endpoint (<span className="hash">qhands-api</span>), the verifier (<span className="hash">qhands-verifier</span>, its own keys) and the escrow factory (<span className="hash">qhands-factory</span>). They sleep when idle, so the first request after a pause can take about a minute.</li>
           <li><strong>Limits.</strong> The public demo runs at most 20 times a day. The factory creates at most 40 escrows a day and uses credential indexes only up to 180 of 200.</li>
-          <li><strong>State.</strong> Task book, receipt and history keys and rate limits live in a free Render Postgres, encrypted per file. <strong>That free database expires on 2027-01-03</strong>; after that date the hosted demo loses its state and has to be recreated. Recorded evidence and on-chain transactions stay valid.</li>
+          <li><strong>State.</strong> Task book, signing and history keys and rate limits live in a free Render Postgres, encrypted per file. <strong>That free database expires on 2027-01-03</strong>; after that date the hosted demo loses its state and has to be recreated. Recorded evidence and on-chain transactions stay valid.</li>
           <li><strong>Where the secrets are.</strong> The seed is never uploaded. The API holds role keys only. The verifier holds its own three keys in a separate service. Identity secrets (inputs for deploying a credential) sit on one isolated testnet service, the factory: <strong>a leak allows creating testnet accounts on that identity, not moving funds.</strong> The factory has one endpoint, accepts only HMAC-signed requests from the API (60 s window, each nonce once), and never signs or sends a transaction.</li>
         </ul>
       </Card>
@@ -85,8 +85,8 @@ export default function Judges() {
         <p className="mt-2 text-sm text-muted">Roadmap: a hybrid ML-DSA / SLH-DSA second-witness module is built and tested; it is not part of hire, accept or release. See <a className="underline" href="/roadmap">/roadmap</a>.</p>
       </Card>
       <div className="grid gap-4 md:grid-cols-2">
-        <Card><h2 className="font-display text-xl font-bold">What is real</h2><ul className="mt-2 space-y-2">{REAL.map(x => <Check key={x} ok>{x}</Check>)}</ul></Card>
-        <Card><h2 className="font-display text-xl font-bold">What is test</h2><ul className="mt-2 space-y-2">{TEST.map(x => <Check key={x} ok={null}>{x}</Check>)}</ul></Card>
+        <Card><h2 className="headline text-[24px]">What is real</h2><ul className="mt-2 space-y-2">{REAL.map(x => <Check key={x} ok>{x}</Check>)}</ul></Card>
+        <Card><h2 className="headline text-[24px]">What is test</h2><ul className="mt-2 space-y-2">{TEST.map(x => <Check key={x} ok={null}>{x}</Check>)}</ul></Card>
       </div>
     </div>
   );

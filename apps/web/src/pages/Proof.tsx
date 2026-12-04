@@ -1,25 +1,35 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { api, plain } from '../lib/api';
+import { plain } from '../lib/api';
 import { checkReceipt, compareHash } from '../lib/receipt';
-import { Card, Check, ErrorBox, Mono, SectionTitle, Sk, Source, Tag, TxLink } from '../components/ui';
+import { Card, Check, ErrorBox, Mono, PageHead, SectionTitle, Sk, Source, Tag, TxLink } from '../components/ui';
+import { RingsArt, RingsFacts, type RingsStage } from '../components/QuorumRings';
+import { useProofFields } from '../lib/proofFields';
 import { short } from '../lib/format';
 
 export default function Proof() {
   const { taskId = '' } = useParams();
-  const q = useQuery({ queryKey: ['proof', taskId], retry: 0, queryFn: () => api<any>(`/proof/${taskId}`) });
+  const { q, fields } = useProofFields(taskId);
   const p = q.data;
+  const stage: RingsStage = !p ? 0 : p.txs?.anchor ? 4 : p.txs?.release ? 3 : p.receipt?.envelope?.receipt?.verdict === 'approved' ? 2 : p.txs?.fund ? 1 : 0;
   const env = p?.receipt?.envelope;
   const rc = useMemo(() => (env ? checkReceipt(env, { pinnedPqKeyHash: p.receipt.pqKeyHashPinned, recordedHash: p.hashes.receiptSha256, anchoredData: p.hashes.anchoredData }) : null), [env, p]);
   const [probe, setProbe] = useState(''); const cmp = probe ? compareHash(probe, p?.hashes?.anchoredData) : null;
   const chain = p?.chain ?? {};
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="font-display text-3xl font-bold sm:text-4xl">Proof <span className="hash text-2xl text-muted">{taskId}</span></h1>
+    <div className="space-y-5">
+      <PageHead title={<>Proof <span className="hash text-[22px] font-medium tracking-normal text-muted sm:text-[28px]">{taskId}</span></>} lead="Public and checkable by anyone: the contract's decision, the three keys that moved the wage, and the anchor on chain. Signatures are verified in this browser." />
       {q.isLoading && <Sk className="h-48 w-full" />}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {p && (<>
+        <Card className="!p-5 sm:!p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="headline text-[30px] sm:text-[36px]">{stage === 4 ? 'The rings hold.' : stage === 3 ? 'Released. Anchor pending.' : stage === 2 ? 'The contract decided.' : stage === 1 ? 'Wage locked. Gate closed.' : 'Waiting for the wage.'}</h2>{fields && <Tag kind="neutral">checked in your browser</Tag>}</div>
+          <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
+            <div className="mx-auto w-full max-w-[440px]"><RingsArt stage={stage} wageLabel={fields?.wage ? fields.wage.split(' ')[0] : undefined} anchorLabel={fields?.anchor ?? undefined} decidedLabel={fields?.decided ?? undefined} /></div>
+            {fields && <RingsFacts f={fields} />}
+          </div>
+        </Card>
+        <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <SectionTitle aside={<Source />}>The task</SectionTitle>
           <p className="text-sm">Status <Tag kind={p.status === 'released' ? 'pass' : 'neutral'}>{p.status}</Tag> · agent #{p.agentToken} · wage {p.wage}</p>
@@ -35,8 +45,8 @@ export default function Proof() {
           {p.signerSets?.release && !chain.releaseSignerSet && <p className="mt-3 text-sm text-muted">Signer set recorded by the service: {p.signerSets.release.join(', ')} (the chain read is unavailable).</p>}
         </Card>
         <Card>
-          <SectionTitle aside={<Tag kind="neutral">checked in your browser</Tag>}>Receipt</SectionTitle>
-          {!env && <p className="text-sm text-muted">No receipt yet: it is issued when the wage is released.</p>}
+          <SectionTitle aside={<Tag kind="neutral">checked in your browser</Tag>}>Signatures and anchor</SectionTitle>
+          {!env && <p className="text-sm text-muted">No signed proof yet: it is issued when the wage is released.</p>}
           {rc && (
             <ul className="space-y-2">
               <Check ok={rc.verdict.ed25519}>Ed25519 signature {rc.verdict.ed25519 ? 'valid' : 'INVALID'}</Check>
@@ -55,13 +65,14 @@ export default function Proof() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <dt className="text-muted">Photo (plain)</dt><dd><Mono>{p.hashes.proofPlaintextSha256 ?? 'none'}</Mono></dd>
             <dt className="text-muted">Photo (sealed)</dt><dd><Mono>{p.hashes.proofCiphertextSha256 ?? 'none'}</Mono></dd>
-            <dt className="text-muted">Receipt</dt><dd><Mono>{p.hashes.receiptSha256 ?? 'none'}</Mono></dd>
+            <dt className="text-muted">Proof hash</dt><dd><Mono>{p.hashes.receiptSha256 ?? 'none'}</Mono></dd>
             <dt className="text-muted">Anchored</dt><dd><Mono>{p.hashes.anchoredData ?? 'none'}</Mono></dd>
           </dl>
           <p className="mt-2 text-xs text-muted">{p.sealed}</p>
           <ul className="mt-2 list-disc pl-5 text-xs text-muted">{(p.limits as string[]).map(l => <li key={l}>{l}</li>)}</ul>
           
         </Card>
+        </div>
       </>)}
     </div>
   );

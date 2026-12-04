@@ -6,7 +6,9 @@ import { api, plain } from '../lib/api';
 import { TaskSchema, type Task } from '../lib/types';
 import { openPhoto } from '../lib/crypto';
 import { eudemo, short } from '../lib/format';
-import { Btn, Card, ErrorBox, Mono, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
+import { Btn, Card, ErrorBox, Mono, PageHead, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
+import { RingsFacts } from '../components/QuorumRings';
+import { useProofFields } from '../lib/proofFields';
 import { Link } from 'react-router-dom';
 
 interface Kit { agentToken: string; tasks: Record<string, string>; kemSecretKey: string; label?: string }
@@ -19,20 +21,24 @@ export default function Agent() {
   const q = useQuery({ queryKey: ['agent', token], retry: 0, refetchInterval: 8000, queryFn: () => api(`/agents/${token}`, z.object({ agentToken: z.string(), tasks: z.array(TaskSchema), note: z.string() })) });
   const load = async (f?: File) => { if (!f) return; try { setKit(parseKit(await f.text())); setKitErr(''); } catch (e) { setKitErr(plain(e)); } };
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div><h1 className="font-display text-3xl font-bold sm:text-4xl">Agent #{token}: owner console</h1><p className="text-muted">Tasks, escrows, receipts and the sealed proofs. Proofs are decrypted <strong>in this browser</strong> with a key file you load; the key never leaves it.</p></div>
-      <Card>
-        <h2 className="font-display text-lg font-bold">Owner key</h2>
-        {kit ? <p className="mt-1 text-sm"><Tag kind="pass">key loaded</Tag> {kit.label ? <span className="text-muted">{kit.label}</span> : null} · {Object.keys(kit.tasks).length} task key(s)</p>
-          : <p className="mt-1 text-sm text-muted">No key loaded: you can read public data but not open sealed photos.</p>}
-        <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-control bg-card px-4 text-sm font-semibold hover:bg-ink-tint">Load key file (stays on this device)<input type="file" accept="application/json,.json" className="sr-only" onChange={e => void load(e.target.files?.[0])} /></label>
-        {kitErr && <div className="mt-2"><ErrorBox>{kitErr}</ErrorBox></div>}
-      </Card>
+    <div className="space-y-5">
+      <PageHead title={<>Agent #{token}: owner console</>} lead={<>Tasks, escrows, signed proofs and the sealed photos. Proofs are decrypted <strong className="text-ink">in this browser</strong> with a key file you load; the key never leaves it.</>} />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="space-y-3 lg:order-1">
       {q.isLoading && <Sk className="h-32 w-full" />}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {q.data && <div className="flex flex-wrap items-center gap-2 text-sm"><Source />{token === '7002' && <TeamDemo />}</div>}
       {q.data?.tasks.length === 0 && <Card><p className="text-sm text-muted">No tasks for this agent on this server yet.</p></Card>}
       {q.data?.tasks.map(t => <TaskRow key={t.id} t={t} kit={kit} />)}
+      </div>
+      <Card className="lg:sticky lg:top-6 lg:order-2">
+        <h2 className="headline text-[21px]">Owner key</h2>
+        {kit ? <p className="mt-1 text-sm"><Tag kind="pass">key loaded</Tag> {kit.label ? <span className="text-muted">{kit.label}</span> : null} · {Object.keys(kit.tasks).length} task key(s)</p>
+          : <p className="mt-1 text-sm text-muted">No key loaded: you can read public data but not open sealed photos.</p>}
+        <label className="mt-3 inline-flex min-h-12 cursor-pointer items-center rounded-full bg-signal px-5 text-[15px] font-semibold text-paper focus-within:outline focus-within:outline-3 focus-within:outline-signal hover:brightness-105">Load key file (stays on this device)<input type="file" accept="application/json,.json" className="sr-only" onChange={e => void load(e.target.files?.[0])} /></label>
+        {kitErr && <div className="mt-2"><ErrorBox>{kitErr}</ErrorBox></div>}
+      </Card>
+      </div>
     </div>
   );
 }
@@ -59,6 +65,7 @@ function TaskRow({ t, kit }: { t: Task; kit: Kit | null }) {
       <p className="text-sm text-muted">{t.question}</p>
       {open && (
         <div className="mt-3 space-y-3 border-t border-line pt-3 text-sm">
+          {t.status === 'released' && <ProofFacts id={t.id} />}
           <div className="flex flex-wrap gap-3">{t.escrowAccount && <span>Escrow <Mono>{short(t.escrowAccount, 8, 6)}</Mono></span>}{(['deploy', 'fund', 'release', 'refund', 'anchor'] as const).map(k => t.txs[k] && <TxLink key={k} hash={t.txs[k]!.hash} label={`${k} ${short(t.txs[k]!.hash, 6, 4)}`} />)}</div>
           <div className="flex flex-wrap gap-2">
             {t.proof && <Btn tone="ink" disabled={!key} busy={busy === 'decrypt'} onClick={decrypt}>Decrypt the proof here</Btn>}
@@ -73,4 +80,11 @@ function TaskRow({ t, kit }: { t: Task; kit: Kit | null }) {
       )}
     </Card>
   );
+}
+
+/** The ten public proof facts for one task, read from /proof and checked in this browser. */
+function ProofFacts({ id }: { id: string }) {
+  const { q, fields } = useProofFields(id);
+  if (q.isLoading) return <Sk className="h-40 w-full" />;
+  return fields ? <div className="rounded-xl border border-line bg-raise px-4 py-2"><RingsFacts f={fields} /></div> : null;
 }

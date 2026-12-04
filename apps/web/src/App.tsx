@@ -30,7 +30,7 @@ export default function App() {
           <Route path="judges" element={<Judges />} />
           <Route path="roadmap" element={<Roadmap />} />
           <Route path="quantum" element={<Navigate to="/roadmap" replace />} />
-          <Route path="*" element={<div className="py-10"><h1 className="font-display text-3xl font-bold">Not found</h1><p className="text-muted">This route does not exist.</p></div>} />
+          <Route path="*" element={<div className="py-10"><h1 className="headline text-[44px] sm:text-[64px]">Not found</h1><p className="text-muted">This route does not exist.</p></div>} />
         </Route>
       </Routes>
     </Suspense>

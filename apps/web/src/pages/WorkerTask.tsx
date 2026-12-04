@@ -11,7 +11,7 @@ import { verifyBeforeSign, type Pending } from '../lib/verifySign';
 import { TaskState, nextAction } from '../components/TaskState';
 import { Capture, type Captured } from '../components/Capture';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
-import { Btn, Card, ErrorBox, Mono, Sk, Source, Tag, TxLink, linkBtn } from '../components/ui';
+import { Btn, Card, ErrorBox, Flap, Mono, Sk, Source, Tag, TxLink, linkBtn } from '../components/ui';
 
 const TaskEnv = z.object({ task: TaskSchema });
 
@@ -75,10 +75,10 @@ export default function WorkerTask() {
   const locked = ['escrow_funded', 'proof_submitted', 'approved', 'released'].includes(t.status);
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
+    <div className="mx-auto max-w-2xl space-y-5">
       <Link to="/w" className="inline-flex min-h-11 items-center text-sm font-semibold underline">← All tasks</Link>
       <div>
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">{t.question}</h1>
+        <h1 className="headline text-[32px] sm:text-[44px]">{t.question}</h1>
         <p className="mt-1 text-sm text-muted"><span className="num">{eudemo(t.wageMicro)}</span> EUDemo (test token) · {t.status === 'posted' ? timeLeft(t.deadline) : t.status} · within <span className="num">{t.radiusM}</span> m of {t.place.label || 'the place'} · agent #{t.agentToken}</p>
         <Btn tone="quiet" className="mt-2" onClick={() => setSheet(true)}>Who's behind this agent</Btn>
       </div>
@@ -97,8 +97,8 @@ export default function WorkerTask() {
       {mine && (
         <Card>
           {locked && (
-            <div className="mb-4 rounded-xl border border-line bg-paper p-3" data-testid="wage-chip">
-              <div className="flex flex-wrap items-center gap-2"><Tag kind="pass">wage locked</Tag><span className="num font-semibold">{eudemo(t.wageMicro)} EUDemo</span>{t.txs.fund && <TxLink hash={t.txs.fund.hash} label="funding tx" />}</div>
+            <div className="mb-5 rounded-xl border border-line bg-raise p-4" data-testid="wage-chip">
+              <div className="flex flex-wrap items-center gap-3"><Flap acc value={eudemo(t.wageMicro)} className="text-[36px]" label={`${eudemo(t.wageMicro)} EUDemo`} /><span className="num font-semibold">EUDemo</span><Tag kind="pass">wage locked</Tag>{t.txs.fund && <TxLink hash={t.txs.fund.hash} label="funding tx" />}</div>
               {t.escrowAccount && <p className="mt-1 text-xs text-muted">Escrow <a className="hash underline" href={EXPLORER_ACCOUNT(t.escrowAccount)} target="_blank" rel="noreferrer">{short(t.escrowAccount, 8, 6)} ↗</a>: 4 keys, 3 needed.</p>}
               <p className="mt-1 text-xs">Escrow EUDemo balance now: {escrow.data ? <><strong className="num">{escrow.data.eudemo}</strong> <Source /> <span className="text-muted">(includes a 100 EUDemo testnet faucet credit)</span></> : escrow.isLoading ? 'reading…' : 'unavailable'}</p>
             </div>
@@ -122,7 +122,7 @@ export default function WorkerTask() {
           {t.status === 'released' && (
             <div className="mt-4 space-y-2 border-t border-line pt-4">
               <p className="font-semibold text-ok-text">Paid: {eudemo(t.wageMicro)} EUDemo is in your account. You held 0 CCD; the fee was sponsored.</p>
-              <p className="flex flex-wrap gap-3">{t.txs.release && <TxLink hash={t.txs.release.hash} label="release tx" />}{t.txs.anchor && <TxLink hash={t.txs.anchor.hash} label="receipt anchor" />}</p>
+              <p className="flex flex-wrap gap-3">{t.txs.release && <TxLink hash={t.txs.release.hash} label="release tx" />}{t.txs.anchor && <TxLink hash={t.txs.anchor.hash} label="proof anchor" />}</p>
               <Link to={`/proof/${t.id}`} className={linkBtn('quiet')}>Open the public proof</Link>
             </div>
           )}

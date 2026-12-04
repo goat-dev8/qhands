@@ -37,7 +37,7 @@ export function Capture({ taskId, nonceWord, place, radiusM, onCaptured }: { tas
     g.drawImage(v, 0, 0, w, h);
     const at = new Date();
     const band = Math.max(46, Math.round(h * 0.09)); g.fillStyle = 'rgba(16,24,40,0.82)'; g.fillRect(0, h - band, w, band);
-    g.fillStyle = '#F7F5F0'; g.font = `700 ${Math.round(band * 0.46)}px "JetBrains Mono", monospace`; g.textBaseline = 'middle';
+    g.fillStyle = '#F7F5F0'; g.font = `700 ${Math.round(band * 0.46)}px "IBM Plex Mono", monospace`; g.textBaseline = 'middle';
     g.fillText(`${nonceWord}   ${at.toISOString()}   ${taskId}`, 12, h - band / 2);
     const blob: Blob = await new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('capture failed'))), 'image/jpeg', 0.85));
     onCaptured({ bytes: new Uint8Array(await blob.arrayBuffer()), capturedAt: at.toISOString(), lat: geo.fix.lat, lon: geo.fix.lon, dwellSeconds: dwell, previewUrl: URL.createObjectURL(blob) });
