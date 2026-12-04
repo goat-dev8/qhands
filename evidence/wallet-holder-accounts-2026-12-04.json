@@ -1,0 +1,8 @@
+{
+  "note": "Public chain facts read via gRPC. Both accounts come from the same seed and the same identity (index 0, identity provider 0); each has its own account credential.",
+  "accounts": [
+    { "address": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A", "identity": 0, "credNumber": 0, "ipIdentity": 0, "credIdPrefix": "ab380b56ccb74381", "validTo": "2036-12", "createdAt": "2026-12", "role": "wallet account 1 (first account, preselected by the wallet)" },
+    { "address": "4pppXVxaT5MKZbMMMrr8gM3aNQBBnXpVRhirL3paxoftqyFiJv", "identity": 0, "credNumber": 2, "ipIdentity": 0, "credIdPrefix": "80fbacba2233b234", "validTo": "2036-12", "createdAt": "2026-12" }
+  ],
+  "walletSource": "Browser Wallet 2.12.2 popup.js: a V1 request with account claims builds one account-credential statement per subject claim, offers every valid account credential in a selector (verifiable-presentation-request__cred-selector) and preselects the first (kTA(E[0]...)). The request does not name an account."
+}

@@ -28,4 +28,10 @@ describe('real V1 audit (wallet presentation)', () => {
     const r: any = await p.audit({ requestJson: {}, presentationJson: {} });
     expect(r.ok).toBe(false); expect(r.reason).toContain('credential not active');
   });
+  it('holderOf reads the account that owns the presentation credential from the chain', async () => {
+    const p = createRealV1Port({ client: { getAccountInfo: async () => ({ accountAddress: { address: '3a822ptQ' } }) }, sender: async () => ({ sender: 's', signer: 'g' }), request: {}, presentation: { fromJSON: () => presentation }, audit: {} });
+    expect(await p.holderOf!({})).toBe('3a822ptQ');
+    const bad = createRealV1Port({ client: {}, sender: async () => ({ sender: 's', signer: 'g' }), request: {}, presentation: { fromJSON: () => { throw new Error('x'); } }, audit: {} });
+    expect(await bad.holderOf!({})).toBeNull();
+  });
 });

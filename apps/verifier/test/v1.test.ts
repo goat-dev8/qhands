@@ -54,6 +54,15 @@ describe('V1 requestMac (security fix: the verifier records only requests it iss
     const t = mk(okAudit()); const q = await issued(t, ADDR.agent);
     expect(await code(t.core.recordFromPresentation({ ...q, workerAccount: ADDR.worker }))).toBe('request_not_issued');
   });
+  it('a presentation made with another account\'s credential is refused BEFORE any audit anchor, names that account, and the request stays usable', async () => {
+    const seen: unknown[] = []; let holder = ADDR.agent;
+    const t = mk({ ...okAudit({}, seen), holderOf: async () => holder }); const q = await issued(t);
+    const err: any = await t.core.recordFromPresentation(q).catch(e => e);
+    expect(err.code).toBe('holder_mismatch'); expect(String(err.message)).toContain(ADDR.agent); expect(String(err.message)).toContain(ADDR.worker); expect(String(err.message)).toMatch(/account selector/);
+    expect(seen).toHaveLength(0); expect(t.policy.calls).toHaveLength(0);
+    holder = ADDR.worker;
+    expect(await code(t.core.recordFromPresentation(q))).toBe('OK');
+  });
   it('refuses a replay: the same issued request records once only', async () => {
     const t = mk(okAudit()); const q = await issued(t);
     expect(await code(t.core.recordFromPresentation(q))).toBe('OK');

@@ -54,6 +54,13 @@ export function createRealV1Port(deps: { client?: any; sender?: () => Promise<{ 
       await client.waitForTransactionFinalization(request.transactionRef, 180000);
       return { requestJson: toJsonSafe(request.toJSON()), vraTx: request.transactionRef.toString() };
     },
+    async holderOf(presentationJson) {
+      try {
+        const pj = toJsonSafe((PresentationV1.fromJSON(presentationJson)).toJSON());
+        const credId = holderCredId(pj); if (!credId) return null;
+        return (await client.getAccountInfo(sdk.CredentialRegistrationId.fromHexString(credId))).accountAddress.address;
+      } catch { return null; }
+    },
     async audit(o) {
       try {
         const request = RequestV1.fromJSON(o.requestJson);

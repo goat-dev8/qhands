@@ -55,7 +55,7 @@ export async function verifyWithConcordium(account: string, post: (path: string,
   const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers');
   const provider: any = await detectConcordiumProvider();
   const request = sdk.VerificationRequestV1.fromJSON(req.body.request);
-  onStep?.('Approve the request in your Concordium wallet…');
+  onStep?.(`Approve the request in your Concordium wallet. In its dialog open the account selector and choose ${account.slice(0, 8)}…${account.slice(-6)} (the wallet preselects its first account).`);
   let presentation: unknown;
   try { presentation = await provider.requestVerifiablePresentationV1(request); }
   catch (e) { return { status: 'refused', code: 'wallet_declined', message: 'The wallet did not create a presentation: ' + String((e as Error)?.message ?? e), vraTx: req.body.vraTx }; }

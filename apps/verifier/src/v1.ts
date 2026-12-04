@@ -8,6 +8,11 @@ export interface V1Port {
    * Checks the presentation against the anchored request, anchors the audit record (VAA) and returns the facts the verifier may rely on.
    * `ok:false` when the verifier-side check fails (for example the holder is under 18): then there is no VAA.
    */
+  /**
+   * Optional cheap pre-check: the account the presentation's credential belongs to (a chain read, no transaction), or null when it cannot be read.
+   * Lets the verifier refuse a presentation made with another account's credential BEFORE it anchors an audit record, so the request is not spent.
+   */
+  holderOf?(presentationJson: unknown): Promise<string | null>;
   audit(o: { requestJson: unknown; presentationJson: unknown }): Promise<
     | { ok: true; vraTx: string; vaaTx: string; holderAccount: string; residence: string | null; validToMs: number | null; nodeVerified: boolean }
     | { ok: false; reason: string }

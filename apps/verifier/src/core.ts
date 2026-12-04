@@ -160,11 +160,15 @@ export class VerifierCore implements VerifierPort {
     if (this.store.isV1Used(id) || this.inFlightV1.has(id)) refuse('request_replayed', 'This verification request was already used. Ask for a new one.');
     this.inFlightV1.add(id);
     try {
+      if (this.opts.v1!.holderOf) {
+        const h = await this.opts.v1!.holderOf(req.presentationJson).catch(() => null);
+        if (h && h !== req.workerAccount) return refuse('holder_mismatch', mismatchText(h, req.workerAccount));
+      }
       const a = await this.opts.v1!.audit({ requestJson: req.requestJson, presentationJson: req.presentationJson });
       if (!a.ok) return refuse('presentation_refused', 'The presentation was refused by the verifier-side check: ' + a.reason);
       // from here a VAA exists on chain for this request: it can never be presented again
       this.store.consumeV1(id, this.now().getTime());
-      if (a.holderAccount !== req.workerAccount) refuse('holder_mismatch', 'The presentation was made with a credential of another account than the worker account.');
+      if (a.holderAccount !== req.workerAccount) refuse('holder_mismatch', mismatchText(a.holderAccount, req.workerAccount));
       if (!a.residence || !/^[A-Z0-9]{2}$/.test(a.residence)) refuse('no_residence', 'The presentation does not reveal a country of residence.');
       const now = this.now().getTime();
       const ttl = (req.ttlDays ?? 90) * 86_400_000;
@@ -229,4 +233,9 @@ export class VerifierCore implements VerifierPort {
     if (req.kind === 'release' && (!task.proofHash || (facts.proofPlaintextSha256 && facts.proofPlaintextSha256.toLowerCase() !== task.proofHash))) refuse('bad_transfer', 'The proof hash differs from the one recorded on chain.');
     void escrowKeys;
   }
+}
+
+/** Tells the worker which account the wallet used and how to pick the right one. The wallet's request dialog offers every account of the seed; it preselects the first. */
+function mismatchText(holder: string, worker: string): string {
+  return `The presentation was made with the credential of account ${holder}, not the worker account ${worker}. In the wallet's request dialog open the account selector and choose ${worker} (the wallet preselects its first account), then verify again.`;
 }
