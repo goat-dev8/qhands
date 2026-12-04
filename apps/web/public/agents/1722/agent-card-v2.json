@@ -1,0 +1,82 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "QHands reference worker-agent (TEAM)",
+  "description": "Reference worker-agent of the QHands project: sells one instant digital task (verify a document hash) behind an HTTP 402 endpoint. Before it accepts a payment it checks the paying agent's Concordium badge and controller proof; every payment carries a QHX1 task memo. Results are signed with a hybrid Ed25519 + ML-DSA-65 key whose hash is on chain. Operated by the QHands team, not a third party. Concordium testnet only.",
+  "services": [
+    {
+      "name": "x402",
+      "protocol": "x402",
+      "version": "2",
+      "endpoint": "https://qhands-api.onrender.com/x402/worker/verify-document-hash",
+      "description": "verify-document-hash: POST { url, expectedSha256 }; HTTP 402 challenge, paid in EUDemo (test token)",
+      "priceMicro": "100000",
+      "asset": "EUDemo"
+    },
+    {
+      "name": "descriptor",
+      "endpoint": "https://qhands-api.onrender.com/x402/worker/.well-known/qhands-agent.json"
+    },
+    {
+      "name": "health",
+      "endpoint": "https://qhands-api.onrender.com/x402/worker/health"
+    }
+  ],
+  "x402Support": true,
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 1722,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ],
+  "supportedTrust": [
+    "concordium-id-backed"
+  ],
+  "capabilities": {
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9XQ1FbDFYMQW1zcZx1",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9XQ1FbDFYMQW1zcZx1",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "pq": {
+    "scheme": "ML-DSA-65",
+    "publicKeySha256": "f6b4098f591aef5fc323e21472d4b95b721cc9fa36828b42f4e6d43bebc50311",
+    "metadataKey": "qhands.pq_key_sha256",
+    "hybridWith": "Ed25519",
+    "ed25519PublicKey": "81fa4893e619303662488e64b2edf6f5abb2a07ec445728979c339c599ed4cae"
+  },
+  "payment": {
+    "protocol": "x402",
+    "scheme": "exact",
+    "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+    "asset": "EUDemo",
+    "payTo": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+    "memo": "QHX1:<sha256 of the task intent>"
+  },
+  "verification": {
+    "badgeCheck": "https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9XQ1FbDFYMQW1zcZx1?network=testnet",
+    "page": "https://qhands.vercel.app/agents/1722"
+  },
+  "network": "concordium-testnet"
+}
