@@ -85,6 +85,18 @@ export default function Judges() {
         <p className="text-sm">The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.</p>
         <p className="mt-2 text-sm text-muted">Roadmap: a hybrid ML-DSA / SLH-DSA second-witness module is built and tested; it is not part of hire, accept or release. See <a className="underline" href="/roadmap">/roadmap</a>.</p>
       </Card>
+      <Card>
+        <SectionTitle aside={<Tag kind="neutral">testnet</Tag>}>Run the agent side yourself</SectionTitle>
+        <p className="text-sm">1. Add the hosted MCP server to any MCP client (streamable HTTP). It acts as QHands agent 1716 on testnet.</p>
+        <pre className="hash mt-2 overflow-x-auto whitespace-pre-wrap text-[12px]">{`{ "mcpServers": { "qhands": { "url": "https://qhands-api.onrender.com/mcp" } } }`}</pre>
+        <p className="mt-3 text-sm">2. Ask your agent: <em>"Use hire_agent: endpoint https://qhands-api.onrender.com/x402/worker, worker_token 1722, document_url https://qhands.vercel.app/.well-known/agent-card.json, expected_sha256 = the sha256 of that file, max_price_eudemo 0.2."</em> It checks the worker's badge and card, pays 0.1 EUDemo over x402 with a QHX1 task memo, and returns the ccdexplorer link and a signed result.</p>
+        <p className="mt-3 text-sm">3. Or call hire_human for a real-world task; workers see it at <a className="underline" href="/w">/w</a>.</p>
+        <p className="mt-3 text-sm">4. See the 402 challenge of QHands' own paid service (paid to 1716's wallet) without paying:</p>
+        <pre className="hash mt-2 overflow-x-auto whitespace-pre-wrap text-[12px]">{`curl -i -X POST https://qhands-api.onrender.com/x402/agent/verify-document-hash \\
+  -H 'content-type: application/json' \\
+  -d '{"url":"https://qhands.vercel.app/","expectedSha256":"${'0'.repeat(64)}"}'`}</pre>
+        <p className="mt-2 text-sm text-muted">The first request after a pause can take about a minute (free hosting wakes up). Test tokens only.</p>
+      </Card>
       <div className="grid gap-4 md:grid-cols-2">
         <Card><h2 className="headline text-[24px]">What is real</h2><ul className="mt-2 space-y-2">{REAL.map(x => <Check key={x} ok>{x}</Check>)}</ul></Card>
         <Card><h2 className="headline text-[24px]">What is test</h2><ul className="mt-2 space-y-2">{TEST.map(x => <Check key={x} ok={null}>{x}</Check>)}</ul></Card>
