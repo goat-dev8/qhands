@@ -6,7 +6,7 @@ import { api, plain, ApiError } from '../lib/api';
 import { TaskSchema, WhoSchema } from '../lib/types';
 import { eudemo, timeLeft, short, EXPLORER_ACCOUNT } from '../lib/format';
 import { getCreds, getWorkerAccount, putCreds } from '../lib/worker';
-import { loadOrCreateWorkerKey, sealPhoto, signDigest, captureDigest } from '../lib/crypto';
+import { loadOrCreateWorkerKey, loadOrCreateWorkerKeyB, sealPhoto, signDigest, captureDigest } from '../lib/crypto';
 import { verifyBeforeSign, verifyWalletTx, type Pending } from '../lib/verifySign';
 import { sendSponsoredWithWallet, walletPresent } from '../lib/wallet';
 import { TaskState, nextAction } from '../components/TaskState';
@@ -31,7 +31,7 @@ export default function WorkerTask() {
     mutationFn: async () => {
       if (!account) throw new Error('Set your payout account first.');
       const key = loadOrCreateWorkerKey();
-      const r = await api(`/tasks/${id}/accept`, z.object({ workerKey: z.string(), nonceWord: z.string(), nonceIssuedAt: z.string(), verification: z.object({ level: z.string(), label: z.string() }) }).passthrough(), { method: 'POST', body: { workerAccount: account, workerPublicKey: key.pub } });
+      const r = await api(`/tasks/${id}/accept`, z.object({ workerKey: z.string(), nonceWord: z.string(), nonceIssuedAt: z.string(), verification: z.object({ level: z.string(), label: z.string() }) }).passthrough(), { method: 'POST', body: { workerAccount: account, workerPublicKey: key.pub, workerPublicKeyB: loadOrCreateWorkerKeyB().pub } }); // custody v2: a second worker key (index 4)
       putCreds(id, { workerKey: r.workerKey, nonceWord: r.nonceWord, nonceIssuedAt: r.nonceIssuedAt, workerAccount: account });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['task', id] }),
@@ -42,14 +42,14 @@ export default function WorkerTask() {
   const busySign = useRef(false); const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!t || !creds || !['accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(t.status) || refusal) return;
-    const key = loadOrCreateWorkerKey();
+    const key = loadOrCreateWorkerKey(); const v2 = t.custody?.version === 2; const keyB = v2 ? loadOrCreateWorkerKeyB() : null;
     const tick = async () => {
       if (busySign.current) return; busySign.current = true;
       try {
         const { pending } = await api(`/tasks/${id}/pending?role=worker`, z.object({ pending: z.array(z.any()) }), { headers: { 'x-worker-key': creds.workerKey } });
         for (const p of pending as Pending[]) {
           const tag = p.actionId + p.digest; if (seen.current.has(tag)) continue;
-          const v = await verifyBeforeSign(p, { myPub: key.pub, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount, policy: t.policy ?? null, proofSha256: sealedHash.current ?? t.proof?.plaintextSha256 ?? null });
+          const v = await verifyBeforeSign(p, { myPub: key.pub, myPubB: keyB?.pub ?? null, taskId: id, agentAccount: t.agentAccount, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount, policy: t.policy ?? null, proofSha256: sealedHash.current ?? t.proof?.plaintextSha256 ?? null });
           if (!v.ok) { setRefusal(`I refused to sign "${p.kind}": ${v.reason}`); return; }
           if (v.note) setNote(v.note); else setNote(`Verified before signing (${v.deep === 'recomputed' ? 'digest recomputed in your browser' : 'fields checked'}).`);
           const walletTx = (p as Pending & { walletTx?: string }).walletTx;
@@ -71,7 +71,7 @@ export default function WorkerTask() {
             setNote(walletTx ? 'Install or unlock the Concordium Wallet extension to send this call from your account, then reload the page.' : 'The service did not return a sponsored transaction for this call. Reload the page to ask again.');
             continue;
           }
-          await api(`/tasks/${id}/signatures`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { role: 'worker', actionId: p.actionId, signature: signDigest(p.digest, key.secret) } });
+          await api(`/tasks/${id}/signatures`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { role: 'worker', actionId: p.actionId, signature: signDigest(p.digest, key.secret), ...((p as Pending & { signatureB?: string }).signatureB && keyB ? { signatureB: signDigest(p.digest, keyB.secret) } : {}) } });
           seen.current.add(tag); qc.invalidateQueries({ queryKey: ['task', id] });
         }
       } catch { /* the next tick retries; hard errors surface in the task status */ } finally { busySign.current = false; }
@@ -134,7 +134,7 @@ export default function WorkerTask() {
           {locked && (
             <div className="mb-5 rounded-xl border border-line bg-raise p-4" data-testid="wage-chip">
               <div className="flex flex-wrap items-center gap-3"><Flap acc value={eudemo(t.wageMicro)} className="text-[36px]" label={`${eudemo(t.wageMicro)} EUDemo`} /><span className="num font-semibold">EUDemo</span><Tag kind="pass">wage locked</Tag>{t.txs.fund && <TxLink hash={t.txs.fund.hash} label="funding tx" />}</div>
-              {t.escrowAccount && <p className="mt-1 text-xs text-muted">Escrow <a className="hash underline" href={EXPLORER_ACCOUNT(t.escrowAccount)} target="_blank" rel="noreferrer">{short(t.escrowAccount, 8, 6)} ↗</a>: 4 keys, 3 needed.</p>}
+              {t.escrowAccount && <p className="mt-1 text-xs text-muted">Escrow <a className="hash underline" href={EXPLORER_ACCOUNT(t.escrowAccount)} target="_blank" rel="noreferrer">{short(t.escrowAccount, 8, 6)} ↗</a>: {t.custody?.version === 2 ? '5 keys, 4 needed; you hold 2' : '4 keys, 3 needed'}.</p>}
               <p className="mt-1 text-xs">Escrow EUDemo balance now: {escrow.data ? <><strong className="num">{escrow.data.eudemo}</strong> <Source /> <span className="text-muted">(includes a 100 EUDemo testnet faucet credit)</span></> : escrow.isLoading ? 'reading…' : 'unavailable'}</p>
             </div>
           )}

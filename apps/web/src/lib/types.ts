@@ -10,6 +10,7 @@ export const TaskSchema = z.object({
   rejectReason: z.string().nullable(), verdict: z.string().nullable(), receiptHash: z.string().nullable(), anchorError: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(),
   distanceM: z.number().optional(),
   policy: z.object({ contract: z.string().nullable().optional(), taskId: z.union([z.string(), z.number()]).nullable().optional() }).passthrough().nullable().optional(),
+  custody: z.object({ version: z.number(), keys: z.array(z.string()), credentialThreshold: z.number(), teamKeys: z.number(), release: z.string(), refund: z.string(), limit: z.string() }).optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;
 

@@ -4,7 +4,7 @@
  */
 export interface Pending { actionId: string; kind: string; digest: string; params: any; rolesNeeded: string[]; signed: string[] }
 /** policy: the task's contract call target (from the task view); proofSha256: the hash of the photo sealed in this browser (submit_proof only) */
-export interface Ctx { myPub: string; escrow: string | null; wageMicro: string; workerAccount: string; policy?: { contract?: string | null; taskId?: string | number | null } | null; proofSha256?: string | null }
+export interface Ctx { myPub: string; myPubB?: string | null; taskId?: string; agentAccount?: string; escrow: string | null; wageMicro: string; workerAccount: string; policy?: { contract?: string | null; taskId?: string | number | null } | null; proofSha256?: string | null }
 export interface Verdict { ok: boolean; reason?: string; deep: 'recomputed' | 'fields-only'; note?: string }
 
 const bigintReviver = (_k: string, v: any) => (v && typeof v === 'object' && '$bigint' in v ? BigInt(v.$bigint) : v);
@@ -15,6 +15,11 @@ export function fieldCheck(p: Pending, c: Ctx): { ok: boolean; reason?: string }
     if (!k || k.worker !== c.myPub) return { ok: false, reason: 'the escrow does not contain your worker key at index 1' };
     if (p.params.digestHex !== p.digest) return { ok: false, reason: 'the digest differs from the escrow parameters' };
     if (c.escrow && p.params.address !== c.escrow) return { ok: false, reason: 'the escrow address differs from the one announced at accept' };
+    if (k.workerB !== undefined || c.myPubB) { // custody v2: 5 keys, my second key at index 4
+      if (!c.myPubB || k.workerB !== c.myPubB) return { ok: false, reason: 'the escrow does not contain your second key at index 4' };
+      const keys5 = [k.agent, k.worker, k.verifierA, k.verifierB, k.workerB]; if (new Set(keys5).size !== 5) return { ok: false, reason: 'the escrow keys are not 5 distinct keys' };
+      return { ok: true };
+    }
     const keys = [k.agent, k.worker, k.verifierA, k.verifierB]; if (new Set(keys).size !== 4) return { ok: false, reason: 'the escrow keys are not 4 distinct keys' };
     return { ok: true };
   }
@@ -23,8 +28,20 @@ export function fieldCheck(p: Pending, c: Ctx): { ok: boolean; reason?: string }
     if (t.sender !== c.escrow) return { ok: false, reason: `the release is not from your escrow (${String(t.sender).slice(0, 8)}…)` };
     if (t.recipient !== c.workerAccount) return { ok: false, reason: 'the release does not pay your account' };
     if (String(t.micro) !== c.wageMicro) return { ok: false, reason: `the release amount is ${t.micro}, the wage is ${c.wageMicro}` };
-    if (t.numSignatures !== 3) return { ok: false, reason: 'the release does not use the 3-signature set' };
+    const n = c.myPubB ? 4 : 3;
+    if (t.numSignatures !== n) return { ok: false, reason: `the release does not use the ${n}-signature set` };
     if (t.expirySec < Math.floor(Date.now() / 1000)) return { ok: false, reason: 'the release request has expired' };
+    return { ok: true };
+  }
+  if (p.kind === 'refund_presign') {
+    // custody v2: the only refund the escrow can make without me: the whole wage, back to the hirer, escrow nonce 1, fixed memo
+    const t = p.params;
+    if (!c.escrow || t.sender !== c.escrow) return { ok: false, reason: 'the pre-signed refund is not from your escrow' };
+    if (!c.agentAccount || t.recipient !== c.agentAccount) return { ok: false, reason: 'the pre-signed refund does not go back to the hirer\'s account' };
+    if (String(t.micro) !== c.wageMicro) return { ok: false, reason: `the refund amount is ${t.micro}, the wage is ${c.wageMicro}` };
+    if (String(t.nonce) !== '1') return { ok: false, reason: 'the pre-signed refund is not the escrow\'s first transaction (nonce 1)' };
+    if (t.numSignatures !== 4) return { ok: false, reason: 'the pre-signed refund does not use the 4-signature set' };
+    if (!c.taskId || t.memo !== `QHR2:${c.taskId}`) return { ok: false, reason: 'the pre-signed refund does not carry this task\'s refund memo' };
     return { ok: true };
   }
   if (p.kind === 'policy_accept' || p.kind === 'policy_submit_proof') return policyFieldCheck(p, c);
@@ -87,15 +104,15 @@ async function recompute(p: Pending): Promise<string> {
     const parsed = JSON.parse(p.params.payloadJson, bigintReviver);
     const payload = { ...parsed, expiry: sdk.TransactionExpiry.fromEpochSeconds(BigInt(p.params.expirySec)) };
     const cpk = payload.unsignedCdi?.credentialPublicKeys;
-    const k = p.params.publicKeys; const order = [k.agent, k.worker, k.verifierA, k.verifierB];
-    if (!cpk || cpk.threshold !== 3 || Object.keys(cpk.keys).length !== 4) throw Object.assign(new Error('the credential is not 4 keys with threshold 3'), { mismatch: true });
+    const k = p.params.publicKeys; const v2 = !!k.workerB; const order = v2 ? [k.agent, k.worker, k.verifierA, k.verifierB, k.workerB] : [k.agent, k.worker, k.verifierA, k.verifierB];
+    if (!cpk || cpk.threshold !== (v2 ? 4 : 3) || Object.keys(cpk.keys).length !== order.length) throw Object.assign(new Error(v2 ? 'the credential is not 5 keys with threshold 4' : 'the credential is not 4 keys with threshold 3'), { mismatch: true });
     order.forEach((key, i) => { if (cpk.keys[i]?.verifyKey !== key) throw Object.assign(new Error(`key ${i} in the payload differs from the announced key`), { mismatch: true }); });
     if (sdk.getAccountAddress(payload.unsignedCdi.credId).address !== p.params.address) throw Object.assign(new Error('the announced address does not match the credential'), { mismatch: true });
     return bytesHex(sdk.getCredentialDeploymentSignDigest(payload));
   }
   if (p.kind === 'policy_accept' || p.kind === 'policy_submit_proof') return recomputePolicy(sdk, p.params.call);
   const t = p.params; let d: Uint8Array | undefined;
-  const ops = sdk.Cbor.encode([{ [sdk.TokenOperationType.Transfer]: { amount: sdk.TokenAmount.create(BigInt(t.micro), 6), recipient: sdk.CborAccountAddress.fromAccountAddress(sdk.AccountAddress.fromBase58(t.recipient)) } }]);
+  const ops = sdk.Cbor.encode([{ [sdk.TokenOperationType.Transfer]: { amount: sdk.TokenAmount.create(BigInt(t.micro), 6), recipient: sdk.CborAccountAddress.fromAccountAddress(sdk.AccountAddress.fromBase58(t.recipient)), ...(t.memo ? { memo: sdk.CborMemo.fromString(t.memo) } : {}) } }]);
   const tx = sdk.Transaction.tokenUpdate({ tokenId: sdk.TokenId.fromString('EUDemo'), operations: ops })
     .addMetadata({ sender: sdk.AccountAddress.fromBase58(t.sender), nonce: sdk.SequenceNumber.create(BigInt(t.nonce)), expiry: sdk.TransactionExpiry.fromEpochSeconds(BigInt(t.expirySec)) })
     .addMultiSig(BigInt(t.numSignatures)).addSponsor(sdk.AccountAddress.fromBase58(t.sponsor)).build();
