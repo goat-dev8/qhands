@@ -63,3 +63,30 @@ describe('API V1 routes: /worker/verification/request and /present', () => {
     expect(p.status).toBe(403); expect(p.json.error).toBe('presentation_refused');
   });
 });
+
+describe('owner identity proof for an agent: /agents/:token/owner-proof', () => {
+  const owner = ADDR.agent;
+  it('only the registry owner can request; present audits without a worker record and stores a proof that /agents/:token shows', async () => {
+    const { app, policy } = rig(async () => ({ ok: true, vraTx: 'aa'.repeat(32), vaaTx: 'cc'.repeat(32), holderAccount: owner, residence: 'DK', validToMs: null, nodeVerified: true }));
+    const before = await call(app, 'GET', '/agents/7002/owner-proof'); expect(before.json).toMatchObject({ token: '7002', registryOwner: owner, ownerProof: null });
+    const bad = await call(app, 'POST', '/agents/7002/owner-proof/request', { account: ADDR.worker }); expect(bad.status).toBe(403); expect(bad.json.error).toBe('not_owner');
+    const r = await call(app, 'POST', '/agents/7002/owner-proof/request', { account: owner }); expect(r.status).toBe(200); expect(r.json.status).toBe('ready');
+    const wrong = await call(app, 'POST', '/agents/7002/owner-proof/present', { account: ADDR.worker, request: r.json.request, requestMac: r.json.requestMac, presentation: {} }); expect(wrong.status).toBe(403);
+    const p = await call(app, 'POST', '/agents/7002/owner-proof/present', { account: owner, request: r.json.request, requestMac: r.json.requestMac, presentation: {} });
+    expect(p.status).toBe(200); expect(p.json.status).toBe('recorded');
+    expect(p.json.ownerProof).toMatchObject({ owner, vaaTx: { hash: 'cc'.repeat(32) }, vraTx: { hash: 'aa'.repeat(32) }, expired: false });
+    expect(p.json.ownerProof.bindingHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(policy.calls.filter(c => c.method === 'record_worker')).toHaveLength(0); // no worker record is written for an owner proof
+    expect((await call(app, 'GET', '/agents/7002/owner-proof')).json.ownerProof.vaaTx.hash).toBe('cc'.repeat(32));
+    expect((await call(app, 'GET', '/agents/7002')).json.ownerProof.owner).toBe(owner);
+    const replay = await call(app, 'POST', '/agents/7002/owner-proof/present', { account: owner, request: r.json.request, requestMac: r.json.requestMac, presentation: {} }); expect(replay.status).toBe(409);
+  });
+  it('shares the 3-requests-per-account-per-day limit; a refused presentation stores nothing', async () => {
+    const { app } = rig(async () => ({ ok: false, reason: 'age statement not satisfied' }));
+    const r = await call(app, 'POST', '/agents/7002/owner-proof/request', { account: owner });
+    const p = await call(app, 'POST', '/agents/7002/owner-proof/present', { account: owner, request: r.json.request, requestMac: r.json.requestMac, presentation: {} }); expect(p.status).toBe(403);
+    expect((await call(app, 'GET', '/agents/7002/owner-proof')).json.ownerProof).toBeNull();
+    for (let i = 0; i < 2; i++) expect((await call(app, 'POST', '/agents/7002/owner-proof/request', { account: owner })).status).toBe(200);
+    expect((await call(app, 'POST', '/agents/7002/owner-proof/request', { account: owner })).status).toBe(429);
+  });
+});

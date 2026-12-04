@@ -24,6 +24,14 @@ const resume = process.argv[2] === '--resume' ? JSON.parse(readFileSync(process.
 const workerAccount: string = resume ? resume.workerAccount : process.argv[2]!;
 if (!workerAccount || workerAccount.length !== 50) { console.error('usage: phone-task-driver.ts <50-char worker account> | --resume <state-file>'); process.exit(2); }
 
+/** The chain node is reached through the grpc-web relay (QHANDS_GRPC_WEB_URL from .tools/box-env.sh). Free-tier relays and the node behind them answer 502 now and then: retry with backoff. */
+async function retry<T>(what: string, f: () => Promise<T>, tries = 8): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await f(); } catch (e) {
+      if (i >= tries) throw e; const wait = Math.min(30_000, 1500 * 2 ** i); log(`${what}: ${safeErr(e).slice(0, 120)}; retry ${i}/${tries - 1} in ${Math.round(wait / 1000)}s`); await sleep(wait);
+    }
+  }
+}
 const call = async (method: 'GET' | 'POST', path: string, secret: string, body?: unknown) => {
   const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', 'x-session-secret': secret }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({})) as any; if (!r.ok) throw new Error(`${method} ${path} -> ${r.status} ${j.error ?? ''} ${j.message ?? ''}`.slice(0, 300)); return j;
@@ -42,7 +50,7 @@ try {
   if (!resume) { save({}); log(`PHONE LINK ${WEB}/p/${sid}#${secret}`); log(`state ${stateFile}`); }
 
   const token = process.env.QHANDS_AGENT_TOKEN ?? '1716';
-  const agentAccount = await roleAddress('agent'), owner = await roleAddress('owner');
+  const agentAccount = await retry('role address agent', () => roleAddress('agent')), owner = await retry('role address owner', () => roleAddress('owner'));
   const sk = accountKeyHex(IDENTITY, ROLE_CRED.agent), ok = accountKeyHex(IDENTITY, ROLE_CRED.owner);
   const http = new HandsHttp(API);
   const agent = new AgentSide(http, { ...(resume?.escrowKey ? { escrowKey: resume.escrowKey, kem: { publicKey: unhex(resume.kem.publicKey), secretKey: unhex(resume.kem.secretKey) } } : {}), agentToken: token, agentAccount, signFunding: d => signDigestHex(d, sk), control: { account: owner, sign: m => signControl(owner, m, [roleSigner('owner')]) as never, signDigest: d => signDigestHex(d, ok) } });
@@ -55,7 +63,7 @@ try {
     while (!loc) { const s = await call('GET', `/phone/sessions/${sid}`, secret); if (s.locationShared) loc = s.location; else await sleep(3000); }
     log(`location received (accuracy ${Math.round(loc!.accuracyM)} m)`);
     deadline = new Date(Date.now() + 25 * 3600_000).toISOString();
-    const r = await agent.hire({ question: 'Photograph what is in front of you with the nonce word on paper in the frame. (Wallet-worker task: photo taken on a separate phone through a capture link)', place: { lat: loc!.lat, lon: loc!.lon, label: 'Phone location shared with consent' }, radiusM: 300, wageMicro: '1000000', deadline });
+    const r = await retry('hire', () => agent.hire({ question: 'Photograph what is in front of you with the nonce word on paper in the frame. (Wallet-worker task: photo taken on a separate phone through a capture link)', place: { lat: loc!.lat, lon: loc!.lon, label: 'Phone location shared with consent' }, radiusM: 300, wageMicro: '1000000', deadline }), 4);
     id = r.task.id; log(`posted ${id} deadline ${deadline}`);
     save({ taskId: id, deadline, agentKey: (agent as any).keys.get(id), escrowKey: agent.escrowKey, kem: { publicKey: hexOf(agent.kem.publicKey), secretKey: hexOf(agent.kem.secretKey) } });
     await call('POST', `/phone/sessions/${sid}/task`, secret, { taskId: id, assignedWorker: workerAccount }); // before the agent signs post_task: nobody else can accept first

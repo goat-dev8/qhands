@@ -12,7 +12,7 @@ export default function OwnerProof() {
   const q = useQuery({ queryKey: ['owner-proof', token], retry: 0, queryFn: () => api(`/agents/${token}/owner-proof`, OwnerProofSchema) });
   const [wallet, setWallet] = useState<WalletInfo | null>(null); const [out, setOut] = useState<VerifyOutcome | null>(null); const [busy, setBusy] = useState(false); const [step, setStep] = useState('');
   useEffect(() => { void detectWallet().then(setWallet); }, []);
-  const owner = q.data?.registryOwner ?? '';
+  const owner = q.data?.registryOwner ?? ''; const num = q.data?.token ?? token;
   const go = async () => {
     setBusy(true); setOut(null);
     try {
@@ -24,7 +24,7 @@ export default function OwnerProof() {
   };
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <PageHead title={<>Prove who owns agent #{token}</>} lead={<>The owner account of an agent shows a Concordium Verify &amp; Access presentation from its own wallet. The QHands verifier checks it, anchors it on chain and binds it to this agent. Nobody learns who the owner is.</>} />
+      <PageHead title={<>Prove who owns agent #{num}</>} lead={<>The owner account of an agent shows a Concordium Verify &amp; Access presentation from its own wallet. The QHands verifier checks it, anchors it on chain and binds it to this agent. Nobody learns who the owner is.</>} />
       <Card>
         <h2 className="headline text-[21px]">Steps</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
@@ -35,7 +35,7 @@ export default function OwnerProof() {
         <div className="mt-3">
           {wallet && !wallet.present && <ErrorBox>No Concordium wallet found in this browser.</ErrorBox>}
           {wallet?.present && !wallet.supportsV1 && <ErrorBox>{wallet.reason ?? 'This wallet does not support Verify & Access V1.'}</ErrorBox>}
-          <Btn tone="primary" busy={busy} disabled={!owner || !wallet?.present || !wallet.supportsV1} onClick={() => void go()}>Prove ownership of agent #{token}</Btn>
+          <Btn tone="primary" busy={busy} disabled={!owner || !wallet?.present || !wallet.supportsV1} onClick={() => void go()}>Prove ownership of agent #{num}</Btn>
           {busy && step && <p role="status" className="mt-2 text-sm text-muted">{step}</p>}
         </div>
         {out?.status === 'recorded' && <p role="status" className="mt-3 text-sm text-ok-text"><strong>Proven.</strong> Residence {out.residence}. Audit <TxLink hash={out.vaaTx.hash} label="VAA" /> · binding <TxLink hash={out.recordTx.hash} label="binding" />.</p>}

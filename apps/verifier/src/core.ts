@@ -151,6 +151,9 @@ export class VerifierCore implements VerifierPort {
    * audit record is anchored (VAA), and the holder credential must belong to the worker account. Only then record_worker is sent,
    * with the VAA tx hash and an expiry (at most ttlDays, at most the credential's own validity).
    */
+  /** Same checks as recordFromPresentation; no worker record is written (used for the agent owner's identity proof). */
+  auditPresentation(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult> { return this.recordFromPresentation({ ...req, auditOnly: true }); }
+
   async recordFromPresentation(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult> {
     if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
     const pc = this.policy();
