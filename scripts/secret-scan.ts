@@ -18,6 +18,8 @@ const skipped: string[] = [];
 try { const ak = JSON.parse(readFileSync(resolve(REPO_ROOT, 'data/gowe/agent-keys.private.json'), 'utf8')); secrets.push({ name: 'agent-ed-sk', v: ak.ed.sk }, { name: 'agent-pq-sk', v: ak.pq.sk }); } catch { skipped.push('agent hybrid keys (no local key file)'); }
 try { const id = seedIdentitySecrets(); secrets.push({ name: 'identity-idCredSec', v: id.idCredSec }, { name: 'identity-prfKey', v: id.prfKey }, { name: 'identity-sigBlinding', v: id.sigBlinding });
   for (const n of [20, 21, 37, 180]) for (const [a, v] of Object.entries(id.attributeRandomness(n))) secrets.push({ name: `identity-attr-${n}-${a}`, v }); } catch { skipped.push('identity secrets (no local identity object)'); }
+// extra private key files kept outside the repo (e.g. rotated worker-agent keys): QHANDS_SCAN_KEY_FILES=path1:path2
+for (const f of (process.env.QHANDS_SCAN_KEY_FILES ?? '').split(':').filter(Boolean)) { try { const k = JSON.parse(readFileSync(f, 'utf8')); secrets.push({ name: 'keyfile-ed-sk', v: k.ed.sk }, { name: 'keyfile-pq-sk', v: k.pq.sk }); } catch { skipped.push('key file ' + f.split('/').pop()); } }
 const atk = resolve(REPO_ROOT, 'data/gowe/attack-escrow.private.json'); try { const a = JSON.parse(readFileSync(atk, 'utf8')); for (const [r, k] of Object.entries<any>(a.keys ?? {})) secrets.push({ name: 'attack-escrow-' + r, v: k.signingKey }); } catch { /* optional */ }
 if (env.seed) secrets.push({ name: 'seed-first-6-words', v: env.seed.split(/\s+/).slice(0, 6).join(' ') });
 const files: string[] = []; (function walk(d: string) { for (const e of readdirSync(d)) { if (e === '.git' || e === 'node_modules') continue; const p = resolve(d, e); statSync(p).isDirectory() ? walk(p) : files.push(p); } })(resolve(dir));
