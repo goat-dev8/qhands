@@ -7,9 +7,9 @@ import * as sdk from '@concordium/web-sdk';
 import { getClient, roleAddress, roleSigner, accountSignerFrom, newEdKey, signDigestHex, safeErr } from '@qhands/chain';
 import { writeFileSync } from 'node:fs';
 const API = 'https://qhands.vercel.app/api';
-const j = async (path: string, init: any = {}) => { const r = await fetch(API + path, { ...init, headers: { 'content-type': 'application/json', ...(init.headers ?? {}) }, body: init.body ? JSON.stringify(init.body) : undefined }); const t = await r.json(); if (r.status >= 300) throw new Error(`${path} ${r.status} ${JSON.stringify(t).slice(0, 300)}`); return t; };
+const j = async (path: string, init: any = {}): Promise<any> => { const r = await fetch(API + path, { ...init, headers: { 'content-type': 'application/json', ...(init.headers ?? {}) }, body: init.body ? JSON.stringify(init.body) : undefined }); const t: any = await r.json(); if (r.status >= 300) throw new Error(`${path} ${r.status} ${JSON.stringify(t).slice(0, 300)}`); return t; };
 try {
-  const worker = await roleAddress('worker'); const key = newEdKey();
+  const worker = await roleAddress('demoWorker1'); const key = newEdKey();
   const posted = await j('/demo/task', { method: 'POST', body: { lat: 30.0444, lon: 31.2357 } });
   const id = posted.taskId; console.log('task', id);
   for (let i = 0; i < 30; i++) { const t = (await j(`/tasks/${id}`)).task; if (t.policy?.taskId) break; await new Promise(r => setTimeout(r, 3000)); }
@@ -19,7 +19,7 @@ try {
   const pa = pend.find((p: any) => p.kind === 'policy_accept'); if (!pa?.walletTx) throw new Error('no walletTx offered');
   // the wallet's steps
   const signable = sdk.Transaction.fromJSONString(pa.walletTx, sdk.Transaction.signableFromJSON as never);
-  const final = await sdk.Transaction.signAndFinalize(signable as any, accountSignerFrom([roleSigner('worker')]));
+  const final = await sdk.Transaction.signAndFinalize(signable as any, accountSignerFrom([roleSigner('demoWorker1')]));
   const hash = (await getClient().sendTransaction(final as any)).toString();
   const sent = await j(`/tasks/${id}/wallet-sent`, { method: 'POST', headers: H, body: { actionId: pa.actionId, txHash: hash } });
   // the escrow-deploy co-signature with the worker's escrow key (the browser key in the web app)
