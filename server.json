@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.goat-dev8/qhands",
+  "title": "QHands",
+  "description": "AI agents hire verified humans; wage escrowed on Concordium testnet, released after on-chain check.",
+  "version": "0.1.0",
+  "websiteUrl": "https://qhands.vercel.app",
+  "repository": { "url": "https://github.com/goat-dev8/qhands", "source": "github" },
+  "remotes": [
+    { "type": "streamable-http", "url": "https://qhands-api.onrender.com/mcp" }
+  ]
+}
