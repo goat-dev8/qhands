@@ -11,8 +11,9 @@ gsap.registerPlugin(MotionPathPlugin);
 
 /**
  * The QHands story told by one looping figure, no interaction needed:
- * an agent hires a verified human, the wage is locked behind four Quorum rings (three needed),
- * the human sends a live photo, the contract decides on chain, three rings align and the wage
+ * an agent hires a verified human, the wage is locked behind the escrow's Quorum rings (4 keys / need 3 for older tasks,
+ * 5 keys / need 4 under custody v2; the shape is read from the shown task), the human sends a live photo, the contract
+ * decides on chain, the signing rings align and the wage
  * drops through the gate to the human, and the proof hash is anchored on chain.
  * Values come from a real released task: the newest one on the live API, or a recorded one.
  */
@@ -24,8 +25,9 @@ const RECORDED = {
   release: 'cb888efc2dc65032cc64d2d663086d8788859aa8c47ef74a4c4f847d36178d3c',
   anchor: '2f138f218d650fca3e5e20bf2c7ac7a539b5b3cd641ef0ec81fb5db27392a5de',
   proof: '0bd3591ec5c53c0ba537b0aebdcb17a931d16b571d19232936b1de93c7860263',
+  custody: { keys: 4, need: 3 }, // this recorded task predates custody v2: 4 keys, threshold 3
 };
-type Run = typeof RECORDED;
+type Run = Omit<typeof RECORDED, 'custody'> & { custody: { keys: number; need: number } };
 
 function useRun(): { run: Run; live: boolean } {
   const q = useQuery({
@@ -33,18 +35,18 @@ function useRun(): { run: Run; live: boolean } {
     queryFn: async () => {
       const r = await api('/tasks?limit=20', z.object({ tasks: z.array(TaskSchema) }));
       const t = r.tasks.find(t => t.status === 'released' && t.nonceWord && t.txs.fund && t.txs.release && t.txs.anchor && t.receiptHash);
-      return t ? { id: t.id, agent: t.agentToken, word: t.nonceWord!, wageMicro: t.wageMicro, fund: t.txs.fund!.hash, release: t.txs.release!.hash, anchor: t.txs.anchor!.hash, proof: t.receiptHash! } : null;
+      return t ? { id: t.id, agent: t.agentToken, word: t.nonceWord!, wageMicro: t.wageMicro, fund: t.txs.fund!.hash, release: t.txs.release!.hash, anchor: t.txs.anchor!.hash, proof: t.receiptHash!, custody: t.custody?.version === 2 ? { keys: 5, need: 4 } : { keys: 4, need: 3 } } : null;
     },
   });
   return q.data ? { run: q.data, live: true } : { run: RECORDED, live: false };
 }
 
 const W = 640, H = 660, CX = 320, CY = 318;
-const RINGS = [
-  { r: 178, who: 'agent' }, // key 0: no say in the release
-  { r: 146, who: 'worker' }, { r: 116, who: 'verifier A' }, { r: 88, who: 'verifier B' },
-] as const;
-const START = [-128, 152, -64, 214]; // ring angles at rest: notches scattered
+// one ring per escrow key; key 0 (agent) has no say in the release
+const RINGS_V1 = [{ r: 178, who: 'agent' }, { r: 146, who: 'worker' }, { r: 116, who: 'verifier A' }, { r: 88, who: 'verifier B' }];
+const RINGS_V2 = [{ r: 182, who: 'agent' }, { r: 154, who: 'worker' }, { r: 128, who: 'worker B' }, { r: 102, who: 'verifier A' }, { r: 78, who: 'verifier B' }];
+const START_V1 = [-128, 152, -64, 214], START_V2 = [-128, 152, -20, -64, 214]; // ring angles at rest: notches scattered
+const WOBBLE = [8, -16, 22, -30, 12];
 const GAP = 34; // notch width in degrees, centred at the bottom (90°)
 const rad = (d: number) => (d * Math.PI) / 180;
 const arc = (r: number) => {
@@ -115,6 +117,8 @@ function useDots(canvas: React.RefObject<HTMLCanvasElement>, pulses: React.Mutab
 
 export function HeroQuorum({ className = '' }: { className?: string }) {
   const { run, live } = useRun();
+  const v2 = run.custody.keys === 5; const RINGS = v2 ? RINGS_V2 : RINGS_V1; const START = v2 ? START_V2 : START_V1;
+  const NUM = ['zero', 'one', 'two', 'three', 'four', 'five'];
   const root = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -163,7 +167,7 @@ export function HeroQuorum({ className = '' }: { className?: string }) {
         .fromTo(q('.qr-coin-glow'), { autoAlpha: 0, scale: 0.7, svgOrigin: origin }, { autoAlpha: 1, scale: 1.15, duration: 0.35, ease: 'power2.out' }, 'lock+=0.92')
         .to(q('.qr-coin-glow'), { autoAlpha: 0.35, scale: 1, duration: 0.9 }, 'lock+=1.3')
         .fromTo(q('.qr-keys'), { autoAlpha: 0, x: -10 }, { autoAlpha: 1, x: 0, duration: 0.5 }, 'lock+=1.1')
-        .to(RINGS.map((_, i) => q(`.qr-ring-${i}`)[0]), { rotation: (i: number) => START[i] + [8, -16, 22, -30][i], duration: 2.2, ease: 'sine.inOut', svgOrigin: origin }, 'lock+=0.4')
+        .to(RINGS.map((_, i) => q(`.qr-ring-${i}`)[0]), { rotation: (i: number) => START[i] + WOBBLE[i], duration: 2.2, ease: 'sine.inOut', svgOrigin: origin }, 'lock+=0.4')
 
         .addLabel('prove', 5.0)
         .to(q('.qr-phone'), { rotation: -28, svgOrigin: '346 560', duration: 0.35, ease: 'back.out(2)' }, 'prove')
@@ -183,7 +187,7 @@ export function HeroQuorum({ className = '' }: { className?: string }) {
         .to(q('.qr-coin-glow'), { autoAlpha: 1, scale: 1.2, duration: 0.3, yoyo: true, repeat: 1 }, 'decide+=1.15')
 
         .addLabel('pay', 8.6)
-        .to([1, 2, 3].map(i => q(`.qr-ring-${i}`)[0]), { rotation: (i: number) => [360, -360, 360][i], duration: 1.1, ease: 'power3.inOut', stagger: 0.14, svgOrigin: origin }, 'pay')
+        .to(RINGS.slice(1).map((_, i) => q(`.qr-ring-${i + 1}`)[0]), { rotation: (i: number) => (i % 2 ? -360 : 360), duration: 1.1, ease: 'power3.inOut', stagger: 0.14, svgOrigin: origin }, 'pay')
         .to(q('.qr-ring-0'), { rotation: START[0] + 40, duration: 1.4, ease: 'sine.inOut', svgOrigin: origin }, 'pay')
         .to(q('.qr-live-arc'), { stroke: '#D7F25A', duration: 0.25, stagger: 0.14 }, 'pay+=0.9')
         .fromTo(q('.qr-gate-glow'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, 'pay+=1.3')
@@ -236,16 +240,16 @@ export function HeroQuorum({ className = '' }: { className?: string }) {
     const leave = () => qt.forEach(m => { m.x(0); m.y(0); });
     if (fine && box) { box.addEventListener('pointermove', move); box.addEventListener('pointerleave', leave); }
     return () => { io.disconnect(); document.removeEventListener('visibilitychange', sync); box?.removeEventListener('pointermove', move); box?.removeEventListener('pointerleave', leave); ctx.revert(); tlRef.current = null; };
-  }, [still]);
+  }, [still, v2]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const seek = (k: string) => { const tl = tlRef.current; if (!tl) return; tl.seek(k, false); if (!still) tl.play(); else { tl.seek(k === 'anchor' ? 'still' : `${k}+=1.6`, false); } setStep(STEPS.findIndex(s => s.k === k)); };
   const wage = (Number(run.wageMicro) / 1e6).toFixed(2);
   const lines = [
     <>Agent #{run.agent} calls <b className="font-mono font-medium text-ink">hire_human</b>. A verified human nearby takes the task.</>,
-    <>The wage is locked behind four keys; three must sign. <a className="qh-tx" href={`https://ccdexplorer.io/testnet/transaction/${run.fund}`} target="_blank" rel="noreferrer">fund {short(run.fund)}</a></>,
+    <>The wage is locked behind {NUM[run.custody.keys]} keys; {NUM[run.custody.need]} must sign. <a className="qh-tx" href={`https://ccdexplorer.io/testnet/transaction/${run.fund}`} target="_blank" rel="noreferrer">fund {short(run.fund)}</a></>,
     <>A live photo, with the task word <b className="font-mono font-medium text-signal">{run.word}</b> in the frame.</>,
     <>The contract decides on chain first: approved.</>,
-    <>Worker and both verifiers sign. The wage lands. <a className="qh-tx" href={`https://ccdexplorer.io/testnet/transaction/${run.release}`} target="_blank" rel="noreferrer">release {short(run.release)}</a></>,
+    <>{v2 ? 'Both worker keys and both verifiers sign.' : 'Worker and both verifiers sign.'} The wage lands. <a className="qh-tx" href={`https://ccdexplorer.io/testnet/transaction/${run.release}`} target="_blank" rel="noreferrer">release {short(run.release)}</a></>,
     <>The proof hash is anchored on chain. <a className="qh-tx" href={`https://ccdexplorer.io/testnet/transaction/${run.anchor}`} target="_blank" rel="noreferrer">anchor {short(run.anchor)}</a></>,
   ];
 
@@ -254,7 +258,7 @@ export function HeroQuorum({ className = '' }: { className?: string }) {
       <div className="relative aspect-[640/660] w-full">
         <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round" role="img"
-          aria-label={`An AI agent hires a verified human. The wage, ${wage} EUDemo, is locked behind four keys and needs three. The human sends a live photo with the word ${run.word}. The contract decides on chain, three keys sign, the wage moves to the human, and the proof hash is anchored on chain.`}>
+          aria-label={`An AI agent hires a verified human. The wage, ${wage} EUDemo, is locked behind ${NUM[run.custody.keys]} keys and needs ${NUM[run.custody.need]}. The human sends a live photo with the word ${run.word}. The contract decides on chain, ${NUM[run.custody.need]} keys sign, the wage moves to the human, and the proof hash is anchored on chain.`}>
           <defs>
             <filter id="qr-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9" /></filter>
             <filter id="qr-glow-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4" /></filter>
@@ -301,8 +305,8 @@ export function HeroQuorum({ className = '' }: { className?: string }) {
             ))}
             <g className="qr-sweep"><path d={`M${CX} ${CY} L${CX + 80} ${CY} A80 80 0 0 0 ${(CX + 80 * Math.cos(rad(-50))).toFixed(1)} ${(CY + 80 * Math.sin(rad(-50))).toFixed(1)} Z`} fill="url(#qr-sweep-g)" /></g>
             <g className="qr-keys">
-              <text x={14} y={150} className="qr-t" fontSize={24} fontWeight={600} fill="#EDE6D6">4 keys</text>
-              <text x={14} y={178} className="qr-t" fontSize={22} fill="#D7F25A">need 3</text>
+              <text x={14} y={150} className="qr-t" fontSize={24} fontWeight={600} fill="#EDE6D6">{run.custody.keys} keys</text>
+              <text x={14} y={178} className="qr-t" fontSize={22} fill="#D7F25A">need {run.custody.need}</text>
             </g>
           </g>
 
