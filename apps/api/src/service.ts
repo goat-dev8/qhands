@@ -420,9 +420,30 @@ export class Hands {
    * Wallet path: the worker's wallet signed and sent the sponsored call itself. We wait for finalization and accept it only if the chain shows
    * exactly this call: same sender, same entrypoint, same parameters, on this task's policy instance. The contract's own answer decides.
    */
-  async walletSent(id: string, secret: string | undefined, body: { actionId: string; txHash: string }) {
+  /**
+   * The wallet sent the worker's own contract call, but the page never reported it (the wallet answered late, or a retry hit "Duplicate nonce"
+   * because the sponsored transaction was already on chain). Anyone may report the hash: the transaction itself is the authorization; it is
+   * checked on chain exactly as in walletSent (sender = this task's worker account, method, parameter and contract equal the open action).
+   * Without a hash, the worker account's recent transactions are read from the public wallet-proxy to find it.
+   */
+  async walletTxFound(id: string, body: { txHash?: string }) {
+    const t = this.task(id);
+    const a = this.book.actionsForTask(id).find(x => x.state === 'open' && (x.kind === 'policy_accept' || x.kind === 'policy_submit_proof'));
+    if (!a) throw new HandsError('action_not_found', 404, 'No open wallet action for this task.');
+    let txHash = body?.txHash ? hex.length(64).parse(body.txHash) : '';
+    if (!txHash) {
+      const { call } = JSON.parse(a.paramsJson) as { call: PolicyCallParams };
+      const r = await fetch(`https://wallet-proxy.testnet.concordium.com/v1/accTransactions/${call.sender}?limit=20&order=descending`);
+      const j = await r.json().catch(() => ({})) as { transactions?: Array<{ transactionHash: string; details?: { outcome?: string; events?: string[] } }> };
+      const hit = (j.transactions ?? []).find(x => x.details?.outcome === 'success' && (x.details.events ?? []).some(e => e.includes(`function= ${call.method}`) && e.includes(`message=${call.paramHex}`)));
+      if (!hit) throw new HandsError('wallet_tx_not_found', 404, 'No matching transaction from the worker account was found on chain yet.');
+      txHash = hit.transactionHash;
+    }
+    return this.walletSent(id, undefined, { actionId: a.id, txHash }, true);
+  }
+  async walletSent(id: string, secret: string | undefined, body: { actionId: string; txHash: string }, chainIsAuth = false) {
     const b = z.object({ actionId: z.string(), txHash: hex.length(64) }).parse(body);
-    const t = this.task(id); this.requireAuth(t, 'worker', secret);
+    const t = this.task(id); if (!chainIsAuth) this.requireAuth(t, 'worker', secret);
     const a = this.book.getAction(b.actionId);
     if (!a || a.taskId !== id) throw new HandsError('action_not_found', 404, 'No such action for this task.');
     if (a.state !== 'open') throw new HandsError('action_closed', 409, `Action is ${a.state}.`);
