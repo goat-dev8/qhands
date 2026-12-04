@@ -1,0 +1,73 @@
+{
+ "at": "2026-12-04T23:34:27.838Z",
+ "label": "QHands agent 1716 bought a paid check from a separately operated registry agent (token 1476, run by another team) over x402",
+ "network": "concordium-testnet",
+ "mode": "reread",
+ "buyerToken": "1716",
+ "sellerToken": "1476",
+ "route": "/api/x402/check-payee (open route, buyer gate optional)",
+ "buyerAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+ "payee": "4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo",
+ "payeeName": "QHands",
+ "sellerRegistry": {
+  "status": "Active",
+  "ownerAccount": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB",
+  "agentWallet": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB",
+  "registryContract": "<12802,0>"
+ },
+ "resource": "/api/x402/check-payee?payee=<1716 payment wallet>&name=QHands",
+ "quote": {
+  "scheme": "exact",
+  "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+  "maxTimeoutSeconds": 300,
+  "amountMicro": "10000",
+  "asset": "CCD",
+  "payTo": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB",
+  "feePayer": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB",
+  "buyerGate": {
+   "mode": "optional",
+   "headers": [
+    "X-Buyer-Agent",
+    "X-Buyer-Mandate"
+   ],
+   "note": "Optional: present X-Buyer-Agent and X-Buyer-Mandate to be reported as a verified buyer."
+  }
+ },
+ "payToVsRegistry": {
+  "payToIsSellerOwner": true,
+  "payToIsSellerAgentWallet": true,
+  "payToIsFeePayer": true
+ },
+ "priorRunEvidence": "evidence/buy-outside-agent-2026-12-04T23-33-26-349Z.json (the run that paid; its readback parser was fixed afterwards, this file re-reads the same transaction)",
+ "tx": "837c6e49a17ceedfa576ac83330638cfb547361bd79e8c688f8160a16fa641d4",
+ "explorer": "https://ccdexplorer.io/testnet/transaction/837c6e49a17ceedfa576ac83330638cfb547361bd79e8c688f8160a16fa641d4",
+ "readback": {
+  "status": "finalized",
+  "blockHash": "1d615b6b438e7f281d7af00745e4ed64a7750e239b33e3673daac57476c0e382",
+  "type": "transfer",
+  "from": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "to": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB",
+  "amountMicro": "10000",
+  "senderPaidFeeMicro": "0",
+  "sponsor": {
+   "account": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB",
+   "feeMicro": "5617813"
+  },
+  "matches": true
+ },
+ "sellerSalesEntry": {
+  "at": "2026-12-04T23:33:25.644Z",
+  "name": "QHands",
+  "payee": "4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo",
+  "payer": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "tx_hash": "837c6e49a17ceedfa576ac83330638cfb547361bd79e8c688f8160a16fa641d4",
+  "verdict": "UNVERIFIED",
+  "gate_mode": "optional",
+  "buyer_agent": 1716,
+  "amount_micro": "10000",
+  "buyer_mandate": null,
+  "buyer_verified": false
+ },
+ "sellerSalesCount": 5,
+ "result": "paid_delivered_and_confirmed"
+}
