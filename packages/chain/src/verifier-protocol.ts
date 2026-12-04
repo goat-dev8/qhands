@@ -45,6 +45,10 @@ export interface CreateV1RequestRequest { workerAccount: string }
  */
 export interface CreateV1RequestResult { requestJson: unknown; vraTx: string; requestMac: string; expiresAtMs: number }
 export interface RecordFromPresentationRequest { workerAccount: string; requestJson: unknown; requestMac: string; presentationJson: unknown; ttlDays?: number; /** audit and anchor (VRA, VAA) but do NOT write a worker record: used for the agent owner's identity proof */ auditOnly?: boolean }
+/** Business-owner proof: the business identity's revealed legal name (Verify & Access V1, business identity providers only). No record is written. */
+export interface CreateBusinessRequestRequest { account: string; /** what the proof is for, e.g. "agent 1716 owner 3a82..." (printable ASCII) */ context: string }
+export interface AuditBusinessPresentationRequest { account: string; requestJson: unknown; requestMac: string; presentationJson: unknown }
+export interface BusinessAuditResult { vraTx: string; vaaTx: string; legalName: string; legalCountry: string | null; issuerIdp: number | null; expiresMs: number }
 export interface RecordFromPresentationResult { recordTx: string; vraTx: string; vaaTx: string; expiresMs: number; residence: string; mode: 'V1' }
 export interface AttestRequest {
   taskId: string; policyTaskId: string; kind: 'release' | 'refund'; reason: ReleaseReason | RefundReason;
@@ -69,6 +73,10 @@ export interface VerifierPort {
   recordFromPresentation?(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult>;
   /** same checks as recordFromPresentation, but no worker record is written (recordTx is empty) */
   auditPresentation?(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult>;
+  /** Optional (V1 path): an anchored request for a business identity's legal name and legal country. */
+  createBusinessRequest?(req: CreateBusinessRequestRequest): Promise<CreateV1RequestResult>;
+  /** Optional (V1 path): verifies a business presentation and anchors its audit record (VAA); writes no record. */
+  auditBusinessPresentation?(req: AuditBusinessPresentationRequest): Promise<BusinessAuditResult>;
 }
 
 export class VerifierRefusal extends Error {

@@ -179,8 +179,9 @@ export function createMcpServer(d: McpDeps) {
       const lines = [`Agent #${w.agentToken ?? ''} for ${w.taskId}`, `Badge: ${w.badge?.state} (${w.badge?.reason})`,
         `Controls: identity owner ${w.controls?.identityOwner?.account ?? '-'}; signer ${w.controls?.signer?.account ?? '-'}; payment wallet ${w.controls?.paymentWallet?.account ?? '-'}`,
         o ? `Owner proof (the registry owner proved who they are with Verify & Access V1): owner ${o.owner ?? op.registryOwner ?? '-'}; request anchor (VRA) ${o.vraTx?.hash ?? '-'}; audit anchor (VAA) ${o.vaaTx?.hash ?? '-'}; owner binding anchor (QHO1) ${o.bindingTx?.hash ?? '-'}; valid until ${o.validUntil ?? '-'}${o.expired ? ' (EXPIRED)' : ''}; explorer https://ccdexplorer.io/testnet/transaction/<hash>` : 'Owner proof: none recorded for this agent token',
+        op?.businessProof ? `Business proof (the registry owner designated a business account in its wallet; that account revealed its business identity's legal name with Verify & Access V1): legal name ${op.businessProof.legalName}${op.businessProof.legalCountry ? ' (' + op.businessProof.legalCountry + ')' : ''}; business account ${op.businessProof.businessAccount}; issuer ${op.businessProof.issuer}; VAA ${op.businessProof.vaaTx?.hash ?? '-'}; binding (QHB1) ${op.businessProof.bindingTx?.hash ?? '-'}${op.businessProof.expired ? ' (EXPIRED)' : ''}` : 'Business proof: none recorded for this agent token',
         `Authority (chain): ${w.authority ? JSON.stringify(w.authority).slice(0, 300) : 'not available'}`, `Convenience (registry MCP): ${w.convenience ? JSON.stringify(w.convenience).slice(0, 300) : 'not available'}`];
-      return text(lines.join(String.fromCharCode(10)), { taskId: a.task_id, who: w, ownerProof: o ?? null });
+      return text(lines.join(String.fromCharCode(10)), { taskId: a.task_id, who: w, ownerProof: o ?? null, businessProof: op?.businessProof ?? null });
     } catch (e) { return text(errText(e), undefined, true); }
   });
 

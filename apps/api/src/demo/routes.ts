@@ -6,6 +6,7 @@ import { HandsError } from '../errors.js';
 import type { Hands } from '../service.js';
 import type { DemoService } from './demo.js';
 import { mountPhoneRoutes } from './phone.js';
+import { mountBusinessProof } from './business-proof.js';
 import { ATTACK_CASES, runAttack, type AttackChainPort } from './attack.js';
 import type { EvidenceStore } from './evidence.js';
 
@@ -23,6 +24,7 @@ const fail = (e: unknown): never => {
 
 /** Demo (no wallet) and read-only endpoints used by the web app. None of the read-only ones spends anything. */
 export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
+  let businessProofOf: (token: string) => unknown = () => null;
   /** The worker level from LIVE contract state when a policy contract is wired: V1 = a record whose VAA is a real audit anchor; DEV_DEMO = the labelled team value. */
   const workerLevel = async (a: string): Promise<{ ok: boolean; level: string; label: string; reason?: string; record?: { vaaTx: string; expiresMs: number; residence: string; vaaExplorer: string } ; source: string }> => {
     if (h.policy) {
@@ -59,7 +61,7 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
     const token = /^\d{1,18}$/.test(raw) ? raw : tokenFromAddress(raw);
     if (!token) throw new HandsError('bad_request', 400, 'Use the decimal registry token id (for example 1716) or the badge address of a token in the registry <12802,0>.');
     const tasks = h.book.listTasks({ agentToken: token }).reverse().map(t => ({ ...h.view(t), ...(t.status === 'posted' && Date.parse(t.deadline) <= Date.now() ? { displayStatus: 'expired, never accepted (not open any more)' } : {}) }));
-    return c.json({ agentToken: token, ownerProof: ownerProofView(ownerProofRow(token)), tasks, note: 'Public view of this agent\'s task records. No counts or ratings are shown: QHands shows identity facts, not reputation. The sealed photos are readable only with the owner key file.' });
+    return c.json({ agentToken: token, ownerProof: ownerProofView(ownerProofRow(token)), businessProof: businessProofOf(token), tasks, note: 'Public view of this agent\'s task records. No counts or ratings are shown: QHands shows identity facts, not reputation. The sealed photos are readable only with the owner key file.' });
   });
   app.get('/worker/:account', async c => {
     const a = c.req.param('account');
@@ -119,7 +121,7 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
   const ownerOf = async (token: string) => { const b = await h.registry.checkBadge(token); const o = b.agent?.ownerAccount; if (!o) throw new HandsError('unknown_agent', 404, `Token ${token} is not registered in the agent registry.`); return o; };
   const ownerProofRow = (token: string) => h.book.db.prepare('SELECT * FROM owner_proofs WHERE token = ? ORDER BY at DESC LIMIT 1').get(token) as { token: string; owner: string; vra_tx: string; vaa_tx: string; expires_ms: number; binding_hash: string; bind_tx: string | null; at: string } | undefined;
   const ownerProofView = (r: ReturnType<typeof ownerProofRow>) => (r ? { token: r.token, owner: r.owner, vraTx: tx(r.vra_tx), vaaTx: tx(r.vaa_tx), bindingTx: r.bind_tx ? tx(r.bind_tx) : null, bindingHash: r.binding_hash, validUntil: new Date(r.expires_ms).toISOString(), expired: r.expires_ms <= h.now().getTime(), at: r.at, what: 'A Concordium Verify & Access V1 presentation from the owner account of this agent was checked server-side and anchored (request VRA, audit VAA). It proves a verified adult controls the owner account; it does not reveal who. The binding anchor ties that audit to this agent token.' } : null);
-  app.get('/agents/:token/owner-proof', async c => { const raw = c.req.param('token'); const token = /^\d{1,18}$/.test(raw) ? raw : tokenFromAddress(raw); if (!token) throw new HandsError('bad_request', 400, 'Use the decimal registry token id or the badge address.'); return c.json({ token, registryOwner: await ownerOf(token).catch(() => null), perAccountPerDay: V1_PER_ACCOUNT, ownerProof: ownerProofView(ownerProofRow(token)) }); });
+  app.get('/agents/:token/owner-proof', async c => { const raw = c.req.param('token'); const token = /^\d{1,18}$/.test(raw) ? raw : tokenFromAddress(raw); if (!token) throw new HandsError('bad_request', 400, 'Use the decimal registry token id or the badge address.'); return c.json({ token, registryOwner: await ownerOf(token).catch(() => null), perAccountPerDay: V1_PER_ACCOUNT, ownerProof: ownerProofView(ownerProofRow(token)), businessProof: businessProofOf(token) }); });
   app.post('/agents/:token/owner-proof/request', async c => {
     const token = tokOf(c.req.param('token'));
     const b = z.object({ account: z.string().length(50) }).parse(await c.req.json().catch(() => ({})));
@@ -144,6 +146,15 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
     h.book.db.prepare('INSERT OR REPLACE INTO owner_proofs (token, owner, vra_tx, vaa_tx, expires_ms, binding_hash, bind_tx, at) VALUES (?,?,?,?,?,?,?,?)').run(token, owner, r.vraTx, r.vaaTx, r.expiresMs, bindingHash, bindTx, h.now().toISOString());
     return c.json({ status: 'recorded', residence: r.residence, ownerProof: ownerProofView(ownerProofRow(token)) });
   });
+
+  // ---------------- business owner proof: the registry owner designates a business account; that account reveals its business identity's legal name (V&A V1)
+  const spendV1Request = (account: string) => {
+    if (v1Count(account).n >= V1_PER_ACCOUNT) throw new HandsError('rate_limited', 429, `This account already asked for ${V1_PER_ACCOUNT} verification requests today (UTC). Try again tomorrow.`);
+    if (v1Count().n >= V1_GLOBAL) throw new HandsError('rate_limited', 429, `The daily limit of ${V1_GLOBAL} verification requests is used up (resets 00:00 UTC).`);
+    h.book.db.prepare('INSERT INTO v1_requests (day, account, at) VALUES (?,?,?)').run(v1Day(), account, h.now().toISOString());
+  };
+  const biz = mountBusinessProof(app, h, { tokOf, ownerOf, spendV1Request, perAccountPerDay: V1_PER_ACCOUNT, refusal });
+  businessProofOf = biz.businessProofOf;
 
   mountPhoneRoutes(app, h, d.demo);
 

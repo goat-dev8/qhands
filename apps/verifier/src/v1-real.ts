@@ -24,6 +24,31 @@ export function credentialValidToMs(presentationJson: any): number | null {
   const t = Date.parse(presentationJson?.verifiableCredential?.[0]?.validUntil ?? '');
   return Number.isFinite(t) ? t : null;
 }
+/** Every attribute a presentation reveals: the AttributeValue statements of its first credential (tag -> value). */
+export function revealedAttributes(presentationJson: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const st of presentationJson?.verifiableCredential?.[0]?.credentialSubject?.statement ?? []) {
+    if (st?.type === 'AttributeValue' && typeof st.attributeTag === 'string' && typeof st.attributeValue === 'string') out[st.attributeTag] = st.attributeValue;
+  }
+  return out;
+}
+/** The identity provider index in the credential's issuer DID (did:ccd:testnet:idp:<n>), or null. */
+export function issuerIdpOf(presentationJson: any): number | null {
+  const m = /^did:ccd:(?:testnet|mainnet):idp:(\d+)$/.exec(String(presentationJson?.verifiableCredential?.[0]?.issuer ?? ''));
+  return m ? Number(m[1]) : null;
+}
+/** Business identity providers on testnet: "Test IDP (Business)" (index 2, a simulated business IDP) and "Global FinReg Testnet" (index 4). */
+export const BUSINESS_IDP_FALLBACK = [2, 4];
+export const isBusinessIdpName = (name: string) => /business|finreg/i.test(name);
+/**
+ * The business-owner statements: the legal name and the legal country of a business identity, revealed. Accepted issuers: the business
+ * identity providers only (a personal identity has no legal name).
+ */
+export function buildBusinessClaims(idpIndexes: number[]) {
+  return VerificationRequestV1.claimsBuilder()
+    .addAccountClaims(idpIndexes.map(i => new IdentityProviderDID('Testnet', i)), (b: any) => b.revealAttribute(sdk.AttributeKeyString.legalName).revealAttribute(sdk.AttributeKeyString.legalCountry))
+    .getClaims();
+}
 export function holderCredId(presentationJson: any): string | null {
   const did = presentationJson?.verifiableCredential?.[0]?.credentialSubject?.id ?? '';
   return /^did:ccd:(?:testnet|mainnet):cred:([0-9a-f]{96})$/.exec(did)?.[1] ?? null;
@@ -47,10 +72,13 @@ export function createRealV1Port(deps: { client?: any; sender?: () => Promise<{ 
   return {
     async createRequest(o) {
       const v = await sender();
-      const idps: number[] = []; for await (const ip of client.getIdentityProviders()) idps.push(Number((ip as any).ipIdentity));
-      const claims = buildWorkerClaims(idps.length ? idps : [0]);
-      const { type: _t, ...context } = VerificationRequestV1.createSimpleContext(Buffer.from(o.nonceHex, 'hex'), o.connectionId, 'qhands-worker-onboarding', o.contextString);
-      const request = await VerificationRequestV1.createAndAnchor(client, { sender: v.sender, signer: v.signer }, context, claims, { app: 'qhands', purpose: 'worker-onboarding' });
+      const business = o.kind === 'business';
+      const idps: number[] = [], bizIdps: number[] = [];
+      for await (const ip of client.getIdentityProviders()) { const n = Number((ip as any).ipIdentity); idps.push(n); if (isBusinessIdpName(String((ip as any).ipDescription?.name ?? ''))) bizIdps.push(n); }
+      const claims = business ? buildBusinessClaims(bizIdps.length ? bizIdps : BUSINESS_IDP_FALLBACK) : buildWorkerClaims(idps.length ? idps : [0]);
+      const purpose = business ? 'business-owner' : 'worker-onboarding';
+      const { type: _t, ...context } = VerificationRequestV1.createSimpleContext(Buffer.from(o.nonceHex, 'hex'), o.connectionId, `qhands-${purpose}`, o.contextString);
+      const request = await RequestV1.createAndAnchor(client, { sender: v.sender, signer: v.signer }, context, claims, { app: 'qhands', purpose });
       await client.waitForTransactionFinalization(request.transactionRef, 180000);
       return { requestJson: toJsonSafe(request.toJSON()), vraTx: request.transactionRef.toString() };
     },
@@ -74,7 +102,7 @@ export function createRealV1Port(deps: { client?: any; sender?: () => Promise<{ 
         const pj = toJsonSafe(presentation.toJSON());
         const credId = holderCredId(pj);
         const holder = credId ? (await client.getAccountInfo(sdk.CredentialRegistrationId.fromHexString(credId))).accountAddress.address : null;
-        return { ok: true, vraTx: request.transactionRef.toString(), vaaTx: audit.result.anchorTransactionRef.toString(), holderAccount: holder ?? '', residence: revealedResidence(pj), validToMs: credentialValidToMs(pj), nodeVerified: true };
+        return { ok: true, vraTx: request.transactionRef.toString(), vaaTx: audit.result.anchorTransactionRef.toString(), holderAccount: holder ?? '', residence: revealedResidence(pj), validToMs: credentialValidToMs(pj), nodeVerified: true, revealed: revealedAttributes(pj), issuerIdp: issuerIdpOf(pj) };
       } catch (e) { return { ok: false, reason: safeErr(e) }; }
     },
   };

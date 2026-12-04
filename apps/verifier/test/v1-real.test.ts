@@ -35,3 +35,32 @@ describe('real V1 audit (wallet presentation)', () => {
     expect(await bad.holderOf!({})).toBeNull();
   });
 });
+
+import { buildBusinessClaims, revealedAttributes, issuerIdpOf, isBusinessIdpName } from '../src/v1-real.js';
+describe('business owner request (legal name of a business identity)', () => {
+  it('asks only business identity providers to reveal legalName and legalCountry', () => {
+    const claims: any = JSON.parse(JSON.stringify(buildBusinessClaims([2, 4]), (_k, v) => (typeof v === 'bigint' ? v.toString() : v)));
+    const s = JSON.stringify(claims);
+    expect(s).toContain('legalName'); expect(s).toContain('legalCountry'); expect(s).not.toContain('dob');
+    expect(s).toMatch(/idp:2/); expect(s).toMatch(/idp:4/); expect(s).not.toMatch(/idp:0/);
+  });
+  it('recognises the testnet business providers by name', () => {
+    expect(isBusinessIdpName('Test IDP (Business)')).toBe(true); expect(isBusinessIdpName('Global FinReg Testnet')).toBe(true);
+    expect(isBusinessIdpName('Concordium testnet IP')).toBe(false); expect(isBusinessIdpName('Notabene (Staging)')).toBe(false);
+  });
+  it('reads revealed attributes and the issuer index from a presentation', () => {
+    const pj = { verifiableCredential: [{ issuer: 'did:ccd:testnet:idp:2', credentialSubject: { statement: [{ type: 'AttributeValue', attributeTag: 'legalName', attributeValue: 'QHands' }, { type: 'AttributeValue', attributeTag: 'legalCountry', attributeValue: 'DK' }, { type: 'AttributeInRange', attributeTag: 'dob' }] } }] };
+    expect(revealedAttributes(pj)).toEqual({ legalName: 'QHands', legalCountry: 'DK' });
+    expect(issuerIdpOf(pj)).toBe(2); expect(issuerIdpOf({})).toBeNull();
+  });
+  it('createRequest(kind business) builds business claims from the chain list of providers', async () => {
+    const seen: any[] = [];
+    const reqApi = { createAndAnchor: async (_c: any, _s: any, ctx: any, claims: any, info: any) => { seen.push({ ctx, claims, info }); return { transactionRef: { toString: () => 'vra' }, toJSON: () => ({}) }; } };
+    {
+      const p = createRealV1Port({ request: reqApi, client: { getIdentityProviders: async function* () { yield { ipIdentity: 0, ipDescription: { name: 'Concordium testnet IP' } }; yield { ipIdentity: 2, ipDescription: { name: 'Test IDP (Business)' } }; }, waitForTransactionFinalization: async () => ({}) }, sender: async () => ({ sender: 's', signer: 'g' }) });
+      await p.createRequest({ kind: 'business', contextString: 'qhands-business-owner|x', connectionId: '4o7cu7dRyvKkUGUXdaS6L4JvjbqrvwTshHxDxhNwLBoZs8Q8ob', nonceHex: 'ab'.repeat(32) });
+      const s = JSON.stringify(seen[0].claims, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+      expect(s).toContain('legalName'); expect(s).toMatch(/idp:2/); expect(s).not.toMatch(/idp:0/); expect(seen[0].info.purpose).toBe('business-owner');
+    }
+  });
+});

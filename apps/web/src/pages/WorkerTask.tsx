@@ -31,8 +31,8 @@ export default function WorkerTask() {
   const accept = useMutation({
     mutationFn: async () => {
       if (!account) throw new Error('Set your payout account first.');
-      const key = loadOrCreateWorkerKey();
-      const r = await api(`/tasks/${id}/accept`, z.object({ workerKey: z.string(), nonceWord: z.string(), nonceIssuedAt: z.string(), verification: z.object({ level: z.string(), label: z.string() }) }).passthrough(), { method: 'POST', body: { workerAccount: account, workerPublicKey: key.pub, workerPublicKeyB: loadOrCreateWorkerKeyB().pub } }); // custody v2: a second worker key (index 4)
+      const key = loadOrCreateWorkerKey(id);
+      const r = await api(`/tasks/${id}/accept`, z.object({ workerKey: z.string(), nonceWord: z.string(), nonceIssuedAt: z.string(), verification: z.object({ level: z.string(), label: z.string() }) }).passthrough(), { method: 'POST', body: { workerAccount: account, workerPublicKey: key.pub, workerPublicKeyB: loadOrCreateWorkerKeyB(id).pub } }); // custody v2: a second worker key (index 4)
       putCreds(id, { workerKey: r.workerKey, nonceWord: r.nonceWord, nonceIssuedAt: r.nonceIssuedAt, workerAccount: account });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['task', id] }),
@@ -43,7 +43,7 @@ export default function WorkerTask() {
   const busySign = useRef(false); const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!t || !creds || !['accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(t.status) || refusal) return;
-    const key = loadOrCreateWorkerKey(); const v2 = t.custody?.version === 2; const keyB = v2 ? loadOrCreateWorkerKeyB() : null;
+    const key = loadOrCreateWorkerKey(id, localStorage, true); const v2 = t.custody?.version === 2; const keyB = v2 ? loadOrCreateWorkerKeyB(id, localStorage, true) : null;
     const tick = async () => {
       if (busySign.current) return; busySign.current = true;
       try {
@@ -93,7 +93,7 @@ export default function WorkerTask() {
   const handOver = useMutation({
     mutationFn: async () => {
       const c = cap.data; if (!c?.phoneSession || !c.acceptTx || !creds) throw new Error('No phone session or no accept transaction yet.');
-      const key = loadOrCreateWorkerKey();
+      const key = loadOrCreateWorkerKey(id, localStorage, true);
       const digest = captureDigest(id, c.acceptTx.hash, c.sessionId); // recomputed here, never taken from the server
       return api(`/tasks/${id}/capture-grant`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { signature: signDigest(digest, key.secret) } });
     },
@@ -129,7 +129,7 @@ export default function WorkerTask() {
 
       {t.status === 'posted' && (
         <Card>
-          <p className="text-sm text-muted">Accepting creates a 4-key escrow with your key, then the agent locks the wage in it. You can leave only after the wage is locked.</p>
+          <p className="text-sm text-muted">{t.custody?.version === 2 ? <>Accepting creates a 5-key escrow (4 signatures move it) with two keys made and kept in this browser; only their public halves are sent. You pre-sign the one refund the team may make without you: the whole wage back to the hirer. Then the agent locks the wage.</> : <>Accepting creates a 4-key escrow with your key, then the agent locks the wage in it.</>} You can leave only after the wage is locked.</p>
           {!account ? <p className="mt-3"><Link className={linkBtn('ink')} to="/w/me">Set your payout account first</Link></p>
             : <><p className="mt-2 text-sm">Paid to <a className="hash underline" href={EXPLORER_ACCOUNT(account)} target="_blank" rel="noreferrer">{short(account, 8, 6)} ↗</a></p>
               <Btn tone="primary" className="mt-3 w-full" busy={accept.isPending} onClick={() => accept.mutate()}>Accept this task</Btn></>}

@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { presignedRefundMemo, signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type RecordFromPresentationRequest, type RecordFromPresentationResult, withPolicyInstance } from '@qhands/chain';
+import { presignedRefundMemo, signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type BusinessAuditResult, type RecordFromPresentationRequest, type RecordFromPresentationResult, withPolicyInstance } from '@qhands/chain';
 import { issueRequestMac, checkRequestMac, V1_REQUEST_TTL_MS } from './v1-mac.js';
 import { KeyStore } from './keystore.js';
 import type { V1Port } from './v1.js';
+/** MAC domain of business-owner requests: never valid on the worker path, and the reverse. */
+const BUSINESS_MAC_PREFIX = 'business|';
 
 /** What the verifier reads from the chain itself. It never takes balances or keys from the API's word. */
 export interface ChainView {
@@ -163,6 +165,46 @@ export class VerifierCore implements VerifierPort {
    * audit record is anchored (VAA), and the holder credential must belong to the worker account. Only then record_worker is sent,
    * with the VAA tx hash and an expiry (at most ttlDays, at most the credential's own validity).
    */
+  /**
+   * Business-owner proof (agent owner is a business): an anchored request that asks a business identity to reveal its legal name and
+   * legal country. The MAC is issued in a separate domain ("business|<account>"), so a business request can never be used on the worker
+   * path and a worker request can never be used here.
+   */
+  async createBusinessRequest(req: { account: string; context: string }): Promise<CreateV1RequestResult> {
+    if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
+    if (!/^[\x20-\x7e]{1,200}$/.test(req.context)) refuse('bad_request', 'The context must be printable ASCII, at most 200 characters.');
+    const issuedMs = this.now().getTime();
+    const r = await this.opts.v1!.createRequest({ kind: 'business', contextString: `qhands-business-owner|${req.account}|${req.context}`, connectionId: req.account, nonceHex: createHash('sha256').update('business|' + req.account + '|' + issuedMs + '|' + randomBytes(16).toString('hex')).digest('hex') });
+    const requestMac = issueRequestMac(this.store.macKey('v1-request'), BUSINESS_MAC_PREFIX + req.account, issuedMs, r.requestJson);
+    return { requestJson: r.requestJson, vraTx: r.vraTx, requestMac, expiresAtMs: issuedMs + V1_REQUEST_TTL_MS };
+  }
+
+  /** Checks a business presentation (MAC, one use, holder, node verification, VAA anchor) and returns the revealed legal name. Writes no record. */
+  async auditBusinessPresentation(req: { account: string; requestJson: unknown; requestMac: string; presentationJson: unknown }): Promise<BusinessAuditResult> {
+    if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
+    const mac = checkRequestMac(this.store.macKey('v1-request'), BUSINESS_MAC_PREFIX + req.account, req.requestJson, req.requestMac, this.now().getTime());
+    if (!mac.ok) return refuse(mac.code, mac.reason);
+    const id = (mac as { id: string }).id;
+    if (this.store.isV1Used(id) || this.inFlightV1.has(id)) refuse('request_replayed', 'This verification request was already used. Ask for a new one.');
+    this.inFlightV1.add(id);
+    try {
+      if (this.opts.v1!.holderOf) {
+        const h = await this.opts.v1!.holderOf(req.presentationJson).catch(() => null);
+        if (h && h !== req.account) return refuse('holder_mismatch', mismatchText(h, req.account));
+      }
+      const a = await this.opts.v1!.audit({ requestJson: req.requestJson, presentationJson: req.presentationJson });
+      if (!a.ok) return refuse('presentation_refused', 'The presentation was refused by the verifier-side check: ' + a.reason);
+      this.store.consumeV1(id, this.now().getTime());
+      if (a.holderAccount !== req.account) refuse('holder_mismatch', mismatchText(a.holderAccount, req.account));
+      const legalName = a.revealed?.legalName ?? '';
+      if (!legalName.trim()) refuse('no_legal_name', 'The presentation does not reveal a legal name (a business identity is needed).');
+      const now = this.now().getTime();
+      const expiresMs = Math.min(now + 90 * 86_400_000, a.validToMs ?? Number.MAX_SAFE_INTEGER);
+      if (expiresMs <= now) refuse('credential_expired', 'The credential is no longer valid.');
+      return { vraTx: a.vraTx, vaaTx: a.vaaTx, legalName, legalCountry: a.revealed?.legalCountry ?? null, issuerIdp: a.issuerIdp ?? null, expiresMs };
+    } finally { this.inFlightV1.delete(id); }
+  }
+
   /** Same checks as recordFromPresentation; no worker record is written (used for the agent owner's identity proof). */
   auditPresentation(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult> { return this.recordFromPresentation({ ...req, auditOnly: true }); }
 

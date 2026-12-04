@@ -97,7 +97,7 @@ export type VerifyOutcome =
  * The server (the QHands verifier) builds and anchors the request; the browser never builds its own claims. The request JSON and its
  * requestMac go back unchanged with the presentation, so the verifier can check it issued exactly this request for exactly this account.
  */
-export async function verifyWithConcordium(account: string, post: (path: string, body: unknown) => Promise<{ status: number; body: any }>, onStep?: (s: string) => void, injected?: any, paths: { request: string; present: string } = { request: '/worker/verification/request', present: '/worker/verification/present' }): Promise<VerifyOutcome> {
+export async function verifyWithConcordium(account: string, post: (path: string, body: unknown) => Promise<{ status: number; body: any }>, onStep?: (s: string) => void, injected?: any, paths: { request: string; present: string } = { request: '/worker/verification/request', present: '/worker/verification/present' }, presentStep = 'Verifying your presentation and writing your worker record (about a minute)…'): Promise<VerifyOutcome> {
   const w = injected ? { present: true, supportsV1: typeof injected.requestVerifiablePresentationV1 === 'function', reason: undefined as string | undefined } : await detectWallet();
   if (!w.present || !w.supportsV1) return { status: 'error', message: w.reason ?? 'Wallet not available.' };
   onStep?.('Checking that your wallet has this site connected…');
@@ -114,9 +114,9 @@ export async function verifyWithConcordium(account: string, post: (path: string,
   let presentation: unknown;
   try { presentation = await withWalletRetry(account, provider, () => provider.requestVerifiablePresentationV1(request)); }
   catch (e) { return { status: 'refused', code: 'wallet_declined', message: 'The wallet did not create a presentation: ' + String((e as Error)?.message ?? e), vraTx: req.body.vraTx }; }
-  onStep?.('Verifying your presentation and writing your worker record (about a minute)…');
+  onStep?.(presentStep);
   const sent = await post(paths.present, { account, request: req.body.request, requestMac: req.body.requestMac, presentation: JSON.parse(JSON.stringify(presentation, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))) });
-  if (sent.status === 200 && sent.body?.status === 'recorded') return { status: 'recorded', residence: sent.body.residence, expiresMs: sent.body.expiresMs, vraTx: sent.body.vraTx ?? sent.body.ownerProof?.vraTx, vaaTx: sent.body.vaaTx ?? sent.body.ownerProof?.vaaTx, recordTx: sent.body.recordTx ?? sent.body.ownerProof?.bindingTx ?? sent.body.vaaTx };
+  if (sent.status === 200 && sent.body?.status === 'recorded') return { status: 'recorded', residence: sent.body.residence ?? sent.body.legalName, expiresMs: sent.body.expiresMs, vraTx: sent.body.vraTx ?? sent.body.ownerProof?.vraTx, vaaTx: sent.body.vaaTx ?? sent.body.ownerProof?.vaaTx, recordTx: sent.body.recordTx ?? sent.body.ownerProof?.bindingTx ?? sent.body.businessProof?.bindingTx ?? sent.body.vaaTx };
   if (sent.body?.refused) return { status: 'refused', code: String(sent.body.error), message: String(sent.body.message), vraTx: req.body.vraTx };
   return { status: 'error', message: String(sent.body?.message ?? `HTTP ${sent.status}`) };
 }
@@ -131,6 +131,12 @@ export async function sendSponsoredWithWallet(account: string, txJson: string, p
   const { Transaction } = await import('@concordium/web-sdk');
   const signable = Transaction.fromJSONString(txJson, Transaction.signableFromJSON as never);
   return withWalletRetry(account, ens.provider, () => ens.provider.sendSponsoredTransaction(account, signable));
+}
+/** Signs a plain-text message with the account's keys in the Concordium Browser Wallet (signMessage). Returns the account signature map. */
+export async function signMessageWithWallet(account: string, message: string, provider?: any): Promise<Record<string, Record<string, string>>> {
+  const ens = await ensureWalletForAccount(account, provider);
+  if (!ens.ok) throw new Error(ens.message);
+  return withWalletRetry(account, ens.provider, () => ens.provider.signMessage(account, message));
 }
 export async function walletPresent(): Promise<boolean> {
   try { const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers'); await detectConcordiumProvider(1500); return true; } catch { return false; }

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { api } from '../lib/api';
 import { short } from '../lib/format';
 import { Card, Tag, TxLink } from './ui';
+import { BusinessProofBlock } from './BusinessProofCard';
 
 const Tx = z.object({ hash: z.string(), explorer: z.string() });
 export const OwnerProofSchema = z.object({
@@ -28,6 +29,7 @@ export function OwnerProofCard({ token, compact }: { token: string; compact?: bo
         </div>
       )}
       <p className="mt-2 text-sm"><Link className="underline" to={`/agents/${token}/owner`}>Prove ownership with the owner wallet →</Link></p>
+      <BusinessProofBlock token={token} compact={compact} />
     </Card>
   );
 }
