@@ -18,5 +18,16 @@ const signingKey = envKey ?? accountKeyHex(IDENTITY, cred);
 void seedKeySigner;
 const http = new HandsHttp(url);
 const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, signingKey) });
-const { server } = createMcpServer({ agent, http });
+// Optional: agent-to-agent hiring over x402 (hire_agent) and owner consent above a cap. Developer machines only: they need the owner and funding keys derived from the gowe seed.
+let extra: Partial<Parameters<typeof createMcpServer>[0]> = {};
+if (process.env.HANDS_ENABLE_A2A === '1') {
+  const { roleAddress, roleSigner, ConsentLedger, REPO_ROOT } = await import('@qhands/chain');
+  const { resolve } = await import('node:path');
+  const owner = await roleAddress('owner');
+  extra = {
+    a2a: { payer: { token, fundingAccount: account, fundingSigners: [roleSigner('agent')], ownerAccount: owner, control: { scheme: 'concordium-account', account: owner, signers: [roleSigner('owner')] } } },
+    consent: { ownerAccount: owner, ledger: new ConsentLedger(resolve(REPO_ROOT, 'data/gowe/consent-ledger.json')) },
+  };
+}
+const { server } = createMcpServer({ agent, http, ...extra });
 await server.connect(new StdioServerTransport());

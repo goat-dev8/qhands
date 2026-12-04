@@ -45,7 +45,7 @@ export class FakePolicy implements PolicyPort, PolicyClient {
       const allowed = this.controllers.get(String(d.agentToken));
       if (allowed && !allowed.has(sender)) return R('NotAgentController');
       const id = String(this.next++);
-      this.tasks.set(id, { agentToken: String(d.agentToken), agentAccount: sender, poster: sender, escrow: String(d.escrow), wage: String(d.wage), deadlineMs: Number(d.deadlineMs), country: String(d.country), worker: null, status: 'Posted', proofHash: null, blind: false });
+      this.tasks.set(id, { agentToken: String(d.agentToken), agentAccount: sender, poster: sender, escrow: String(d.escrow), wage: String(d.wage), deadlineMs: Number(d.deadlineMs), country: String(d.country), worker: null, status: 'Posted', proofHash: null, blind: false, workerToken: null });
       const ev = Buffer.alloc(9); ev[0] = 3; ev.writeBigUInt64LE(BigInt(id), 1);
       return ok([ev.toString('hex')]);
     }

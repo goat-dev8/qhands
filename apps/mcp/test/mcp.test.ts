@@ -123,3 +123,39 @@ describe('MCP over streamable HTTP', () => {
     await client.close(); await s2.close();
   });
 });
+
+describe('MCP consent above a cap and hire_agent', () => {
+  it('hire_human above the cap returns consent_required with the exact question; at the cap the agent acts alone', async () => {
+    const t = await rig();
+    const { ConsentLedger, consentAnchorHex, questionHashHex } = await import('@qhands/chain');
+    const owner = '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A'; const ledger = new ConsentLedger(); let anchorData = '';
+    const { server } = createMcpServer({ agent: t.agent, http: t.http, pollMs: 40, consent: { ownerAccount: owner, ledger, capMicro: 1_000_000n, verify: async o => { const want = consentAnchorHex(questionHashHex(o.question)); anchorData = want; return o.txHash === 'ab'.repeat(32) ? { ok: true, questionHash: want, sender: owner, blockTimeMs: null } : { ok: false, code: 'not_found', reason: 'no anchor' }; } } });
+    const [a, b] = InMemoryTransport.createLinkedPair(); const c = new Client({ name: 'x', version: '1' }); await Promise.all([server.connect(a), c.connect(b)]);
+    const r: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2 } });
+    expect(txt(r)).toMatch(/consent_required/); expect(r.structuredContent.consent_required).toBe(true); expect(r.structuredContent.question).toMatchObject({ kind: 'hire_human', wageMicro: '2000000', agentToken: '7002' });
+    expect(r.structuredContent.anchorDataHex.startsWith('51484331')).toBe(true); expect(t.chain).toBeDefined();
+    const bad: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2, deadline_iso: r.structuredContent.deadline_iso, consent_tx: 'cd'.repeat(32) } });
+    expect(bad.isError).toBe(true); expect(txt(bad)).toMatch(/consent refused/);
+    const atCap: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 1 } });
+    expect(atCap.isError, txt(atCap)).toBeFalsy(); expect(atCap.structuredContent.taskId).toBeTruthy();
+    const ok: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2, deadline_iso: r.structuredContent.deadline_iso, consent_tx: 'ab'.repeat(32) } });
+    expect(ok.isError, txt(ok)).toBeFalsy(); expect(anchorData.length).toBe(72);
+    await c.close(); await t.stop();
+  });
+  it('hire_agent is offered only when a2a is configured, and relays consent_required and refusals', async () => {
+    const t = await rig(); expect((await t.client.listTools()).tools.map(x => x.name)).not.toContain('hire_agent');
+    const outcomes: any[] = [
+      { status: 'consent_required', question: { v: 1, kind: 'hire_agent', deadline: '2026-12-05T10:00:00.000Z' }, questionHash: 'h', anchorDataHex: '51484331aa', capMicro: '1000000', howTo: 'owner anchors' },
+      { status: 'refused', stage: 'worker_badge', code: 'badge_invalid', reason: 'card hash differs' },
+      { status: 'refused', stage: 'worker_badge', code: 'registry_unknown', reason: '429', retry: true },
+    ];
+    const { server } = createMcpServer({ agent: t.agent, http: t.http, a2a: { payer: {} as never, hire: async () => outcomes.shift() } });
+    const [a, b] = InMemoryTransport.createLinkedPair(); const c = new Client({ name: 'x', version: '1' }); await Promise.all([server.connect(a), c.connect(b)]);
+    expect((await c.listTools()).tools.map(x => x.name)).toContain('hire_agent');
+    const call = (): Promise<any> => c.callTool({ name: 'hire_agent', arguments: { endpoint: 'http://w.test', worker_token: '1722', document_url: 'https://example.org/d', expected_sha256: 'a'.repeat(64), max_price_eudemo: 3 } });
+    const r1 = await call(); expect(r1.structuredContent.consent_required).toBe(true); expect(txt(r1)).toMatch(/consent_required/);
+    const r2 = await call(); expect(r2.isError).toBe(true); expect(txt(r2)).toMatch(/badge_invalid/); expect(txt(r2)).toMatch(/Nothing moved/);
+    const r3 = await call(); expect(txt(r3)).toMatch(/not a verdict/);
+    await c.close(); await t.stop();
+  });
+});

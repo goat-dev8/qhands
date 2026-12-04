@@ -39,11 +39,16 @@ const REVEAL_TOO_EARLY: i32 = -24;
 const NO_COMMIT: i32 = -25;
 const BAD_REVEAL: i32 = -26;
 const ALREADY_REVEALED: i32 = -27;
+const SELF_DEALING_TOKEN: i32 = -28;
+const SELF_DEALING_OWNER: i32 = -29;
 
 const TOKEN_OK: u64 = 7001; // owner = agent_owner, wallet = agent_wallet, Active
 const TOKEN_REVOKED: u64 = 1500;
 const TOKEN_OTHER: u64 = 1600; // owned by someone else, no wallet
 const TOKEN_UNKNOWN: u64 = 9999;
+const TOKEN_WORKER_AGENT: u64 = 7002; // owner = worker_owner, wallet = worker_wallet, Active
+const TOKEN_SAME_OWNER: u64 = 7003; // a second token of the SAME owner as TOKEN_OK
+const TOKEN_WORKER_WALLET_IS_POSTER: u64 = 7004; // other owner, but its agent wallet is the poster's owner
 
 fn acc(b: u8) -> AccountAddress {
     AccountAddress([b; 32])
@@ -59,6 +64,8 @@ fn escrow() -> AccountAddress { acc(8) }
 fn stranger() -> AccountAddress { acc(9) }
 fn other_owner() -> AccountAddress { acc(10) }
 fn deployer() -> AccountAddress { acc(11) }
+fn worker_owner() -> AccountAddress { acc(12) }
+fn worker_wallet() -> AccountAddress { acc(13) }
 
 fn energy() -> Energy { Energy::from(300_000) }
 fn ts(ms: u64) -> Timestamp { Timestamp::from_timestamp_millis(ms) }
@@ -145,7 +152,7 @@ fn sha(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
 impl Env {
     fn new() -> Self {
         let mut chain = Chain::new_with_time(SlotTime::from_timestamp_millis(T0));
-        for a in [admin(), verifier(), agent_owner(), agent_wallet(), w1(), w2(), w3(), escrow(), stranger(), other_owner(), deployer()] {
+        for a in [admin(), verifier(), agent_owner(), agent_wallet(), w1(), w2(), w3(), escrow(), stranger(), other_owner(), deployer(), worker_owner(), worker_wallet()] {
             chain.create_account(Account::new(a, Amount::from_ccd(100_000)));
         }
         let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
@@ -164,6 +171,9 @@ impl Env {
             (TOKEN_OK, agent_owner(), Some(agent_wallet()), 0u8),
             (TOKEN_REVOKED, agent_owner(), None, 1u8),
             (TOKEN_OTHER, other_owner(), None, 0u8),
+            (TOKEN_WORKER_AGENT, worker_owner(), Some(worker_wallet()), 0u8),
+            (TOKEN_SAME_OWNER, agent_owner(), None, 0u8),
+            (TOKEN_WORKER_WALLET_IS_POSTER, worker_owner(), Some(agent_owner()), 0u8),
         ] {
             chain
                 .contract_update(Signer::with_one_key(), deployer(), Address::Account(deployer()), energy(), UpdateContractPayload {
@@ -335,6 +345,7 @@ fn reject_codes_match_declaration_order() {
         (Error::AlreadyCommitted, ALREADY_COMMITTED), (Error::BlindFull, BLIND_FULL),
         (Error::RevealTooEarly, REVEAL_TOO_EARLY), (Error::NoCommit, NO_COMMIT),
         (Error::BadReveal, BAD_REVEAL), (Error::AlreadyRevealed, ALREADY_REVEALED),
+        (Error::SelfDealingToken, SELF_DEALING_TOKEN), (Error::SelfDealingOwner, SELF_DEALING_OWNER),
     ];
     for (err, code) in pairs {
         let name = format!("{err:?}");
@@ -414,7 +425,9 @@ fn every_entrypoint_rejects_attached_ccd_and_balance_stays_zero() {
     let rf = AttestRefundParam { task_id: id, dispute_for_agent: true };
     let bc = BlindCommitParam { task_id: id, commit: [1; 32] };
     let br = BlindRevealParam { task_id: id, answer_hash: [1; 32], salt: [1; 32] };
+    let aa = AcceptAsAgentParam { task_id: id, worker_token: TOKEN_WORKER_AGENT };
     let calls: Vec<(&str, AccountAddress, Vec<u8>)> = vec![
+        ("accept_as_agent", worker_owner(), to_bytes(&aa)),
         ("set_paused", admin(), to_bytes(&true)),
         ("set_verifier", admin(), to_bytes(&stranger())),
         ("record_worker", verifier(), to_bytes(&rec)),
@@ -890,4 +903,118 @@ fn blind_does_not_change_task_payment_status() {
     ok(commit(&mut e, w1(), id, c1));
     assert_eq!(e.task(id).status, Status::Posted);
     assert_eq!(e.balance(), 0);
+}
+
+// ================================================================ accept_as_agent (A2A)
+
+fn accept_agent(e: &mut Env, who: AccountAddress, id: u64, token: u64) -> Result<ContractInvokeSuccess, ContractInvokeError> {
+    e.call(who, "accept_as_agent", &AcceptAsAgentParam { task_id: id, worker_token: token })
+}
+
+#[test]
+fn a2a_accept_by_token_owner_and_by_agent_wallet() {
+    for who in [worker_owner(), worker_wallet()] {
+        let mut e = Env::new();
+        let id = e.post();
+        let r = ok(accept_agent(&mut e, who, id, TOKEN_WORKER_AGENT));
+        assert_eq!(
+            Env::events(&r),
+            vec![Event::TaskAcceptedByAgent { task_id: id, worker: who, worker_token: TOKEN_WORKER_AGENT, poster_token: TOKEN_OK }]
+        );
+        let t = e.task(id);
+        assert_eq!(t.status, Status::Accepted);
+        assert_eq!(t.worker, Some(who));
+        assert_eq!(t.worker_token, Some(TOKEN_WORKER_AGENT));
+        assert_eq!(e.balance(), 0);
+    }
+}
+
+#[test]
+fn a2a_full_path_agent_worker_proof_and_release_needs_no_human_record() {
+    let mut e = Env::new();
+    let id = e.post();
+    ok(accept_agent(&mut e, worker_owner(), id, TOKEN_WORKER_AGENT));
+    ok(e.proof(worker_owner(), id));
+    // the human worker path is untouched: the agent worker has no V1 record and none is needed
+    assert!(e.view::<WorkerRecord, _>("view_worker", &worker_owner()).is_err());
+    let r = ok(e.release(id));
+    assert_eq!(Env::events(&r), vec![Event::Released { task_id: id, worker: worker_owner() }]);
+    assert_eq!(e.task(id).status, Status::Released);
+}
+
+#[test]
+fn a2a_release_rechecks_worker_token_is_still_active() {
+    let mut e = Env::new();
+    let id = e.post();
+    ok(accept_agent(&mut e, worker_owner(), id, TOKEN_WORKER_AGENT));
+    ok(e.proof(worker_owner(), id));
+    e.set_agent(TOKEN_WORKER_AGENT, worker_owner(), Some(worker_wallet()), 1); // revoked
+    assert_reject(e.release(id), AGENT_NOT_ACTIVE);
+    assert_eq!(e.task(id).status, Status::ProofSubmitted);
+}
+
+#[test]
+fn a2a_self_dealing_by_token() {
+    let mut e = Env::new();
+    let id = e.post();
+    // the posting agent's own token, even from its own owner
+    assert_reject(accept_agent(&mut e, agent_owner(), id, TOKEN_OK), SELF_DEALING_TOKEN);
+    assert_reject(accept_agent(&mut e, agent_wallet(), id, TOKEN_OK), SELF_DEALING_TOKEN);
+    assert_eq!(e.task(id).status, Status::Posted);
+}
+
+#[test]
+fn a2a_self_dealing_by_owner_account() {
+    let mut e = Env::new();
+    let id = e.post();
+    // another token, but owned by the same owner account as the posting token
+    assert_reject(accept_agent(&mut e, agent_owner(), id, TOKEN_SAME_OWNER), SELF_DEALING_OWNER);
+    // a token of another owner whose agent wallet is the poster's owner
+    assert_reject(accept_agent(&mut e, worker_owner(), id, TOKEN_WORKER_WALLET_IS_POSTER), SELF_DEALING_OWNER);
+    // the poster's agent wallet cannot take its own task with a token it controls either
+    e.set_agent(TOKEN_OTHER, agent_wallet(), None, 0);
+    assert_reject(accept_agent(&mut e, agent_wallet(), id, TOKEN_OTHER), SELF_DEALING_OWNER);
+    // ownership of the posting token moved to the worker's owner after posting: the check reads it now
+    e.set_agent(TOKEN_OK, worker_owner(), None, 0);
+    assert_reject(accept_agent(&mut e, worker_owner(), id, TOKEN_WORKER_AGENT), SELF_DEALING_OWNER);
+    assert_eq!(e.task(id).status, Status::Posted);
+}
+
+#[test]
+fn a2a_token_and_controller_checks() {
+    let mut e = Env::new();
+    let id = e.post();
+    assert_reject(accept_agent(&mut e, worker_owner(), id, TOKEN_UNKNOWN), AGENT_NOT_FOUND);
+    assert_reject(accept_agent(&mut e, worker_owner(), id, TOKEN_REVOKED), AGENT_NOT_ACTIVE);
+    assert_reject(accept_agent(&mut e, stranger(), id, TOKEN_WORKER_AGENT), NOT_AGENT_CONTROLLER);
+    assert_reject(accept_agent(&mut e, worker_owner(), id, 0), INVALID_PARAM);
+    assert_eq!(e.task(id).status, Status::Posted);
+}
+
+#[test]
+fn a2a_status_deadline_unknown_task_contract_sender_and_registry_down() {
+    let mut e = Env::new();
+    let id = e.post();
+    assert_reject(accept_agent(&mut e, worker_owner(), 999, TOKEN_WORKER_AGENT), TASK_NOT_FOUND);
+    // registry unreachable: fail closed
+    e.registry_call("set_broken", &true);
+    assert_reject(accept_agent(&mut e, worker_owner(), id, TOKEN_WORKER_AGENT), REGISTRY_CALL_FAILED);
+    e.registry_call("set_broken", &false);
+    ok(accept_agent(&mut e, worker_owner(), id, TOKEN_WORKER_AGENT));
+    // second take
+    assert_reject(accept_agent(&mut e, worker_owner(), id, TOKEN_WORKER_AGENT), BAD_STATUS);
+    // deadline
+    let id2 = e.post();
+    e.tick(3 * HOUR);
+    assert_reject(accept_agent(&mut e, worker_owner(), id2, TOKEN_WORKER_AGENT), PAST_DEADLINE);
+}
+
+#[test]
+fn a2a_human_accept_is_unchanged_and_blocks_agent_take() {
+    let mut e = Env::new();
+    ok(e.record(w1(), DAY, b"DE"));
+    let id = e.post();
+    ok(e.accept(w1(), id));
+    assert_eq!(e.task(id).worker_token, None);
+    assert_reject(accept_agent(&mut e, worker_owner(), id, TOKEN_WORKER_AGENT), BAD_STATUS);
 }

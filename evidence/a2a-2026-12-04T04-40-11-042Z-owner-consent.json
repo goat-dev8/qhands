@@ -1,0 +1,57 @@
+{
+ "network": "concordium-testnet",
+ "kind": "owner-consent",
+ "at": "2026-12-04T04:40:11.042Z",
+ "label": "TEAM agents on both sides",
+ "capMicro": "100000",
+ "priceMicro": "150000",
+ "question": {
+  "v": 1,
+  "kind": "hire_agent",
+  "agentToken": "1716",
+  "task": "verify-document-hash https://gist.githubusercontent.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b/raw/904ed4240a7f8c1c828838cc10c541ea9bb4a325/qhands-worker-agent-card.json 4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+  "wageMicro": "150000",
+  "worker": "agent:1722:3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+  "deadline": "2026-12-04T05:09:55.436Z"
+ },
+ "questionHash": "9b16333956cdc1ea76b442abb4aa2ec03b428d70df308cea459fd5a597069964",
+ "anchorDataHex": "514843319b16333956cdc1ea76b442abb4aa2ec03b428d70df308cea459fd5a597069964",
+ "step1": "consent_required",
+ "step3": {
+  "status": "paid",
+  "tx": "a1617beb88ff94ea01643d0e19d9dc404f96d989dd1497e13bf59ad2c190b40c",
+  "attestationOk": true,
+  "result": {
+   "task": "verify-document-hash",
+   "url": "https://gist.githubusercontent.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b/raw/904ed4240a7f8c1c828838cc10c541ea9bb4a325/qhands-worker-agent-card.json",
+   "expectedSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+   "actualSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+   "match": true,
+   "bytes": 2032,
+   "payerToken": "1716",
+   "workerToken": "1722",
+   "at": "2026-12-04T04:40:04.555Z"
+  }
+ },
+ "step4": {
+  "status": "refused",
+  "code": "consent_replayed",
+  "reason": "this consent anchor was already used for a hire"
+ },
+ "txs": [
+  {
+   "label": "owner consent anchor QHC1 (RegisterData from the owner account)",
+   "hash": "264b335c963c768eb62d8766c01d96b27e86393919f19444b1f95da5040e3993",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/264b335c963c768eb62d8766c01d96b27e86393919f19444b1f95da5040e3993",
+   "ok": true,
+   "sponsorCostMicroCcd": "5267914",
+   "costMicroCcd": "0"
+  },
+  {
+   "label": "x402 settlement above the cap (0.15 EUDemo), after consent",
+   "hash": "a1617beb88ff94ea01643d0e19d9dc404f96d989dd1497e13bf59ad2c190b40c",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/a1617beb88ff94ea01643d0e19d9dc404f96d989dd1497e13bf59ad2c190b40c",
+   "ok": true
+  }
+ ]
+}

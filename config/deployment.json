@@ -15,6 +15,16 @@
       "label": "register_agent",
       "hash": "e7497b5c71c8eab47bd94a3f3f87214ef1b470e802e6cbb4b64b004fd07c1c17",
       "costMicroCcd": "19855056"
+    },
+    {
+      "label": "register_worker_agent",
+      "hash": "9aa72656bbc5415d4f52db72686b5d52796b80c19897da6041cb99eca4ce68e0",
+      "costMicroCcd": "19727354"
+    },
+    {
+      "label": "set_worker_agent_uri",
+      "hash": "62b91f603e1e8132cf5efcbfbc5deb4cc6d950d3eb248fad39dcd249fef7e75c",
+      "costMicroCcd": "19211497"
     }
   ],
   "module": {
@@ -31,5 +41,38 @@
     "verifier": "3xPJi8JnQDEkVmQQSeCQvU7fMypTeYN24hvHVuxZLe44JQjDXP",
     "registry": "<12802,0>"
   },
-  "agentToken": "1716"
+  "agentToken": "1716",
+  "workerAgentToken": "1722",
+  "a2a": {
+    "previousInstance": {
+      "index": "13225",
+      "subindex": "0",
+      "note": "M1/M2 instance without accept_as_agent; kept as is"
+    },
+    "txs": [
+      {
+        "label": "deploy_module_a2a",
+        "hash": "400a0bff5491930daf3605c8a4e9063dbc436c0c674390c0a5139d2f93bf7fcc",
+        "costMicroCcd": "613994105"
+      },
+      {
+        "label": "init_qhands_policy_a2a",
+        "hash": "2b11408b0a38820c8026ed3419d8a4db4c641bf53e60d91b673dd5ab5e805d3e",
+        "costMicroCcd": "9493425"
+      }
+    ],
+    "module": {
+      "ref": "34af90156c9b78518098db24059901ca607ca4ded121268a1665c16b9517ca59",
+      "sizeBytes": 66941
+    },
+    "contract": {
+      "index": "13232",
+      "subindex": "0"
+    },
+    "roles": {
+      "admin": "4pppXVxaT5MKZbMMMrr8gM3aNQBBnXpVRhirL3paxoftqyFiJv",
+      "verifier": "3xPJi8JnQDEkVmQQSeCQvU7fMypTeYN24hvHVuxZLe44JQjDXP",
+      "registry": "<12802,0>"
+    }
+  }
 }

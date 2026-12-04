@@ -20,3 +20,5 @@ export * from './identity.js';
 export * from './sql.js';
 export * from './state-sync.js';
 export * from './registry-mcp.js';
+export * from './cis8.js';
+export * from './consent.js';

@@ -1,0 +1,60 @@
+{
+ "network": "concordium-testnet",
+ "kind": "policy-accept-as-agent",
+ "at": "2026-12-04T04:18:58.606Z",
+ "label": "TEAM agents on both sides (not a third-party run)",
+ "policy": "<13232,0>",
+ "posterToken": "1716",
+ "workerToken": "1722",
+ "taskId": "1",
+ "txs": [
+  {
+   "label": "post_task (token 1716)",
+   "hash": "8b8ad2952ef237d889849f632f904e15815272a25816f6bf0c5bcc54a9fedbe1",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/8b8ad2952ef237d889849f632f904e15815272a25816f6bf0c5bcc54a9fedbe1",
+   "ok": true,
+   "reject": null,
+   "costMicroCcd": "0",
+   "sponsorCostMicroCcd": "16249482"
+  },
+  {
+   "label": "accept_as_agent by the POSTING token (self-dealing, expected refusal)",
+   "hash": "9b76f14cb71e70daa1eadca2dbfc3844b6c9b3b90fb421b1bba08d7c6979e2c3",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/9b76f14cb71e70daa1eadca2dbfc3844b6c9b3b90fb421b1bba08d7c6979e2c3",
+   "ok": false,
+   "reject": "SelfDealingToken",
+   "costMicroCcd": "0",
+   "sponsorCostMicroCcd": "6622933"
+  },
+  {
+   "label": "accept_as_agent by the worker agent (token 1722)",
+   "hash": "9b4eca8d838dbb2bb6c1b7a77320d7d276372c75f5ca1375945d09e2b3d93c80",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/9b4eca8d838dbb2bb6c1b7a77320d7d276372c75f5ca1375945d09e2b3d93c80",
+   "ok": true,
+   "reject": null,
+   "costMicroCcd": "0",
+   "sponsorCostMicroCcd": "21466289"
+  }
+ ],
+ "taskReadback": {
+  "ok": true,
+  "value": {
+   "agentToken": "1716",
+   "agentAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "escrow": "3fy4XnqcpVKWmWDjE2bgyDEuhXRWnDmbAvStpkUXXdtfBcoY72",
+   "wage": "100000",
+   "deadlineMs": 1796365121102,
+   "country": "00",
+   "worker": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+   "status": "Accepted",
+   "proofHash": null,
+   "blind": false,
+   "workerToken": "1722"
+  }
+ },
+ "badges": {
+  "poster": "valid",
+  "worker": "valid"
+ },
+ "totalFeeMicroCcd": "44338704"
+}

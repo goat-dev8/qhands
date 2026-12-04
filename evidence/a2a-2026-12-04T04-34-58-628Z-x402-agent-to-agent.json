@@ -1,0 +1,106 @@
+{
+ "network": "concordium-testnet",
+ "kind": "x402-agent-to-agent",
+ "at": "2026-12-04T04:34:58.628Z",
+ "label": "TEAM agents on both sides (token 1716 pays token 1722), not a third-party run",
+ "payerToken": "1716",
+ "workerToken": "1722",
+ "identityScheme": "concordium-account",
+ "facilitatorSponsor": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE",
+ "result": {
+  "status": "paid",
+  "worker": {
+   "token": "1722",
+   "badge": {
+    "token": "1722",
+    "agent": {
+     "tokenId": "1722",
+     "ownerAccount": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+     "status": "Active",
+     "agentUri": "https://gist.githubusercontent.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b/raw/904ed4240a7f8c1c828838cc10c541ea9bb4a325/qhands-worker-agent-card.json",
+     "agentWallet": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+     "metadataHashHex": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+     "registeredAt": "2026-12-04T04:10:58.605+00:00",
+     "revokedAt": null
+    },
+    "cardSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+    "card": {
+     "name": "QHands reference worker-agent (TEAM)",
+     "description": "Reference worker-agent of the QHands project: sells one instant digital task (verify a document hash) behind an HTTP 402 endpoint. Before it accepts a payment it checks the payer agent's Concordium badge and hybrid post-quantum signature. Operated by the QHands team, not a third "
+    },
+    "pqKeyHash": "d865024dbcc1a49363ce58de8e024f4379cc0eadf46f7cf164a32db4e6897b7e",
+    "state": "valid",
+    "reason": "registered, active, card hash matches chain, badge block names this token and owner",
+    "checks": {
+     "registered": true,
+     "active": true,
+     "cardServed": true,
+     "hashMatchesChain": true,
+     "badgeBlockNamesToken": true,
+     "ownerMatches": true
+    }
+   },
+   "cardSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+   "cardPayTo": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+   "ownerAccount": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+   "pqKeyHashOnChain": "d865024dbcc1a49363ce58de8e024f4379cc0eadf46f7cf164a32db4e6897b7e"
+  },
+  "payment": {
+   "tx": "b2f81c06f3d78afbdb3e0588bf13ed1500954c03ff0c507f5f24f9fb5589c848",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/b2f81c06f3d78afbdb3e0588bf13ed1500954c03ff0c507f5f24f9fb5589c848",
+   "payer": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+   "payTo": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+   "amountMicro": "100000",
+   "asset": "EUDemo",
+   "readback": {
+    "ok": true,
+    "type": "tokenUpdate",
+    "rejectReason": null,
+    "transfers": [
+     {
+      "from": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+      "to": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+      "amountMicro": "100000",
+      "tokenId": "EUDemo",
+      "memo": null
+     }
+    ],
+    "sender": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ"
+   }
+  },
+  "attestation": {
+   "signatureOk": true,
+   "ed25519": true,
+   "mldsa65": true,
+   "pqKeyMatchesChain": true
+  },
+  "response": {
+   "task": "verify-document-hash",
+   "url": "https://gist.githubusercontent.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b/raw/904ed4240a7f8c1c828838cc10c541ea9bb4a325/qhands-worker-agent-card.json",
+   "expectedSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+   "actualSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+   "match": true,
+   "bytes": 2032,
+   "payerToken": "1716",
+   "workerToken": "1722",
+   "at": "2026-12-04T04:34:51.794Z"
+  },
+  "requestSha256": "593dd73eed86a6fa19c95ec18aae443e13fce72e2e1dbbc0ed85e428b281d860",
+  "responseSha256": "53c522c769c5aa0729fff2cfb6f71178e4568f770dd7b7c6e6c7dc4e3737a757"
+ },
+ "txs": [
+  {
+   "label": "x402 settlement: EUDemo transfer payer -> worker payTo (sponsored by the facilitator)",
+   "hash": "b2f81c06f3d78afbdb3e0588bf13ed1500954c03ff0c507f5f24f9fb5589c848",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/b2f81c06f3d78afbdb3e0588bf13ed1500954c03ff0c507f5f24f9fb5589c848",
+   "ok": true,
+   "note": "fee paid by the sponsor account"
+  }
+ ],
+ "balancesEUDemoMicro": {
+  "payerBefore": "88510000",
+  "payerAfter": "88410000",
+  "payToBefore": "100000000",
+  "payToAfter": "100100000"
+ }
+}

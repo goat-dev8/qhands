@@ -1,0 +1,42 @@
+{
+ "network": "concordium-testnet",
+ "kind": "cis8-binding",
+ "at": "2026-12-04T04:27:36.491Z",
+ "agentToken": "1716",
+ "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+ "evmAddress": "0xa9ccda6f04a9770c14a98e0e531d44408aee2f36",
+ "evmPublicKeyCompressed": "033a6b3319ec08cf3d73af22f4f565b3f2439e448b97a2686dc41d3fd1dab6d5e1",
+ "namespace": "eip155:1",
+ "cis8": "<12801,0>",
+ "txs": [
+  {
+   "label": "CIS-8 registerExternalKey (EVM key -> owner account)",
+   "hash": "473bd68989aa8724d82556dd9b9c66b3baa6ca30f5fe0ed2f80e02626eb134b5",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/473bd68989aa8724d82556dd9b9c66b3baa6ca30f5fe0ed2f80e02626eb134b5",
+   "ok": true,
+   "reject": null,
+   "costMicroCcd": "18441860"
+  },
+  {
+   "label": "CIS-8004 setExternalReference (token 1716 -> EVM key)",
+   "hash": "6f61e627fd71a8530b2af6f6319277d81faca4dbf732ecb0da105b4f8f502eef",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/6f61e627fd71a8530b2af6f6319277d81faca4dbf732ecb0da105b4f8f502eef",
+   "ok": true,
+   "reject": null,
+   "costMicroCcd": "27579568"
+  }
+ ],
+ "cis8Readback": {
+  "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+  "namespace": "eip155:1",
+  "keyType": "secp256k1-compressed",
+  "publicKeyHex": "033a6b3319ec08cf3d73af22f4f565b3f2439e448b97a2686dc41d3fd1dab6d5e1",
+  "proofScheme": "ethereum-personal-sign",
+  "metadata": {},
+  "status": "Active",
+  "lastUpdatedMs": 1796358446605
+ },
+ "agentByExternalReferenceResolvesToToken": "1716",
+ "agentStillActive": true,
+ "note": "resolved token parsed from the Option<AgentView> return bytes (offset 2); first run printed an offset-1 misparse, corrected here and in the script"
+}

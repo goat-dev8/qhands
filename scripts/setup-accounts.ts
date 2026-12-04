@@ -6,7 +6,7 @@ import { ACCOUNT_ROLES, ROLE_CRED, IDENTITY, roleAddress, roleSigningKeyHex, cre
 import { publicKeyOf } from '@qhands/chain';
 import * as sdk from '@concordium/web-sdk';
 
-const FUND: Record<string, number> = { agentPay: 0, sponsor: 1, policyAdmin: 1, policyVerifier: 1, agent: 1, anchor: 1, demoWorker1: 0, demoWorker2: 0, owner: 0 };
+const FUND: Record<string, number> = { agentPay: 0, sponsor: 1, policyAdmin: 1, policyVerifier: 1, agent: 1, anchor: 1, demoWorker1: 0, demoWorker2: 0, owner: 0, workerAgentOwner: 1, workerAgentPay: 0 };
 const bal = async (a: string) => Number((await getClient().getAccountInfo(sdk.AccountAddress.fromBase58(a))).accountAmount.microCcdAmount) / 1e6;
 try {
   for (const role of ACCOUNT_ROLES) {

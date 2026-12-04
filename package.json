@@ -8,8 +8,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "vitest run --project unit",
-    "test:unit": "vitest run --project unit",
+    "test": "vitest run",
+    "test:unit": "vitest run",
     "test:chain": "tsx scripts/test-chain.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "readme:proven": "tsx scripts/gen-proven.ts",

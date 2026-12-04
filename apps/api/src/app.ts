@@ -5,9 +5,10 @@ import { HandsError } from './errors.js';
 import { IllegalTransition } from './status.js';
 import type { Hands } from './service.js';
 import { mountDemoRoutes, type DemoRouteDeps } from './demo/routes.js';
+import { mountConsentRoutes, type ConsentRouteDeps } from './consent-routes.js';
 
 /** HTTP surface. Agent and worker calls carry a per-task key in `x-agent-key` / `x-worker-key` (M1 capability tokens, returned once at post/accept). */
-export function createApp(h: Hands, extra?: DemoRouteDeps) {
+export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRouteDeps) {
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -68,6 +69,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps) {
     if (!agent || !date) throw new HandsError('bad_request', 400, 'agent and date (YYYY-MM-DD) are required.');
     return c.json(await h.replay(agent, date));
   });
+  mountConsentRoutes(app, consent);
   if (extra) mountDemoRoutes(app, h, extra);
   return app;
 }

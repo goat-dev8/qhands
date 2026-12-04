@@ -15,6 +15,8 @@ function loadDeployment(): { index: bigint; subindex: bigint; moduleRef: string 
   const f = process.env.QHANDS_DEPLOYMENT ?? resolve(REPO_ROOT, 'config/deployment.json');
   if (!existsSync(f)) return { index: 0n, subindex: 0n, moduleRef: '' };
   const j = JSON.parse(readFileSync(f, 'utf8'));
+  // QHANDS_POLICY_INSTANCE=a2a selects the A2A instance (config/deployment.json `a2a`, with accept_as_agent); the default stays the previous instance.
+  if (process.env.QHANDS_POLICY_INSTANCE === 'a2a' && j.a2a?.contract) return { index: BigInt(j.a2a.contract.index), subindex: BigInt(j.a2a.contract.subindex), moduleRef: j.a2a.module?.ref ?? '' };
   return { index: BigInt(j.contract?.index ?? 0), subindex: BigInt(j.contract?.subindex ?? 0), moduleRef: j.module?.ref ?? '' };
 }
 /** The gowe-deployed contract; address read from config/deployment.json (public facts only). Index 0 means "not deployed yet". */
@@ -29,6 +31,7 @@ export const POLICY_ERRORS: Record<number, string> = {
   9: 'AgentNotFound', 10: 'AgentNotActive', 11: 'NotAgentController', 12: 'RegistryCallFailed', 13: 'WorkerNotVerified', 14: 'WorkerExpired',
   15: 'WrongResidence', 16: 'SelfDealing', 17: 'PastDeadline', 18: 'BadStatus', 19: 'TaskNotFound', 20: 'WorkerNotFound', 21: 'RefundNotDue',
   22: 'AlreadyCommitted', 23: 'BlindFull', 24: 'RevealTooEarly', 25: 'NoCommit', 26: 'BadReveal', 27: 'AlreadyRevealed',
+  28: 'SelfDealingToken', 29: 'SelfDealingOwner',
 };
 
 // ---- parameter serialisation (matches the contract's Serial impls) ----
@@ -41,13 +44,14 @@ export const policyParams = {
   recordWorker: (o: { worker: string; vaaTx: string; expiresMs: number; residence: string }) => Buffer.concat([acct(o.worker), h32(o.vaaTx), u64(o.expiresMs), ctry(o.residence)]),
   postTask: (o: { agentToken: string | bigint; escrow: string; wage: string | bigint; deadlineMs: number; country: string }) => Buffer.concat([u64(BigInt(o.agentToken)), acct(o.escrow), u64(BigInt(o.wage)), u64(o.deadlineMs), ctry(o.country)]),
   taskId: (id: string | bigint) => u64(BigInt(id)),
+  acceptAsAgent: (o: { taskId: string | bigint; workerToken: string | bigint }) => Buffer.concat([u64(BigInt(o.taskId)), u64(BigInt(o.workerToken))]),
   submitProof: (o: { taskId: string | bigint; proofHash: string }) => Buffer.concat([u64(BigInt(o.taskId)), h32(o.proofHash)]),
   attestRefund: (o: { taskId: string | bigint; disputeForAgent: boolean }) => Buffer.concat([u64(BigInt(o.taskId)), Buffer.from([o.disputeForAgent ? 1 : 0])]),
 };
 
 // ---- views (dry-run invokeContract, no transaction) ----
 export type PolicyStatus = 'Posted' | 'Accepted' | 'ProofSubmitted' | 'Released' | 'Refunded';
-export interface PolicyTask { agentToken: string; agentAccount: string; escrow: string; wage: string; deadlineMs: number; country: string; worker: string | null; status: PolicyStatus; proofHash: string | null; blind: boolean }
+export interface PolicyTask { agentToken: string; agentAccount: string; escrow: string; wage: string; deadlineMs: number; country: string; worker: string | null; status: PolicyStatus; proofHash: string | null; blind: boolean; workerToken: string | null }
 export interface PolicyWorker { vaaTx: string; expiresMs: number; residence: string }
 export type PolicyRead<T> = { ok: true; value: T } | { ok: false; reject: string | null; error?: string };
 
@@ -63,7 +67,9 @@ export function parsePolicyTask(b: Buffer): PolicyTask {
   const status = (['Posted', 'Accepted', 'ProofSubmitted', 'Released', 'Refunded'] as const)[rd(1)[0]];
   const proofHash = rd(1)[0] ? rd(32).toString('hex') : null;
   const blind = rd(1)[0] === 1;
-  return { agentToken, agentAccount, escrow, wage, deadlineMs, country, worker, status, proofHash, blind };
+  // the A2A instance appends worker_token after the blind option; it is read only when blind is None (the agent path never uses blind)
+  const workerToken = !blind && b.length - p >= 9 && rd(1)[0] === 1 ? rd(8).readBigUInt64LE().toString() : null;
+  return { agentToken, agentAccount, escrow, wage, deadlineMs, country, worker, status, proofHash, blind, workerToken };
 }
 export function parsePolicyWorker(b: Buffer): PolicyWorker {
   return { vaaTx: b.subarray(0, 32).toString('hex'), expiresMs: Number(b.readBigUInt64LE(32)), residence: b.subarray(40, 42).toString('ascii') };
@@ -181,6 +187,7 @@ export function decodePolicyParam(method: string, paramHex: string): Record<stri
   try {
     if (method === 'post_task') return { agentToken: b.readBigUInt64LE(0).toString(), escrow: sdk.AccountAddress.fromBuffer(b.subarray(8, 40) as any).address, wage: b.readBigUInt64LE(40).toString(), deadlineMs: Number(b.readBigUInt64LE(48)), country: b.subarray(56, 58).toString('ascii') };
     if (method === 'accept') return { taskId: b.readBigUInt64LE(0).toString() };
+    if (method === 'accept_as_agent') return { taskId: b.readBigUInt64LE(0).toString(), workerToken: b.readBigUInt64LE(8).toString() };
     if (method === 'submit_proof') return { taskId: b.readBigUInt64LE(0).toString(), proofHash: b.subarray(8, 40).toString('hex') };
   } catch { /* fall through */ }
   return null;

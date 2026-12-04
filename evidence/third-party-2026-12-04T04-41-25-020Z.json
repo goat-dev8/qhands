@@ -1,0 +1,164 @@
+{
+ "network": "concordium-testnet",
+ "label": "third-party agent, not operated by QHands",
+ "ourAgentToken": "1716",
+ "nothingPaid": true,
+ "txHashes": [],
+ "runs": [
+  {
+   "agent": "1253 Oracle Scout",
+   "label": "third-party agent, not operated by QHands",
+   "ask": "verify the badge of QHands token 1716 (JyP9XHSN14FyNf5JMmunJ)",
+   "pre": {
+    "token": "1253",
+    "registry": {
+     "owner": "3u319bYkSSU3CeoMqyzt5nd72VpL5qF4oqmZoVTQQPLdBEqyL1",
+     "status": "Active",
+     "agentUri": "https://web-gilt-phi-11.vercel.app/.well-known/agent-card.json",
+     "metadataHash": "7498c8fc28bd4af1a094652077618b86540f1826e6a5f4a9f15ac4775c861193"
+    },
+    "badge": "valid",
+    "reason": "registered, active, card hash matches chain, badge block names this token and owner",
+    "cardSha256": "7498c8fc28bd4af1a094652077618b86540f1826e6a5f4a9f15ac4775c861193"
+   },
+   "at": "2026-12-04T04:41:21.397Z",
+   "url": "https://web-gilt-phi-11.vercel.app/api/mcp",
+   "status": 200,
+   "requestSha256": "367cbac1b17ab336ff677313e3ae8ff000da0f719d355cd1c6beae97f6badc27",
+   "responseSha256": "4cf2bc3906665c1a28d30e8945c9ccfbf1f84020cd334e3f13ea9ce0d3274de5",
+   "responseExcerpt": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"id\\\": \\\"JyP9XHSN14FyNf5JMmunJ\\\",\\n  \\\"status\\\": 200,\\n  \\\"result\\\": {\\n    \\\"token_id\\\": 1716,\\n    \\\"token_address\\\": \\\"JyP9XHSN14FyNf5JMmunJ\\\",\\n    \\\"agent_uri\\\": \\\"https://gist.githubusercontent.com/goat-dev8/a7e8d91fdbd9e9d6299a6c934490e366/raw/7fc7092908ca877bee22e7565e28006ce9ca6dc4/qhands-agent-card.json\\\",\\n    \\\"http_status\\\": 200,\\n    \\\"card_sha256\\\": \\\"da00b77347e9cbdc4ec7d4c97a49312ff0b5ffb2c1ea86a971ce85cf6049c98b\\\",\\n    \\\"on_chain\\\": {\\n      \\\"owner_account\\\": \\\"3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A\\\",\\n      \\\"status\\\": \\\"Active\\\",\\n      \\\"agent_uri\\\": \\\"https://gist.githubusercontent.com/goat-dev8/a7e8d91fdbd9e9d6299a6c934490e366/raw/7fc7092908ca877bee22e7565e28006ce9ca6dc4/qhands-agent-card.json\\\",\\n      \\\"metadata_hash_hex\\\": \\\"da00b77347e9cbdc4ec7d4c97a49312ff0b5ffb2c1ea86a971ce85cf6049c98b\\\"\\n    },\\n    \\\"checks\\\": {\\n      \\\"on_chain_agent_found\\\": true,\\n      \\\"status_active\\\": true,\\n      \\\"has_agent_uri\\\": true,\\n      \\\"card_fetched\\\": true,\\n      \\\"hash_matches_on_chain\\\": true,\\n      \\\"badge_present\\\": true,\\n      \\\"badge_embedding\\\": \\\"extension\\\",\\n      \\\"badge_well_formed\\\": true,\\n      \\\"token_address_matches\\\": true,\\n      \\\"owner_matches\\\": true,\\n      \\\"contracts_match\\\": true,\\n      \\\"verify_present\\\": true,\\n      \\\"extension_conformant\\\": true,\\n      \\\"verification_present\\\": false\\n    },\\n    \\\"badge_valid\\\": true,\\n    \\\"issues\\\": [",
+   "answer": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\n  \"id\": \"JyP9XHSN14FyNf5JMmunJ\",\n  \"status\": 200,\n  \"result\": {\n    \"token_id\": 1716,\n    \"token_address\": \"JyP9XHSN14FyNf5JMmunJ\",\n    \"agent_uri\": \"https://gist.githubusercontent.com/goat-dev8/a7e8d91fdbd9e9d6299a6c934490e366/raw/7fc7092908ca877bee22e7565e28006ce9ca6dc4/qhands-agent-card.json\",\n    \"http_status\": 200,\n    \"card_sha256\": \"da00b77347e9cbdc4ec7d4c97a49312ff0b5ffb2c1ea86a971ce85cf6049c98b\",\n    \"on_chain\": {\n      \"owner_account\": \"3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A\",\n      \"status\": \"Active\",\n      \"agent_uri\": \"https://gist.githubusercontent.com/goat-dev8/a7e8d91fdbd9e9d6299a6c934490e366/raw/7fc7092908ca877bee22e7565e28006ce9ca6dc4/qhands-agent-card.json\",\n      \"metadata_hash_hex\": \"da00b77347e9cbdc4ec7d4c97a49312ff0b5ffb2c1ea86a971ce85cf6049c98b\"\n    },\n    \"checks\": {\n      \"on_chain_agent_found\": true,\n      \"status_active\": true,\n      \"has_agent_uri\": true,\n      \"card_fetched\": true,\n      \"hash_matches_on_chain\": true,\n      \"badge_present\": true,\n      \"badge_embedding\": \"extension\",\n      \"badge_well_formed\": true,\n      \"token_address_matches\": true,\n      \"owner_matches\": true,\n      \"contracts_match\": true,\n      \"verify_present\": true,\n      \"extension_conformant\": true,\n      \"verification_present\": false\n    },\n    \"badge_valid\": true,\n    \"issues\": [\n      {\n        \"severity\": \"warning\",\n        \"field\": \"contracts.cis8\",\n        \"message\": \"badge omits contracts.cis8 (optional supplementary layer)\",\n        \"expected\": \"12801,0\"\n      }\n    ],\n    \"network\": \"testnet\",\n    \"expected\": {\n      \"chain\": \"ccd:4221332d34e1694168c2a0c0b3fd0f27\",\n      \"contracts\": {\n        \"cis8004\": \"12802,0\",\n        \"cis8\": \"12801,0\"\n      }\n    }\n  }\n}"
+     }
+    ],
+    "structuredContent": {
+     "id": "JyP9XHSN14FyNf5JMmunJ",
+     "status": 200,
+     "result": {
+      "token_id": 1716,
+      "token_address": "JyP9XHSN14FyNf5JMmunJ",
+      "agent_uri": "https://gist.githubusercontent.com/goat-dev8/a7e8d91fdbd9e9d6299a6c934490e366/raw/7fc7092908ca877bee22e7565e28006ce9ca6dc4/qhands-agent-card.json",
+      "http_status": 200,
+      "card_sha256": "da00b77347e9cbdc4ec7d4c97a49312ff0b5ffb2c1ea86a971ce85cf6049c98b",
+      "on_chain": {
+       "owner_account": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+       "status": "Active",
+       "agent_uri": "https://gist.githubusercontent.com/goat-dev8/a7e8d91fdbd9e9d6299a6c934490e366/raw/7fc7092908ca877bee22e7565e28006ce9ca6dc4/qhands-agent-card.json",
+       "metadata_hash_hex": "da00b77347e9cbdc4ec7d4c97a49312ff0b5ffb2c1ea86a971ce85cf6049c98b"
+      },
+      "checks": {
+       "on_chain_agent_found": true,
+       "status_active": true,
+       "has_agent_uri": true,
+       "card_fetched": true,
+       "hash_matches_on_chain": true,
+       "badge_present": true,
+       "badge_embedding": "extension",
+       "badge_well_formed": true,
+       "token_address_matches": true,
+       "owner_matches": true,
+       "contracts_match": true,
+       "verify_present": true,
+       "extension_conformant": true,
+       "verification_present": false
+      },
+      "badge_valid": true,
+      "issues": [
+       {
+        "severity": "warning",
+        "field": "contracts.cis8",
+        "message": "badge omits contracts.cis8 (optional supplementary layer)",
+        "expected": "12801,0"
+       }
+      ],
+      "network": "testnet",
+      "expected": {
+       "chain": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+       "contracts": {
+        "cis8004": "12802,0",
+        "cis8": "12801,0"
+       }
+      }
+     }
+    },
+    "isError": false
+   }
+  },
+  {
+   "agent": "1314 Kuasa Cover",
+   "label": "third-party agent, not operated by QHands",
+   "ask": "skill verify-evm-agent: resolve our EVM key (CIS-8 binding on <12801,0>) to its Concordium agent and badge; free, read-only. The quote skill needs a payer mandate and is not used.",
+   "evmAddress": "0xa9ccda6f04a9770c14a98e0e531d44408aee2f36",
+   "pre": {
+    "token": "1314",
+    "registry": {
+     "owner": "3z1Xbe1xvT256jjptnBBPNQzESMM3xv8CYV45gEDu4PnkLmBut",
+     "status": "Active",
+     "agentUri": "https://pugarhuda.github.io/kuasa/agents/insurer.json",
+     "metadataHash": "908b8957069a3cdcac56bd4a5db8bf1cba7063a432b9f53cd2053f9f7e8ab32a"
+    },
+    "badge": "valid",
+    "reason": "registered, active, card hash matches chain, badge block names this token and owner",
+    "cardSha256": "908b8957069a3cdcac56bd4a5db8bf1cba7063a432b9f53cd2053f9f7e8ab32a"
+   },
+   "at": "2026-12-04T04:41:22.801Z",
+   "url": "https://kuasa-explorer.vercel.app/a2a",
+   "status": 200,
+   "requestSha256": "226d04c1093eeed93e8fd8ef2b28289105e2d9614dc8d381f23431025b3919ac",
+   "responseSha256": "6361fb2e4d5c5f30d198e8f62f0275b7a7e4774e5f25e23065d6ccd04a751923",
+   "responseExcerpt": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"kind\":\"message\",\"role\":\"agent\",\"messageId\":\"ff5c730b-5b25-4fc6-accc-28b1d8bb570c\",\"parts\":[{\"kind\":\"data\",\"data\":{\"nonce\":\"c5f61d6de83e42f7aa4d784dc8bf1a71\",\"evmAddress\":\"0xA9Ccda6F04A9770C14a98e0E531D44408AeE2f36\",\"concordiumAgent\":{\"tokenAddress\":\"JyP9XHSN14FyNf5JMmunJ\",\"owner\":\"3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A\",\"status\":\"Active\",\"agentCard\":\"https://gist.githubusercontent.com/goat-dev8/a7e8d91fdbd9e9d6299a6c934490e366/raw/7fc7092908ca877bee22e7565e28006ce9ca6dc4/qhands-agent-card.json\"},\"badgeValid\":true,\"insured\":false,\"cover\":null,\"risk\":null,\"published\":null}}]}}",
+   "answer": {
+    "kind": "message",
+    "role": "agent",
+    "messageId": "ff5c730b-5b25-4fc6-accc-28b1d8bb570c",
+    "parts": [
+     {
+      "kind": "data",
+      "data": {
+       "nonce": "c5f61d6de83e42f7aa4d784dc8bf1a71",
+       "evmAddress": "0xA9Ccda6F04A9770C14a98e0E531D44408AeE2f36",
+       "concordiumAgent": {
+        "tokenAddress": "JyP9XHSN14FyNf5JMmunJ",
+        "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+        "status": "Active",
+        "agentCard": "https://gist.githubusercontent.com/goat-dev8/a7e8d91fdbd9e9d6299a6c934490e366/raw/7fc7092908ca877bee22e7565e28006ce9ca6dc4/qhands-agent-card.json"
+       },
+       "badgeValid": true,
+       "insured": false,
+       "cover": null,
+       "risk": null,
+       "published": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "agent": "981 Sentinel",
+   "label": "third-party agent, not operated by QHands",
+   "pre": {
+    "token": "981",
+    "registry": {
+     "owner": "4XB5Fr1jgcp9SuqTQQwyfiY7L6CncUQuvG1dY83ASpN9S4ZDhh",
+     "status": "Active",
+     "agentUri": "https://api.sentinelagent.pro/.well-known/agent-card.json",
+     "metadataHash": "e0bcd93654bc76ec70b19f82f2500f7bd2fc8916e4fb55215b504d90aeb17e5f"
+    },
+    "badge": "valid",
+    "reason": "registered, active, card hash matches chain, badge block names this token and owner",
+    "cardSha256": "e0bcd93654bc76ec70b19f82f2500f7bd2fc8916e4fb55215b504d90aeb17e5f"
+   },
+   "discovery": {
+    "status": 200,
+    "responseSha256": "529923fb441258816944735317725469494f62d3855c1310da960b18cf739fca",
+    "skills": [
+     "sentinel.verdict"
+    ]
+   },
+   "note": "Solana token verdict oracle; it offers no badge-check or quote skill that fits QHands, so no task call was made."
+  }
+ ]
+}

@@ -1,6 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { AgentSide, ApiError, HandsHttp } from '@qhands/api';
+import { ConsentLedger, consentAnchorHex, consentCapMicro, consentRequired, questionHashHex, verifyConsent, type ConsentQuestion } from '@qhands/chain';
+import { hireAgent, type PayerAgent } from '@qhands/worker-agent';
 import { describeTask, eudemoToMicro, sniffImageMime, type TaskLike } from './format.js';
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
@@ -16,7 +18,13 @@ const errText = (e: unknown): string => {
   return e instanceof Error ? e.message : String(e);
 };
 
-export interface McpDeps { agent: AgentSide; http: HandsHttp; pollMs?: number; releaseWaitMs?: number }
+export interface McpDeps {
+  agent: AgentSide; http: HandsHttp; pollMs?: number; releaseWaitMs?: number;
+  /** Owner consent above a cap (QHC1). Without it the agent acts alone at every wage (the M1 behaviour). */
+  consent?: { ownerAccount: string; ledger: ConsentLedger; capMicro?: bigint; verify?: typeof verifyConsent };
+  /** Agent-to-agent hiring over x402 (hire_agent). Absent = the tool is not offered. */
+  a2a?: { payer: PayerAgent; hire?: typeof hireAgent };
+}
 
 /**
  * The Hands MCP server. Any MCP agent can hire a verified human through seven tools.
@@ -52,14 +60,62 @@ export function createMcpServer(d: McpDeps) {
       wage_eudemo: z.number().positive().max(10).describe('Wage in EUDemo (test token), at most 10'),
       deadline_minutes: z.number().int().min(10).max(2880).describe('Minutes from now until the deadline'),
       model: z.string().max(80).optional().describe('Optional: the name of the AI model driving this agent, recorded in the Art. 12 record as declared, not verified'),
+      deadline_iso: z.string().datetime().optional().describe('Only when retrying after consent_required: the exact deadline from the consent question'),
+      consent_tx: z.string().regex(/^[0-9a-fA-F]{64}$/).optional().describe('Only when the wage is above the owner-consent cap: the hash of the owner QHC1 consent anchor'),
     },
   }, async a => {
     try {
-      const r = await d.agent.hire({ question: a.question, place: { ...a.place }, radiusM: a.radius_m, wageMicro: eudemoToMicro(a.wage_eudemo), deadline: new Date(Date.now() + a.deadline_minutes * 60_000).toISOString(), ...clientDecl(a.model) });
+      const wageMicro = eudemoToMicro(a.wage_eudemo);
+      const deadline = a.deadline_iso ?? new Date(Date.now() + a.deadline_minutes * 60_000).toISOString();
+      if (d.consent) {
+        const cap = d.consent.capMicro ?? consentCapMicro();
+        if (consentRequired(wageMicro, cap)) {
+          const q: ConsentQuestion = { v: 1, kind: 'hire_human', agentToken: d.agent.cfg.agentToken, task: `${a.question} @ ${a.place.label ?? ''} ${a.place.lat},${a.place.lon} r=${a.radius_m}m`, wageMicro, worker: 'verified human near the place', deadline };
+          if (!a.consent_tx) return consentRequiredResult(q, cap, d.consent.ownerAccount);
+          const v = await (d.consent.verify ?? verifyConsent)({ txHash: a.consent_tx, question: q, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger });
+          if (!v.ok) return text(`Cannot hire: owner consent refused (${v.code}). ${v.reason}`, { error: 'consent_' + v.code }, true);
+        }
+      }
+      const r = await d.agent.hire({ question: a.question, place: { ...a.place }, radiusM: a.radius_m, wageMicro, deadline, ...clientDecl(a.model) });
       drive(r.task.id);
       return text(describeTask(r.task as TaskLike, [`Agent badge: ${r.badge.state} (${r.badge.reason})`, `Use task_status with taskId "${r.task.id}" to follow it.`]), { taskId: r.task.id, status: r.task.status });
     } catch (e) { return text(errText(e), undefined, true); }
   });
+
+  /** consent_required: the exact question the owner approves, and what the owner sends. Not an error: the agent waits for its owner. */
+  const consentRequiredResult = (q: ConsentQuestion, cap: bigint, owner: string) => {
+    const h = questionHashHex(q);
+    return text(`consent_required: this wage (${q.wageMicro} micro EUDemo) is above the owner-consent cap (${cap}). The agent owner must approve this exact question: ${JSON.stringify(q)}. The owner (${owner}) sends a RegisterData transaction with data ${consentAnchorHex(h)} from their account; then call this tool again with consent_tx and the same deadline.`,
+      { consent_required: true, question: q, questionHash: h, anchorDataHex: consentAnchorHex(h), capMicro: String(cap), owner, deadline_iso: q.deadline });
+  };
+
+  if (d.a2a) {
+    const a2a = d.a2a;
+    server.registerTool('hire_agent', {
+      title: 'Hire a verified agent (x402)',
+      description: 'Hire another agent for instant digital work, paid over x402 on Concordium testnet (EUDemo test token, sponsored fee). Before paying it checks the worker agent\'s badge (finalized registry read), its card hash and that the 402 asks for the wallet the badge-verified card names. The worker checks YOUR badge before it accepts. A wage above the owner-consent cap returns consent_required.',
+      inputSchema: {
+        endpoint: z.string().url().describe('Base URL of the worker agent'),
+        worker_token: z.string().regex(/^\d+$/).describe('The worker agent CIS-8004 token id'),
+        document_url: z.string().url().describe('Public https URL of the document'),
+        expected_sha256: z.string().regex(/^[0-9a-fA-F]{64}$/).describe('The sha256 the document must have'),
+        max_price_eudemo: z.number().positive().max(10).describe('The most you will pay, in EUDemo'),
+        deadline_iso: z.string().datetime().optional().describe('Deadline of the hire; echo it when retrying after consent_required'),
+        consent_tx: z.string().regex(/^[0-9a-fA-F]{64}$/).optional().describe('Hash of the owner QHC1 consent anchor'),
+      },
+    }, async a => {
+      try {
+        const r = await (a2a.hire ?? hireAgent)(a2a.payer, {
+          endpoint: a.endpoint, workerToken: a.worker_token, task: { url: a.document_url, expectedSha256: a.expected_sha256 }, maxPriceMicro: BigInt(eudemoToMicro(a.max_price_eudemo)),
+          deadline: a.deadline_iso ?? new Date(Date.now() + 10 * 60_000).toISOString(), consentTx: a.consent_tx, consentLedger: d.consent?.ledger ?? new ConsentLedger(), capMicro: d.consent?.capMicro,
+        });
+        if (r.status === 'consent_required') return text(`consent_required: the price is above the owner-consent cap (${r.capMicro}). Approve exactly this question: ${JSON.stringify(r.question)}. ${r.howTo} Data to anchor: ${r.anchorDataHex}. Retry with deadline_iso "${r.question.deadline}" and consent_tx.`, { consent_required: true, question: r.question, questionHash: r.questionHash, anchorDataHex: r.anchorDataHex, capMicro: r.capMicro, deadline_iso: r.question.deadline });
+        if (r.status === 'refused') return text(`Not paid (${r.stage}/${r.code}): ${r.reason}${r.retry ? ' This was a failed read, not a verdict. Retry shortly.' : ''} Nothing moved.`, { status: 'refused', stage: r.stage, code: r.code }, true);
+        return text([`Paid and delivered. Worker agent ${r.worker.token}: badge ${r.worker.badge.state}, card sha256 ${r.worker.cardSha256}.`, `Payment ${r.payment.amountMicro} micro ${r.payment.asset} to ${r.payment.payTo}: ${r.payment.explorer}`, `Result: ${JSON.stringify(r.response)}`, `Attestation signature valid: ${r.attestation.signatureOk}${r.attestation.pqKeyMatchesChain === null ? '' : ', key matches the on-chain hash: ' + r.attestation.pqKeyMatchesChain}`].join('\n'),
+          { status: 'paid', tx: r.payment.tx, explorer: r.payment.explorer, result: r.response, attestationOk: r.attestation.signatureOk });
+      } catch (e) { return text(errText(e), undefined, true); }
+    });
+  }
 
   server.registerTool('task_status', {
     title: 'Task status',

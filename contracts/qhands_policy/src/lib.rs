@@ -92,6 +92,11 @@ pub enum Error {
     BadReveal,
     /// -27: this worker already revealed.
     AlreadyRevealed,
+    /// -28: the worker agent token is the posting agent's own token.
+    SelfDealingToken,
+    /// -29: the worker agent is controlled by the same owner account or wallet as the posting agent
+    /// (or by the task's agent account or escrow).
+    SelfDealingOwner,
 }
 
 pub type ContractResult<A> = Result<A, Error>;
@@ -143,6 +148,8 @@ pub struct Task {
     pub status: Status,
     pub proof_hash: Option<[u8; 32]>,
     pub blind: Option<BlindCheck>,
+    /// Set when the task was taken by a verified AGENT through `accept_as_agent`: its CIS-8004 token.
+    pub worker_token: Option<u64>,
 }
 
 #[derive(Serial, DeserialWithState)]
@@ -179,6 +186,13 @@ pub struct PostTaskParam {
     pub wage: u64,
     pub deadline: Timestamp,
     pub country: [u8; 2],
+}
+
+#[derive(Serial, Deserial, SchemaType)]
+pub struct AcceptAsAgentParam {
+    pub task_id: u64,
+    /// CIS-8004 token of the worker agent. The sender must be its owner or its registered agent wallet.
+    pub worker_token: u64,
 }
 
 #[derive(Serial, Deserial, SchemaType)]
@@ -232,6 +246,8 @@ pub enum Event {
         country: [u8; 2],
     },
     TaskAccepted { task_id: u64, worker: AccountAddress },
+    /// A verified agent (CIS-8004 token, Active) took the task. Appended after the human events so earlier tags stay stable.
+    TaskAcceptedByAgent { task_id: u64, worker: AccountAddress, worker_token: u64, poster_token: u64 },
     ProofSubmitted { task_id: u64, worker: AccountAddress, proof_hash: [u8; 32] },
     Released { task_id: u64, worker: AccountAddress },
     Refunded { task_id: u64, dispute_for_agent: bool },
@@ -502,6 +518,7 @@ fn contract_post_task(
             status: Status::Posted,
             proof_hash: None,
             blind: None,
+            worker_token: None,
         },
     );
     logger
@@ -546,6 +563,54 @@ fn contract_accept(
     t.status = Status::Accepted;
     drop(t);
     logger.log(&Event::TaskAccepted { task_id: id, worker }).map_err(|_| Error::InvalidParam)?;
+    Ok(())
+}
+
+/// A2A: a verified agent takes a task posted by another verified agent. Reads the registry twice at decision
+/// time: the worker token (Active; sender is its owner or agent wallet) and the posting token (so that the
+/// worker cannot be the same token, nor controlled by the same owner or wallet: no self-dealing by token or by owner).
+#[receive(
+    contract = "qhands_policy",
+    name = "accept_as_agent",
+    parameter = "AcceptAsAgentParam",
+    error = "Error",
+    mutable,
+    enable_logger
+)]
+fn contract_accept_as_agent(
+    ctx: &ReceiveContext,
+    host: &mut Host<State>,
+    logger: &mut Logger,
+) -> ContractResult<()> {
+    let sender = sender_account(ctx)?;
+    let p: AcceptAsAgentParam = ctx.parameter_cursor().get()?;
+    ensure!(p.worker_token > 0, Error::InvalidParam);
+    let now = now_ms(ctx);
+    let task = load_task(host.state(), p.task_id)?;
+    ensure!(p.worker_token != task.agent_token, Error::SelfDealingToken);
+    ensure!(task.status == Status::Posted, Error::BadStatus);
+    ensure!(now <= task.deadline.timestamp_millis(), Error::PastDeadline);
+    // the worker agent: must exist, be Active, and the sender must control it
+    let worker = query_agent(host, p.worker_token)?;
+    ensure!(worker.active, Error::AgentNotActive);
+    ensure!(sender == worker.owner || worker.wallet == Some(sender), Error::NotAgentController);
+    // the posting agent, read now (ownership may have moved since post_task)
+    let poster = query_agent(host, task.agent_token)?;
+    let poster_side = |a: &AccountAddress| {
+        *a == poster.owner || poster.wallet == Some(*a) || *a == task.agent_account || *a == task.escrow
+    };
+    ensure!(
+        !poster_side(&sender) && !poster_side(&worker.owner) && !worker.wallet.map_or(false, |w| poster_side(&w)),
+        Error::SelfDealingOwner
+    );
+    let mut t = host.state_mut().tasks.get_mut(&p.task_id).ok_or(Error::TaskNotFound)?;
+    t.worker = Some(sender);
+    t.worker_token = Some(p.worker_token);
+    t.status = Status::Accepted;
+    drop(t);
+    logger
+        .log(&Event::TaskAcceptedByAgent { task_id: p.task_id, worker: sender, worker_token: p.worker_token, poster_token: task.agent_token })
+        .map_err(|_| Error::InvalidParam)?;
     Ok(())
 }
 
@@ -599,8 +664,14 @@ fn contract_attest_release(
     let task = load_task(host.state(), id)?;
     ensure!(task.status == Status::ProofSubmitted, Error::BadStatus);
     let worker = task.worker.ok_or(Error::BadStatus)?;
-    // Re-check at payment time: worker record (G4) and agent token (G1).
-    check_worker(host.state(), &worker, task.country, now_ms(ctx))?;
+    // Re-check at payment time: the worker (a human record (G4), or for an agent worker its Active CIS-8004 token) and the agent token (G1).
+    match task.worker_token {
+        None => check_worker(host.state(), &worker, task.country, now_ms(ctx))?,
+        Some(tok) => {
+            let w = query_agent(host, tok)?;
+            ensure!(w.active, Error::AgentNotActive);
+        }
+    }
     let agent = query_agent(host, task.agent_token)?;
     ensure!(agent.active, Error::AgentNotActive);
     let mut t = host.state_mut().tasks.get_mut(&id).ok_or(Error::TaskNotFound)?;

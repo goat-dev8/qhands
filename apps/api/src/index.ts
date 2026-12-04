@@ -4,6 +4,7 @@ export * from './ports.js';
 export * from './db.js';
 export * from './service.js';
 export * from './app.js';
+export * from './consent-routes.js';
 export * from './errors.js';
 export * from './dev-verifier.js';
 export * from './service-keys.js';

@@ -1,0 +1,121 @@
+{
+ "network": "concordium-testnet",
+ "registry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+ "label": "TEAM reference worker-agent",
+ "owner": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+ "payTo": "3eAzyCorFN1Sib4SG9kghjBpcHHz6L3ugMcvS6rCL7G2Y93eVN",
+ "pqKeyHash": "d865024dbcc1a49363ce58de8e024f4379cc0eadf46f7cf164a32db4e6897b7e",
+ "txs": [
+  {
+   "label": "register",
+   "hash": "9aa72656bbc5415d4f52db72686b5d52796b80c19897da6041cb99eca4ce68e0",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/9aa72656bbc5415d4f52db72686b5d52796b80c19897da6041cb99eca4ce68e0",
+   "costMicroCcd": "19727354"
+  },
+  {
+   "label": "setAgentURI",
+   "hash": "62b91f603e1e8132cf5efcbfbc5deb4cc6d950d3eb248fad39dcd249fef7e75c",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/62b91f603e1e8132cf5efcbfbc5deb4cc6d950d3eb248fad39dcd249fef7e75c",
+   "costMicroCcd": "19211497"
+  }
+ ],
+ "readback": {
+  "tokenId": "1722",
+  "ownerAccount": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+  "status": "Active",
+  "agentUri": null,
+  "agentWallet": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+  "metadataHashHex": null,
+  "registeredAt": "2026-12-04T04:10:58.605+00:00",
+  "revokedAt": null
+ },
+ "gist": {
+  "gistId": "24cc9521d95f472a1af5a4a41c635b4b",
+  "htmlUrl": "https://gist.github.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b",
+  "owner": "goat-dev8",
+  "revision": "904ed4240a7f8c1c828838cc10c541ea9bb4a325",
+  "rawUrl": "https://gist.githubusercontent.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b/raw/904ed4240a7f8c1c828838cc10c541ea9bb4a325/qhands-worker-agent-card.json",
+  "localSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+  "fetchedSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+  "match": true
+ },
+ "payToAllowList": {
+  "alreadyListed": false,
+  "attempts": 1,
+  "faucetTx": "eecf1f344a0fd77cc46daaa56f57f7327b1970ec5212f26d3c4fca0fe6bafcd0",
+  "ms": 7291
+ },
+ "tokenId": "1722",
+ "cardSha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+ "badgeFinalizedState": {
+  "state": "valid",
+  "reason": "registered, active, card hash matches chain, badge block names this token and owner",
+  "checks": {
+   "registered": true,
+   "active": true,
+   "cardServed": true,
+   "hashMatchesChain": true,
+   "badgeBlockNamesToken": true,
+   "ownerMatches": true
+  }
+ },
+ "badgeHosted": {
+  "httpStatus": 200,
+  "body": {
+   "token_id": 1722,
+   "token_address": "JyP9XQ1FbDFYMQW1zcZx1",
+   "agent_uri": "https://gist.githubusercontent.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b/raw/904ed4240a7f8c1c828838cc10c541ea9bb4a325/qhands-worker-agent-card.json",
+   "http_status": 200,
+   "card_sha256": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+   "on_chain": {
+    "owner_account": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+    "status": "Active",
+    "agent_uri": "https://gist.githubusercontent.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b/raw/904ed4240a7f8c1c828838cc10c541ea9bb4a325/qhands-worker-agent-card.json",
+    "metadata_hash_hex": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3"
+   },
+   "checks": {
+    "on_chain_agent_found": true,
+    "status_active": true,
+    "has_agent_uri": true,
+    "card_fetched": true,
+    "hash_matches_on_chain": true,
+    "badge_present": true,
+    "badge_embedding": "extension",
+    "badge_well_formed": true,
+    "token_address_matches": true,
+    "owner_matches": true,
+    "contracts_match": true,
+    "verify_present": true,
+    "extension_conformant": true,
+    "verification_present": false
+   },
+   "badge_valid": true,
+   "issues": [
+    {
+     "severity": "warning",
+     "field": "contracts.cis8",
+     "message": "badge omits contracts.cis8 (optional supplementary layer)",
+     "expected": "12801,0"
+    }
+   ],
+   "network": "testnet",
+   "expected": {
+    "chain": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+    "contracts": {
+     "cis8004": "12802,0",
+     "cis8": "12801,0"
+    }
+   }
+  }
+ },
+ "agentFinal": {
+  "tokenId": "1722",
+  "ownerAccount": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+  "status": "Active",
+  "agentUri": "https://gist.githubusercontent.com/goat-dev8/24cc9521d95f472a1af5a4a41c635b4b/raw/904ed4240a7f8c1c828838cc10c541ea9bb4a325/qhands-worker-agent-card.json",
+  "agentWallet": "4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1",
+  "metadataHashHex": "4d6a668de111aecab274657fb881e49efd251fbd41dac4d8ad2420f4fac9c8f3",
+  "registeredAt": "2026-12-04T04:10:58.605+00:00",
+  "revokedAt": null
+ }
+}

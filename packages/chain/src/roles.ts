@@ -33,6 +33,10 @@ export const ROLE_CRED = {
   verifierKeyB: 9,
   /** the agent's separate PAYMENT WALLET (CIS-8004 agentWallet of token 1716): receives what the agent earns, apart from the owner (identity) and the signing key */
   agentPay: 10,
+  /** TEAM reference worker-agent (apps/worker-agent): owner of its own CIS-8004 token. Credential numbers 10 and 11 are taken by the hosting branch. */
+  workerAgentOwner: 12,
+  /** TEAM reference worker-agent: payment wallet that receives x402 payments (separate from its owner) */
+  workerAgentPay: 13,
 } as const;
 export type RoleName = keyof typeof ROLE_CRED;
 
