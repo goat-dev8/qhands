@@ -50,6 +50,7 @@ export function createRealAttackPort(o: { dataDir?: string; recipient: string })
   };
 }
 
+export class AttackUnavailable extends Error {}
 interface SavedV2 { address: string; credNumber: number; createTx: string; keys: Record<'agent' | 'worker' | 'verifierA' | 'verifierB' | 'workerB', EdKey> }
 /** A team-controlled account used as the redirect target (the sponsor account); the attempt is refused before broadcast. */
 export const REDIRECT_TARGET = '4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE';
@@ -65,6 +66,7 @@ export function createRealAttackPortV2(o: { dataDir?: string; recipient: string 
     if (saved) return saved;
     if (existsSync(file)) return (saved = JSON.parse(readFileSync(file, 'utf8')));
     return (creating ??= (async () => {
+      if (!process.env.HANDS_ID_OBJECT && !existsSync(defaultConfig().idObjectPath)) throw new AttackUnavailable('This API host has no custody v2 attack escrow yet and cannot create one (the identity secrets live only in the escrow factory). It is provided as QHANDS_ATTACK_ESCROW_V2_JSON.');
       const agent = newEdKey(), worker = newEdKey(), workerB = newEdKey();
       const e = await createTaskEscrow({ agent, worker, workerB, allocator: new CredentialIndexAllocator() });
       const s: SavedV2 = { address: e.address, credNumber: e.credNumber, createTx: e.txHash, keys: { agent, worker, workerB, verifierA: e.verifierKeys.verifierA, verifierB: e.verifierKeys.verifierB } };
@@ -85,6 +87,7 @@ export function createRealAttackPortV2(o: { dataDir?: string; recipient: string 
   return {
     ensure,
     escrowAddress: async () => (await ensure()).address,
+    available: async () => { try { await ensure(); return true; } catch (e) { if (e instanceof AttackUnavailable) { creating = undefined; return false; } throw e; } },
     teamRelease: (claimed?: number) => one(async () => {
       const s = await ensure();
       try {

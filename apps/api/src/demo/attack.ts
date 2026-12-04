@@ -11,7 +11,7 @@ export interface SpendAttempt { outcome: 'rejected_by_node' | 'ACCEPTED' | 'loca
 /** Node dry-run: build a transfer out of the attack escrow, sign it with exactly these keys, offer it to the node. A valid set would move 0.01 of a token the account does not hold. */
 export interface AttackChainPort { escrowAddress(): Promise<string>; attemptSpend(roles: EscrowRole[], claimedSignatures?: number): Promise<SpendAttempt>; v2?: AttackChainPortV2 }
 /** Custody v2 node dry-runs on a 5-key, threshold-4 attack escrow. */
-export interface AttackChainPortV2 { escrowAddress(): Promise<string>; teamRelease(claimedSignatures?: number): Promise<SpendAttempt>; redirectedRefund(): Promise<SpendAttempt & { viaService?: SpendAttempt }> }
+export interface AttackChainPortV2 { escrowAddress(): Promise<string>; available?(): Promise<boolean>; teamRelease(claimedSignatures?: number): Promise<SpendAttempt>; redirectedRefund(): Promise<SpendAttempt & { viaService?: SpendAttempt }> }
 
 const ROLE_NAME: Record<EscrowRole, string> = { agent: 'Agent', worker: 'Worker', verifierA: 'Verifier A', verifierB: 'Verifier B' };
 export interface AttackCase { id: string; group: string; title: string; expect: string; kind: 'live check' | 'recorded tx'; roles?: EscrowRole[]; note?: string; evidenceProbe?: string }
@@ -77,6 +77,7 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
   if (c.id === 'v2-team-keys-release' || c.id === 'v2-redirected-refund') {
     const v2 = d.chain?.v2;
     if (!v2) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v2 node dry-run port wired.', simulated: true, movedFunds: false, source: 'node dry-run' });
+    if (v2.available && !(await v2.available())) return done({ pass: false, verdict: 'unavailable', verdictText: 'The custody v2 attack escrow is not provisioned on this API host yet (it holds nothing; it has to be created where the identity secrets are). Not a pass.', simulated: true, movedFunds: false, source: 'node dry-run' });
     const src = `node dry-run on custody v2 attack escrow ${await v2.escrowAddress()} (5 keys, threshold 4, holds nothing)`;
     if (c.id === 'v2-team-keys-release') {
       const honest = await v2.teamRelease(), claim4 = await v2.teamRelease(4);
