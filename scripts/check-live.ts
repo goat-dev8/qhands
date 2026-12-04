@@ -96,6 +96,18 @@ await claim('L9', 'Every task of the hosted service uses a distinct escrow crede
   const l = await get(LIVE.api + '/tasks?limit=50'); const accts: string[] = (l.json?.tasks ?? []).map((t: any) => t.escrow?.account ?? t.escrowAccount).filter(Boolean);
   need(new Set(accts).size === accts.length, 'two tasks share an escrow account'); return `${accts.length} task escrows, all distinct`;
 });
+await claim('L10', 'No-show refund: a funded task with no proof was refunded to the agent after deadline + 24 h, with the attest tx in the memo (evidence/no-show-*.json)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const f = readdirSync(resolve(REPO_ROOT, 'evidence')).filter(x => /^no-show-/.test(x)).sort().pop();
+  if (!f) { const st = (() => { try { return JSON.parse(readFileSync(resolve(REPO_ROOT, 'data/no-show/state.private.json'), 'utf8')); } catch { return null; } })(); throw new Unknown(st ? `pending: the contract allows the refund after ${st.refundDueAt}` : 'not run yet (scripts/no-show-live.ts start)'); }
+  const ev = JSON.parse(readFileSync(resolve(REPO_ROOT, 'evidence', f), 'utf8'));
+  const refund = link(ev.txs.refund); need(refund, 'evidence has no refund tx');
+  const t = await readTransfer(refund); need(t.ok, `refund tx rejected: ${t.rejectReason}`);
+  need(t.transfers.length === 1 && t.transfers[0].from === ev.escrow && BigInt(t.transfers[0].amountMicro) > 0n, 'refund did not move the wage out of the task escrow');
+  const attest = link(ev.txs.attestRefund); need(attest && t.transfers[0].memo === 'HND1A:' + attest, 'refund memo does not name the attest_refund tx');
+  need(Date.parse(ev.finishedAt) >= Date.parse(ev.refundDueAt), 'refund is earlier than deadline + 24 h');
+  return `task ${ev.taskId}: refund ${refund.slice(0, 10)}..., attest_refund ${attest.slice(0, 10)}...`;
+});
 
 const w = Math.max(...rows.map(r => r.id.length));
 for (const r of rows) console.log(`${r.verdict.padEnd(7)} ${r.id.padEnd(w)}  ${r.claim}\n${' '.repeat(9 + w)}${r.detail}`);

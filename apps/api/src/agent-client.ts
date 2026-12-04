@@ -13,15 +13,17 @@ export interface AgentConfig {
   /** Q1: the agent's hybrid keys. Every hire request is signed with Ed25519 + ML-DSA-65. */
   hybridKeys?: HybridKeys;
   /** Checks an attest tx on chain before signing a memo-carrying refund. Defaults to reading the chain. */
+  /** Reuse an earlier escrow key and KEM key (a long-running task that outlives the process, e.g. the no-show refund run). */
+  escrowKey?: EdKey; kem?: KemKeypair;
   verifyAttest?: (attestTx: string, o: { kind: 'release' | 'refund'; policyTaskId: string }) => Promise<{ ok: boolean; reason?: string }>;
 }
 
 /** Agent side of the protocol (what the MCP server does for an AI agent). Signs only requests it has verified. */
 export class AgentSide {
-  readonly escrowKey: EdKey = newEdKey();
-  readonly kem: KemKeypair = generateKemKeypair();
+  readonly escrowKey: EdKey;
+  readonly kem: KemKeypair;
   private keys = new Map<string, string>(); // taskId -> agent key
-  constructor(private http: HandsHttp, readonly cfg: AgentConfig, private verifyEscrow: typeof verifyEscrowPayload = verifyEscrowPayload) {}
+  constructor(private http: HandsHttp, readonly cfg: AgentConfig, private verifyEscrow: typeof verifyEscrowPayload = verifyEscrowPayload) { this.escrowKey = cfg.escrowKey ?? newEdKey(); this.kem = cfg.kem ?? generateKemKeypair(); }
 
   private hdr = (taskId: string) => { const k = this.keys.get(taskId); if (!k) throw new Error('unknown task for this agent: ' + taskId); return { 'x-agent-key': k }; };
   adopt(taskId: string, agentKey: string) { this.keys.set(taskId, agentKey); }
