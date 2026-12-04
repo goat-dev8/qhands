@@ -93,6 +93,10 @@ Transactions listed: 29 (29 distinct).
 
 Early prototype runs on a separate developer account are not part of this submission.
 
+### Agent owner identity proof (real Browser Wallet run, testnet)
+
+The owner account of agent 1716 (`3a822ptQ…Hx1A`) showed a Verify & Access V1 presentation from its wallet. The verifier audited it without writing a worker record and anchored it, and a binding anchor ties the audit to token 1716. Request [`67754d55…bd45`](https://ccdexplorer.io/testnet/transaction/67754d55d6cf2959cdd3320eb4403bc0caf827408efeecc941630187d07bbd45), audit [`791e59eb…10fd`](https://ccdexplorer.io/testnet/transaction/791e59ebc02b7707ebed97bb473723bbed82bdef83e930b07943e08479e710fd), binding [`8831b0cd…4981`](https://ccdexplorer.io/testnet/transaction/8831b0cd7ac2e1d6033b874bff54f73912d2666e3c32684c7af7fde4f0a14981). Read it at `/api/agents/1716/owner-proof`; evidence file `evidence/owner-proof-1716-2026-12-04T22-28Z.json`.
+
 ### Agent-to-agent evidence (real testnet transactions, TEAM agents on both sides)
 
 | What | Transaction | Record |

@@ -63,7 +63,7 @@ export async function ensureWalletForAccount(account: string, provider?: any, ru
     catch (e) { return { ok: false, code: 'wallet_not_connected', message: `The wallet did not connect this site (${String((e as Error)?.message ?? e)}). Press the button again and approve the connection, tick ${short6(account)} when it asks which accounts.` }; }
   }
   if (!st.connected || st.accounts.length === 0) return { ok: false, code: 'wallet_not_connected', message: `The wallet has no account connected to this site. Approve the connection and tick ${short6(account)}.` };
-  if (!st.accounts.includes(account)) return { ok: false, code: 'wallet_account_differs', message: `The wallet allows this site to use ${st.accounts.map(short6).join(', ')}, but your payout account here is ${short6(account)}. Either press "change" under Payout account and use ${short6(st.accounts[0])}, or in the wallet remove this site from its connected sites and connect again, ticking ${short6(account)}.` };
+  if (!st.accounts.includes(account)) return { ok: false, code: 'wallet_account_differs', message: `This site is connected to ${st.accounts.map(short6).join(', ')}, not ${short6(account)}. In the wallet, remove this site from its connected sites, press the button again and tick ${short6(account)}.` };
   return { ok: true, provider: p };
 }
 
@@ -116,7 +116,7 @@ export async function verifyWithConcordium(account: string, post: (path: string,
   catch (e) { return { status: 'refused', code: 'wallet_declined', message: 'The wallet did not create a presentation: ' + String((e as Error)?.message ?? e), vraTx: req.body.vraTx }; }
   onStep?.('Verifying your presentation and writing your worker record (about a minute)…');
   const sent = await post(paths.present, { account, request: req.body.request, requestMac: req.body.requestMac, presentation: JSON.parse(JSON.stringify(presentation, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))) });
-  if (sent.status === 200 && sent.body?.status === 'recorded') return { status: 'recorded', residence: sent.body.residence, expiresMs: sent.body.expiresMs, vraTx: sent.body.vraTx, vaaTx: sent.body.vaaTx, recordTx: sent.body.recordTx ?? sent.body.ownerProof?.bindingTx ?? sent.body.vaaTx };
+  if (sent.status === 200 && sent.body?.status === 'recorded') return { status: 'recorded', residence: sent.body.residence, expiresMs: sent.body.expiresMs, vraTx: sent.body.vraTx ?? sent.body.ownerProof?.vraTx, vaaTx: sent.body.vaaTx ?? sent.body.ownerProof?.vaaTx, recordTx: sent.body.recordTx ?? sent.body.ownerProof?.bindingTx ?? sent.body.vaaTx };
   if (sent.body?.refused) return { status: 'refused', code: String(sent.body.error), message: String(sent.body.message), vraTx: req.body.vraTx };
   return { status: 'error', message: String(sent.body?.message ?? `HTTP ${sent.status}`) };
 }

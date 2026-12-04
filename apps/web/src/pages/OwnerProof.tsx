@@ -38,7 +38,7 @@ export default function OwnerProof() {
           <Btn tone="primary" busy={busy} disabled={!owner || !wallet?.present || !wallet.supportsV1} onClick={() => void go()}>Prove ownership of agent #{num}</Btn>
           {busy && step && <p role="status" className="mt-2 text-sm text-muted">{step}</p>}
         </div>
-        {out?.status === 'recorded' && <p role="status" className="mt-3 text-sm text-ok-text"><strong>Proven.</strong> Residence {out.residence}. Audit <TxLink hash={out.vaaTx.hash} label="VAA" /> · binding <TxLink hash={out.recordTx.hash} label="binding" />.</p>}
+        {out?.status === 'recorded' && <p role="status" className="mt-3 text-sm text-ok-text"><strong>Proven.</strong> Residence {out.residence}. {out.vaaTx?.hash && <>Audit <TxLink hash={out.vaaTx.hash} label="VAA" /></>}{out.recordTx?.hash && <> · binding <TxLink hash={out.recordTx.hash} label="binding" /></>}.</p>}
         {out?.status === 'refused' && <div className="mt-3"><ErrorBox><strong>Refused ({out.code}).</strong> {out.message}</ErrorBox></div>}
         {out?.status === 'error' && <div className="mt-3"><ErrorBox>{out.message}</ErrorBox></div>}
         {out?.status === 'pending' && <div className="mt-3"><ErrorBox>{out.reason}</ErrorBox></div>}

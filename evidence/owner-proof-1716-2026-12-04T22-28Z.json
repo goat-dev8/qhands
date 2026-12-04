@@ -1,0 +1,18 @@
+{
+  "what": "Agent owner identity proof: the registry owner account of agent 1716 showed a Concordium Verify & Access V1 presentation from the Concordium Browser Wallet; the QHands verifier audited it (no worker record written) and anchored it; a binding anchor ties the audit to token 1716.",
+  "network": "concordium-testnet",
+  "agentToken": "1716",
+  "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+  "requestAnchorVRA": "67754d55d6cf2959cdd3320eb4403bc0caf827408efeecc941630187d07bbd45",
+  "auditAnchorVAA": "791e59ebc02b7707ebed97bb473723bbed82bdef83e930b07943e08479e710fd",
+  "bindingAnchor": "8831b0cd7ac2e1d6033b874bff54f73912d2666e3c32684c7af7fde4f0a14981",
+  "bindingData": "'QHO1' + sha256('qhands-owner-binding/v1|1716|<owner>|<VAA tx>') = 10a7e945ec905b999b740d563ee54edbacfc9b47fe53210827ab5f49eddf5f97",
+  "validUntil": "2027-03-04T22:28:03.356Z",
+  "recordedAt": "2026-12-04T22:28:09Z (2026-12-05 00:28 Cairo)",
+  "read": "GET https://qhands-api.onrender.com/agents/1716/owner-proof ; shown on /agents/JyP9XHSN14FyNf5JMmunJ and /judges",
+  "explorer": {
+    "VRA": "https://ccdexplorer.io/testnet/transaction/67754d55d6cf2959cdd3320eb4403bc0caf827408efeecc941630187d07bbd45",
+    "VAA": "https://ccdexplorer.io/testnet/transaction/791e59ebc02b7707ebed97bb473723bbed82bdef83e930b07943e08479e710fd",
+    "binding": "https://ccdexplorer.io/testnet/transaction/8831b0cd7ac2e1d6033b874bff54f73912d2666e3c32684c7af7fde4f0a14981"
+  }
+}
