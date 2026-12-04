@@ -208,7 +208,8 @@ export class DemoService {
         try {
           const t = (await this.http.get(`/tasks/${taskId}`)).task;
           if (['released', 'refunded', 'cancelled', 'disputed'].includes(t.status)) break;
-          if (t.status === 'accepted' || t.status === 'escrow_funded') await agent.advance(taskId);
+          // policy mode: the agent's post_task is signed here too (the task is invisible to workers until it is on the contract)
+          if ((t.status === 'posted' && !t.policy?.taskId) || t.status === 'accepted' || t.status === 'escrow_funded') await agent.advance(taskId);
           if (t.status === 'proof_submitted' && !approved) { const { photo } = await agent.openProof(taskId); if (photo.length > 0) { await agent.approve(taskId); approved = true; } }
         } catch { /* transient: the next tick retries; hard failures show in the task events */ }
         await sleep(2500);
