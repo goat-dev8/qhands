@@ -10,6 +10,7 @@ import { Btn, Card, ErrorBox, Mono, PageHead, Sk, Source, Tag, TeamDemo, TxLink 
 import { RingsFacts } from '../components/QuorumRings';
 import { useProofFields } from '../lib/proofFields';
 import { Link } from 'react-router-dom';
+import { OwnerProofCard } from '../components/OwnerProofCard';
 
 interface Kit { agentToken: string; tasks: Record<string, string>; kemSecretKey: string; label?: string }
 const parseKit = (s: string): Kit => { const k = JSON.parse(s); if (!k || typeof k.kemSecretKey !== 'string' || typeof k.tasks !== 'object') throw new Error('This is not a QHands owner key file.'); return k; };
@@ -31,13 +32,16 @@ export default function Agent() {
       {q.data?.tasks.length === 0 && <Card><p className="text-sm text-muted">No tasks for this agent on this server yet.</p></Card>}
       {q.data?.tasks.map(t => <TaskRow key={t.id} t={t} kit={kit} />)}
       </div>
-      <Card className="lg:sticky lg:top-6 lg:order-2">
+      <div className="space-y-3 lg:sticky lg:top-6 lg:order-2">
+      <OwnerProofCard token={token} compact />
+      <Card>
         <h2 className="headline text-[21px]">Owner key</h2>
         {kit ? <p className="mt-1 text-sm"><Tag kind="pass">key loaded</Tag> {kit.label ? <span className="text-muted">{kit.label}</span> : null} · {Object.keys(kit.tasks).length} task key(s)</p>
           : <p className="mt-1 text-sm text-muted">No key loaded: you can read public data but not open sealed photos.</p>}
         <label className="mt-3 inline-flex min-h-12 cursor-pointer items-center rounded-full bg-signal px-5 text-[15px] font-semibold text-paper focus-within:outline focus-within:outline-3 focus-within:outline-signal hover:brightness-105">Load key file (stays on this device)<input type="file" accept="application/json,.json" className="sr-only" onChange={e => void load(e.target.files?.[0])} /></label>
         {kitErr && <div className="mt-2"><ErrorBox>{kitErr}</ErrorBox></div>}
       </Card>
+      </div>
       </div>
     </div>
   );

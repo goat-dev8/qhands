@@ -174,6 +174,7 @@ export class VerifierCore implements VerifierPort {
       const ttl = (req.ttlDays ?? 90) * 86_400_000;
       const expiresMs = Math.min(now + ttl, a.validToMs ?? Number.MAX_SAFE_INTEGER);
       if (expiresMs <= now) refuse('credential_expired', 'The credential is no longer valid.');
+      if (req.auditOnly) return { recordTx: '', vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const };
       const tx = await pc.send('record_worker', policyParams.recordWorker({ worker: req.workerAccount, vaaTx: a.vaaTx, expiresMs, residence: a.residence! }).toString('hex'));
       if (!tx.ok) refuse('policy_refused', `The contract refused record_worker: ${tx.reject ?? 'failed'}.`);
       return { recordTx: tx.hash, vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const };

@@ -97,7 +97,7 @@ export type VerifyOutcome =
  * The server (the QHands verifier) builds and anchors the request; the browser never builds its own claims. The request JSON and its
  * requestMac go back unchanged with the presentation, so the verifier can check it issued exactly this request for exactly this account.
  */
-export async function verifyWithConcordium(account: string, post: (path: string, body: unknown) => Promise<{ status: number; body: any }>, onStep?: (s: string) => void, injected?: any): Promise<VerifyOutcome> {
+export async function verifyWithConcordium(account: string, post: (path: string, body: unknown) => Promise<{ status: number; body: any }>, onStep?: (s: string) => void, injected?: any, paths: { request: string; present: string } = { request: '/worker/verification/request', present: '/worker/verification/present' }): Promise<VerifyOutcome> {
   const w = injected ? { present: true, supportsV1: typeof injected.requestVerifiablePresentationV1 === 'function', reason: undefined as string | undefined } : await detectWallet();
   if (!w.present || !w.supportsV1) return { status: 'error', message: w.reason ?? 'Wallet not available.' };
   onStep?.('Checking that your wallet has this site connected…');
@@ -105,7 +105,7 @@ export async function verifyWithConcordium(account: string, post: (path: string,
   if (!ens.ok) return { status: 'refused', code: ens.code, message: ens.message }; // before the verifier anchors anything
   const provider: any = ens.provider;
   onStep?.('Asking the verifier for a request (it anchors it on chain, about 10 seconds)…');
-  const req = await post('/worker/verification/request', { account });
+  const req = await post(paths.request, { account });
   if (req.status === 501) return { status: 'pending', reason: String(req.body?.message ?? req.body?.reason ?? 'verifier not wired') };
   if (req.status !== 200 || !req.body?.request || !req.body?.requestMac) return { status: 'error', message: String(req.body?.message ?? `HTTP ${req.status}`) };
   const sdk: any = await import('@concordium/web-sdk');
@@ -115,8 +115,8 @@ export async function verifyWithConcordium(account: string, post: (path: string,
   try { presentation = await withWalletRetry(account, provider, () => provider.requestVerifiablePresentationV1(request)); }
   catch (e) { return { status: 'refused', code: 'wallet_declined', message: 'The wallet did not create a presentation: ' + String((e as Error)?.message ?? e), vraTx: req.body.vraTx }; }
   onStep?.('Verifying your presentation and writing your worker record (about a minute)…');
-  const sent = await post('/worker/verification/present', { account, request: req.body.request, requestMac: req.body.requestMac, presentation: JSON.parse(JSON.stringify(presentation, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))) });
-  if (sent.status === 200 && sent.body?.status === 'recorded') return { status: 'recorded', residence: sent.body.residence, expiresMs: sent.body.expiresMs, vraTx: sent.body.vraTx, vaaTx: sent.body.vaaTx, recordTx: sent.body.recordTx };
+  const sent = await post(paths.present, { account, request: req.body.request, requestMac: req.body.requestMac, presentation: JSON.parse(JSON.stringify(presentation, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))) });
+  if (sent.status === 200 && sent.body?.status === 'recorded') return { status: 'recorded', residence: sent.body.residence, expiresMs: sent.body.expiresMs, vraTx: sent.body.vraTx, vaaTx: sent.body.vaaTx, recordTx: sent.body.recordTx ?? sent.body.ownerProof?.bindingTx ?? sent.body.vaaTx };
   if (sent.body?.refused) return { status: 'refused', code: String(sent.body.error), message: String(sent.body.message), vraTx: req.body.vraTx };
   return { status: 'error', message: String(sent.body?.message ?? `HTTP ${sent.status}`) };
 }

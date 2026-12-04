@@ -20,4 +20,5 @@ export class HttpVerifier implements VerifierPort {
   attest(req: AttestRequest) { return this.call<AttestResult>('/attest', req); }
   createV1Request(req: CreateV1RequestRequest) { return this.call<CreateV1RequestResult>('/v1/request', req); }
   recordFromPresentation(req: RecordFromPresentationRequest) { return this.call<RecordFromPresentationResult>('/v1/record', req); }
+  auditPresentation(req: RecordFromPresentationRequest) { return this.call<RecordFromPresentationResult>('/v1/audit', req); }
 }

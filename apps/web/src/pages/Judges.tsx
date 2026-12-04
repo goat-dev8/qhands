@@ -1,3 +1,4 @@
+import { OwnerProofCard } from '../components/OwnerProofCard';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, plain } from '../lib/api';
@@ -59,6 +60,7 @@ export default function Judges() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p></div>
       <WalletRun />
+      <OwnerProofCard token="1716" />
       <RecordedA2a heading="Agent-to-agent payments and the consent anchor" />
       <Card>
         <SectionTitle>The checklist</SectionTitle>

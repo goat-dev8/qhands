@@ -10,6 +10,7 @@ import Worker from './pages/Worker';
 const WorkerTask = lazy(() => import('./pages/WorkerTask'));
 const WorkerMe = lazy(() => import('./pages/WorkerMe'));
 const Agent = lazy(() => import('./pages/Agent'));
+const OwnerProof = lazy(() => import('./pages/OwnerProof'));
 const Proof = lazy(() => import('./pages/Proof'));
 const Judges = lazy(() => import('./pages/Judges'));
 const Roadmap = lazy(() => import('./pages/Roadmap'));
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="w/task/:id" element={<WorkerTask />} />
           <Route path="w/me" element={<WorkerMe />} />
           <Route path="agents/:token" element={<Agent />} />
+          <Route path="agents/:token/owner" element={<OwnerProof />} />
           <Route path="proof/:taskId" element={<Proof />} />
           <Route path="judges" element={<Judges />} />
           <Route path="roadmap" element={<Roadmap />} />

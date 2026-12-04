@@ -42,7 +42,7 @@ export interface CreateV1RequestRequest { workerAccount: string }
  * The verifier records a worker only for a request it issued itself, for that account, inside the validity window, and only once.
  */
 export interface CreateV1RequestResult { requestJson: unknown; vraTx: string; requestMac: string; expiresAtMs: number }
-export interface RecordFromPresentationRequest { workerAccount: string; requestJson: unknown; requestMac: string; presentationJson: unknown; ttlDays?: number }
+export interface RecordFromPresentationRequest { workerAccount: string; requestJson: unknown; requestMac: string; presentationJson: unknown; ttlDays?: number; /** audit and anchor (VRA, VAA) but do NOT write a worker record: used for the agent owner's identity proof */ auditOnly?: boolean }
 export interface RecordFromPresentationResult { recordTx: string; vraTx: string; vaaTx: string; expiresMs: number; residence: string; mode: 'V1' }
 export interface AttestRequest {
   taskId: string; policyTaskId: string; kind: 'release' | 'refund'; reason: ReleaseReason | RefundReason;
@@ -65,6 +65,8 @@ export interface VerifierPort {
   createV1Request?(req: CreateV1RequestRequest): Promise<CreateV1RequestResult>;
   /** Optional (V1 path): verifies a VerifiablePresentationV1, anchors VAA, checks holder binding and records the worker on the policy contract. */
   recordFromPresentation?(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult>;
+  /** same checks as recordFromPresentation, but no worker record is written (recordTx is empty) */
+  auditPresentation?(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult>;
 }
 
 export class VerifierRefusal extends Error {

@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { formatEUDemo, safeErr, EXPLORER_TX, DEMO_VAA, tokenFromAddress } from '@qhands/chain';
 import { HandsError } from '../errors.js';
 import type { Hands } from '../service.js';
@@ -57,7 +58,7 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
     const token = /^\d{1,18}$/.test(raw) ? raw : tokenFromAddress(raw);
     if (!token) throw new HandsError('bad_request', 400, 'Use the decimal registry token id (for example 1716) or the badge address of a token in the registry <12802,0>.');
     const tasks = h.book.listTasks({ agentToken: token }).reverse().map(t => ({ ...h.view(t), ...(t.status === 'posted' && Date.parse(t.deadline) <= Date.now() ? { displayStatus: 'expired, never accepted (not open any more)' } : {}) }));
-    return c.json({ agentToken: token, tasks, note: 'Public view of this agent\'s task records. No counts or ratings are shown: QHands shows identity facts, not reputation. The sealed photos are readable only with the owner key file.' });
+    return c.json({ agentToken: token, ownerProof: ownerProofView(ownerProofRow(token)), tasks, note: 'Public view of this agent\'s task records. No counts or ratings are shown: QHands shows identity facts, not reputation. The sealed photos are readable only with the owner key file.' });
   });
   app.get('/worker/:account', async c => {
     const a = c.req.param('account');
@@ -107,6 +108,40 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
       const r = await v.recordFromPresentation({ workerAccount: b.account, requestJson: b.request, requestMac: b.requestMac, presentationJson: b.presentation });
       return c.json({ status: 'recorded', mode: r.mode, residence: r.residence, expiresMs: r.expiresMs, recordTx: tx(r.recordTx), vraTx: tx(r.vraTx), vaaTx: tx(r.vaaTx) });
     } catch (e) { return refusal(e); }
+  });
+
+
+  // ---------------- agent owner identity proof: the owner account of an agent proves, with a Verify & Access presentation from its wallet, that a verified adult controls it
+  // Same request limits as worker verification (3 per account per UTC day). No worker record is written; the audit anchor (VAA) is bound to the agent token by a second anchor.
+  h.book.db.exec('CREATE TABLE IF NOT EXISTS owner_proofs (token TEXT NOT NULL, owner TEXT NOT NULL, vra_tx TEXT NOT NULL, vaa_tx TEXT NOT NULL, expires_ms INTEGER NOT NULL, binding_hash TEXT NOT NULL, bind_tx TEXT, at TEXT NOT NULL, PRIMARY KEY (token, owner))');
+  const tokOf = (raw: string) => { const t = /^\d{1,18}$/.test(raw) ? raw : tokenFromAddress(raw); if (!t) throw new HandsError('bad_request', 400, 'Use the decimal registry token id or the badge address.'); return t; };
+  const ownerOf = async (token: string) => { const b = await h.registry.checkBadge(token); const o = b.agent?.ownerAccount; if (!o) throw new HandsError('unknown_agent', 404, `Token ${token} is not registered in the agent registry.`); return o; };
+  const ownerProofRow = (token: string) => h.book.db.prepare('SELECT * FROM owner_proofs WHERE token = ? ORDER BY at DESC LIMIT 1').get(token) as { token: string; owner: string; vra_tx: string; vaa_tx: string; expires_ms: number; binding_hash: string; bind_tx: string | null; at: string } | undefined;
+  const ownerProofView = (r: ReturnType<typeof ownerProofRow>) => (r ? { token: r.token, owner: r.owner, vraTx: tx(r.vra_tx), vaaTx: tx(r.vaa_tx), bindingTx: r.bind_tx ? tx(r.bind_tx) : null, bindingHash: r.binding_hash, validUntil: new Date(r.expires_ms).toISOString(), expired: r.expires_ms <= h.now().getTime(), at: r.at, what: 'A Concordium Verify & Access V1 presentation from the owner account of this agent was checked server-side and anchored (request VRA, audit VAA). It proves a verified adult controls the owner account; it does not reveal who. The binding anchor ties that audit to this agent token.' } : null);
+  app.get('/agents/:token/owner-proof', async c => { const raw = c.req.param('token'); const token = /^\d{1,18}$/.test(raw) ? raw : tokenFromAddress(raw); if (!token) throw new HandsError('bad_request', 400, 'Use the decimal registry token id or the badge address.'); return c.json({ token, registryOwner: await ownerOf(token).catch(() => null), perAccountPerDay: V1_PER_ACCOUNT, ownerProof: ownerProofView(ownerProofRow(token)) }); });
+  app.post('/agents/:token/owner-proof/request', async c => {
+    const token = tokOf(c.req.param('token'));
+    const b = z.object({ account: z.string().length(50) }).parse(await c.req.json().catch(() => ({})));
+    const owner = await ownerOf(token);
+    if (b.account !== owner) throw new HandsError('not_owner', 403, `Only the registry owner account of token ${token} (${owner.slice(0, 8)}…${owner.slice(-6)}) can prove ownership. Pick that account in the wallet.`);
+    const v = v1Port();
+    if (v1Count(b.account).n >= V1_PER_ACCOUNT) throw new HandsError('rate_limited', 429, `This account already asked for ${V1_PER_ACCOUNT} verification requests today (UTC). Try again tomorrow.`);
+    if (v1Count().n >= V1_GLOBAL) throw new HandsError('rate_limited', 429, `The daily limit of ${V1_GLOBAL} verification requests is used up (resets 00:00 UTC).`);
+    h.book.db.prepare('INSERT INTO v1_requests (day, account, at) VALUES (?,?,?)').run(v1Day(), b.account, h.now().toISOString());
+    try { const r = await v.createV1Request({ workerAccount: b.account }); return c.json({ status: 'ready', request: r.requestJson, requestMac: r.requestMac, expiresAtMs: r.expiresAtMs, vraTx: tx(r.vraTx), asks: '18 or older, and your country of residence (revealed). Nothing else.' }); } catch (e) { return refusal(e); }
+  });
+  app.post('/agents/:token/owner-proof/present', async c => {
+    const token = tokOf(c.req.param('token'));
+    const b = z.object({ account: z.string().length(50), request: z.unknown(), requestMac: z.string().max(200), presentation: z.unknown() }).parse(await c.req.json().catch(() => ({})));
+    const owner = await ownerOf(token);
+    if (b.account !== owner) throw new HandsError('not_owner', 403, `Only the registry owner account of token ${token} can prove ownership.`);
+    if (!h.verifier.auditPresentation) throw new HandsError('v1_unavailable', 501, 'This verifier cannot audit presentations.');
+    let r; try { r = await h.verifier.auditPresentation({ workerAccount: b.account, requestJson: b.request, requestMac: b.requestMac, presentationJson: b.presentation, auditOnly: true }); } catch (e) { return refusal(e); }
+    const bindingHash = createHash('sha256').update(`qhands-owner-binding/v1|${token}|${owner}|${r.vaaTx}`).digest('hex');
+    let bindTx: string | null = null;
+    if (h.chain.anchorRaw) { const a = await h.chain.anchorRaw(Buffer.from('QHO1').toString('hex') + bindingHash, {}); if (!a.tx.ok) throw new HandsError('anchor_failed', 502, 'The identity audit is anchored, but the binding anchor failed: ' + (a.tx.rejectReason ?? a.tx.status)); bindTx = a.tx.hash; }
+    h.book.db.prepare('INSERT OR REPLACE INTO owner_proofs (token, owner, vra_tx, vaa_tx, expires_ms, binding_hash, bind_tx, at) VALUES (?,?,?,?,?,?,?,?)').run(token, owner, r.vraTx, r.vaaTx, r.expiresMs, bindingHash, bindTx, h.now().toISOString());
+    return c.json({ status: 'recorded', residence: r.residence, ownerProof: ownerProofView(ownerProofRow(token)) });
   });
 
   // ---------------- evidence
