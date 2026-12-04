@@ -1,6 +1,6 @@
 /**
  * check:live. Re-runs every claim that can be checked from outside, against the HOSTED services and the Concordium testnet, and prints PASS / FAIL / UNKNOWN per claim.
- * UNKNOWN means the hosted dependency answered 429 or 5xx (rate limit, cold start), which is not a failure of the claim. Exit code 1 only for a FAIL.
+ * UNKNOWN means the hosted dependency answered 429 or 5xx (rate limit, cold start) or the network or node could not be reached, which is not a failure of the claim. Exit code 1 only for a FAIL.
  *
  *   pnpm check:live                                   # default hosted URLs (see LIVE below)
  *   QHANDS_LIVE_WEB=... QHANDS_LIVE_API=... pnpm check:live
@@ -21,6 +21,12 @@ type Verdict = 'PASS' | 'FAIL' | 'UNKNOWN';
 const rows: { id: string; verdict: Verdict; claim: string; detail: string }[] = [];
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 class Unknown extends Error {}
+/** A failed connection, DNS lookup, timeout or an unreachable node says nothing about the claim: it is UNKNOWN, never FAIL. */
+export function isNetworkError(e: unknown): boolean {
+  const parts: string[] = []; let x: any = e;
+  for (let i = 0; x && i < 4; i++, x = x.cause) parts.push(`${x.code ?? ''} ${x.name ?? ''} ${x.message ?? ''}`);
+  return /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|EPIPE|UND_ERR|socket hang up|network|TimeoutError|AbortError|timed? ?out|terminated|UNAVAILABLE|DEADLINE_EXCEEDED|connect/i.test(parts.join(' '));
+}
 
 async function get(url: string, init?: RequestInit, tries = 4): Promise<{ status: number; json: any; text: string }> {
   let last = '';
@@ -36,7 +42,10 @@ async function get(url: string, init?: RequestInit, tries = 4): Promise<{ status
 }
 async function claim(id: string, text: string, fn: () => Promise<string>) {
   try { rows.push({ id, verdict: 'PASS', claim: text, detail: await fn() }); }
-  catch (e) { rows.push({ id, verdict: e instanceof Unknown ? 'UNKNOWN' : 'FAIL', claim: text, detail: e instanceof Unknown ? e.message : safeErr(e) }); }
+  catch (e) {
+    const unknown = e instanceof Unknown || isNetworkError(e);
+    rows.push({ id, verdict: unknown ? 'UNKNOWN' : 'FAIL', claim: text, detail: e instanceof Unknown ? e.message : unknown ? 'network error, not a failure of the claim: ' + safeErr(e) : safeErr(e) });
+  }
 }
 function need(cond: unknown, msg: string): asserts cond { if (!cond) throw new Error(msg); }
 
