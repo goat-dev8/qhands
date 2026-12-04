@@ -25,6 +25,59 @@ export async function buildClaims() {
   return sdk.VerificationRequestV1.claimsBuilder().addAccountOrIdentityClaims([], (b: any) => b.addMinimumAge(18).addMembership('countryOfResidence', [...ALLOWED_RESIDENCE])).getClaims();
 }
 
+/** The wallet's view of this site: connected or not, and which accounts it allows the site to use. */
+export interface SiteState { connected: boolean; accounts: string[] }
+const short6 = (a: string) => `${a.slice(0, 8)}…${a.slice(-6)}`;
+const notWhitelisted = (e: unknown) => /whitelist|not connected|not allowed|no connected account/i.test(String((e as Error)?.message ?? e));
+
+/**
+ * Passive check, never opens a popup: the wallet reports a most recently selected account only when this site is connected;
+ * in that case requestAccounts() resolves with the connected accounts without prompting.
+ */
+export async function walletSiteState(provider?: any): Promise<SiteState> {
+  try {
+    const p = provider ?? await (await import('@concordium/browser-wallet-api-helpers')).detectConcordiumProvider(1500);
+    const recent = await p.getMostRecentlySelectedAccount?.();
+    if (!recent) return { connected: false, accounts: [] };
+    const accounts: string[] = (await p.requestAccounts?.().catch(() => [recent])) ?? [recent];
+    return { connected: true, accounts: accounts.length ? accounts : [recent] };
+  } catch { return { connected: false, accounts: [] }; }
+}
+
+export type EnsureResult = { ok: true; provider: any } | { ok: false; code: 'wallet_missing' | 'wallet_not_connected' | 'wallet_account_differs'; message: string };
+
+/**
+ * Before any wallet call: the wallet must have this site connected AND allow it to use `account` (the saved worker account).
+ * Not connected: opens the wallet's connect popup (the user picks the accounts). Connected with other accounts only: the
+ * wallet cannot add one through the API, so the message says what to change. Nothing is sent anywhere before this passes.
+ */
+export async function ensureWalletForAccount(account: string, provider?: any, runConnect = false): Promise<EnsureResult> {
+  let p = provider;
+  if (!p) {
+    try { p = await (await import('@concordium/browser-wallet-api-helpers')).detectConcordiumProvider(1500); }
+    catch { return { ok: false, code: 'wallet_missing', message: 'No Concordium Browser Wallet found in this browser.' }; }
+  }
+  let st: SiteState = runConnect ? { connected: false, accounts: [] } : await walletSiteState(p);
+  if (!st.connected) {
+    try { const list: string[] = await p.requestAccounts(); st = { connected: list.length > 0, accounts: list }; }
+    catch (e) { return { ok: false, code: 'wallet_not_connected', message: `The wallet did not connect this site (${String((e as Error)?.message ?? e)}). Press the button again and approve the connection, tick ${short6(account)} when it asks which accounts.` }; }
+  }
+  if (!st.connected || st.accounts.length === 0) return { ok: false, code: 'wallet_not_connected', message: `The wallet has no account connected to this site. Approve the connection and tick ${short6(account)}.` };
+  if (!st.accounts.includes(account)) return { ok: false, code: 'wallet_account_differs', message: `The wallet allows this site to use ${st.accounts.map(short6).join(', ')}, but your payout account here is ${short6(account)}. Either press "change" under Payout account and use ${short6(st.accounts[0])}, or in the wallet remove this site from its connected sites and connect again, ticking ${short6(account)}.` };
+  return { ok: true, provider: p };
+}
+
+/** Runs a wallet call; if the wallet answers "not whitelisted" it runs the connect step once and retries once. */
+export async function withWalletRetry<T>(account: string, provider: any, fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); }
+  catch (e) {
+    if (!notWhitelisted(e)) throw e;
+    const again = await ensureWalletForAccount(account, provider, true);
+    if (!again.ok) throw new Error(again.message);
+    return fn();
+  }
+}
+
 /** Connects the Browser Wallet and returns the selected account (the account that holds the identity credential). */
 export async function connectWalletAccount(): Promise<string | null> {
   const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers');
@@ -44,20 +97,22 @@ export type VerifyOutcome =
  * The server (the QHands verifier) builds and anchors the request; the browser never builds its own claims. The request JSON and its
  * requestMac go back unchanged with the presentation, so the verifier can check it issued exactly this request for exactly this account.
  */
-export async function verifyWithConcordium(account: string, post: (path: string, body: unknown) => Promise<{ status: number; body: any }>, onStep?: (s: string) => void): Promise<VerifyOutcome> {
-  const w = await detectWallet();
+export async function verifyWithConcordium(account: string, post: (path: string, body: unknown) => Promise<{ status: number; body: any }>, onStep?: (s: string) => void, injected?: any): Promise<VerifyOutcome> {
+  const w = injected ? { present: true, supportsV1: typeof injected.requestVerifiablePresentationV1 === 'function', reason: undefined as string | undefined } : await detectWallet();
   if (!w.present || !w.supportsV1) return { status: 'error', message: w.reason ?? 'Wallet not available.' };
+  onStep?.('Checking that your wallet has this site connected…');
+  const ens = await ensureWalletForAccount(account, injected);
+  if (!ens.ok) return { status: 'refused', code: ens.code, message: ens.message }; // before the verifier anchors anything
+  const provider: any = ens.provider;
   onStep?.('Asking the verifier for a request (it anchors it on chain, about 10 seconds)…');
   const req = await post('/worker/verification/request', { account });
   if (req.status === 501) return { status: 'pending', reason: String(req.body?.message ?? req.body?.reason ?? 'verifier not wired') };
   if (req.status !== 200 || !req.body?.request || !req.body?.requestMac) return { status: 'error', message: String(req.body?.message ?? `HTTP ${req.status}`) };
   const sdk: any = await import('@concordium/web-sdk');
-  const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers');
-  const provider: any = await detectConcordiumProvider();
   const request = sdk.VerificationRequestV1.fromJSON(req.body.request);
   onStep?.(`Approve the request in your Concordium wallet. In its dialog open the account selector and choose ${account.slice(0, 8)}…${account.slice(-6)} (the wallet preselects its first account).`);
   let presentation: unknown;
-  try { presentation = await provider.requestVerifiablePresentationV1(request); }
+  try { presentation = await withWalletRetry(account, provider, () => provider.requestVerifiablePresentationV1(request)); }
   catch (e) { return { status: 'refused', code: 'wallet_declined', message: 'The wallet did not create a presentation: ' + String((e as Error)?.message ?? e), vraTx: req.body.vraTx }; }
   onStep?.('Verifying your presentation and writing your worker record (about a minute)…');
   const sent = await post('/worker/verification/present', { account, request: req.body.request, requestMac: req.body.requestMac, presentation: JSON.parse(JSON.stringify(presentation, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))) });
@@ -70,12 +125,12 @@ export async function verifyWithConcordium(account: string, post: (path: string,
  * The worker's own contract calls (accept, submit_proof) in the Concordium Browser Wallet: QHands' sponsor has already signed this exact
  * transaction (it pays the fee); the wallet shows it, adds the worker's signature and submits it. Returns the transaction hash.
  */
-export async function sendSponsoredWithWallet(account: string, txJson: string): Promise<string> {
-  const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers');
+export async function sendSponsoredWithWallet(account: string, txJson: string, provider?: any): Promise<string> {
+  const ens = await ensureWalletForAccount(account, provider);
+  if (!ens.ok) throw new Error(ens.message);
   const { Transaction } = await import('@concordium/web-sdk');
-  const provider: any = await detectConcordiumProvider(3000);
   const signable = Transaction.fromJSONString(txJson, Transaction.signableFromJSON as never);
-  return provider.sendSponsoredTransaction(account, signable);
+  return withWalletRetry(account, ens.provider, () => ens.provider.sendSponsoredTransaction(account, signable));
 }
 export async function walletPresent(): Promise<boolean> {
   try { const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers'); await detectConcordiumProvider(1500); return true; } catch { return false; }

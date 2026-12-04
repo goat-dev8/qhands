@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { api, plain, ApiError } from '../lib/api';
 import { DemoStatusSchema } from '../lib/types';
 import { getWorkerAccount, setWorkerAccount } from '../lib/worker';
-import { detectWallet, verifyWithConcordium, connectWalletAccount, type VerifyOutcome, type WalletInfo } from '../lib/wallet';
+import { detectWallet, verifyWithConcordium, connectWalletAccount, ensureWalletForAccount, walletSiteState, type SiteState, type VerifyOutcome, type WalletInfo } from '../lib/wallet';
 import { checkReceipt } from '../lib/receipt';
 import { short, EXPLORER_ACCOUNT } from '../lib/format';
 import { Btn, Card, ErrorBox, Flap, Sk, Source, Tag, TeamDemo, TxLink } from '../components/ui';
@@ -24,6 +24,10 @@ export default function WorkerMe() {
   const me = useQuery({ queryKey: ['me', account], enabled: account.length === 50, retry: 0, queryFn: () => api(`/worker/${account}`, Me) });
   const [wallet, setWallet] = useState<WalletInfo | null>(null); const [out, setOut] = useState<VerifyOutcome | null>(null); const [busy, setBusy] = useState(false); const [step, setStep] = useState('');
   useEffect(() => { void detectWallet().then(setWallet); }, []);
+  // what the wallet itself says about this site (never a popup): the Connect step is ticked from this, not from the saved account alone
+  const [site, setSite] = useState<SiteState | null>(null); const [connMsg, setConnMsg] = useState('');
+  const refreshSite = () => { if (wallet?.present) void walletSiteState().then(setSite); else setSite(null); };
+  useEffect(refreshSite, [wallet?.present, account]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (a: string) => { setWorkerAccount(a); setAcc(a); setDraft(''); };
   const verify = async () => {
     setBusy(true);
@@ -31,11 +35,13 @@ export default function WorkerMe() {
       setOut(await verifyWithConcordium(account, async (path, body) => {
         try { return { status: 200, body: await api(path, undefined, { method: 'POST', body }) }; } catch (e) { return e instanceof ApiError ? { status: e.status, body: e.body } : Promise.reject(e); }
       }, setStep));
-      void me.refetch();
+      void me.refetch(); refreshSite();
     } catch (e) { setOut({ status: 'error', message: plain(e) }); } finally { setBusy(false); setStep(''); }
   };
   const level = me.data?.verification.level;
-  const { steps, current: cur } = realRunSteps(account, level, me.data?.tasks ?? []); // progress from real data only
+  const isDemo = !!account && account === demo.data?.team.workerAccount;
+  const connected = isDemo || !!(site?.connected && site.accounts.includes(account));
+  const { steps, current: cur } = realRunSteps(account, level, me.data?.tasks ?? [], connected); // progress from real data only
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="headline text-[40px] sm:text-[56px]">My account</h1>
@@ -59,6 +65,14 @@ export default function WorkerMe() {
           </div>
         )}
         {account && account === demo.data?.team.workerAccount && <p className="mt-2"><TeamDemo /></p>}
+        {account && !isDemo && wallet?.present && (
+          <div className="mt-2 text-sm" role="status">
+            {connected ? <p className="text-ok-text">✓ Your wallet has this site connected with this account.</p>
+              : <><p className="text-muted">{site === null ? 'Asking the wallet…' : site.connected ? `The wallet allows this site to use ${site.accounts.map(a => short(a, 8, 6)).join(', ')}, not this payout account.` : 'The wallet does not have this site connected (or the connection was removed).'}</p>
+                <Btn tone="ink" onClick={() => { setConnMsg(''); void ensureWalletForAccount(account).then(r => { if (!r.ok) setConnMsg(r.message); refreshSite(); }); }}>Connect wallet to this site</Btn></>}
+            {connMsg && <div className="mt-2"><ErrorBox>{connMsg}</ErrorBox></div>}
+          </div>
+        )}
       </Card>
       {account && (
         <Card>
