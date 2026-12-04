@@ -50,7 +50,7 @@ export function Story() {
       <div className="mt-8 grid gap-x-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="sticky top-0 z-[2] -mx-[clamp(18px,3.4vw,48px)] bg-paper/95 px-[clamp(18px,3.4vw,48px)] pb-3 pt-3 backdrop-blur lg:top-6 lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <div className="flex items-start gap-4 lg:block">
-            <div className="w-[120px] shrink-0 sm:w-[160px] lg:mx-auto lg:w-full lg:max-w-[400px]"><RingsArt stage={st.stage} anchorLabel="HND1 + proof hash" /></div>
+            <div className="h-[118px] shrink-0 overflow-hidden sm:h-[150px] [&_svg]:h-full [&_svg]:w-auto lg:mx-auto lg:h-auto lg:w-full lg:max-w-[400px] lg:overflow-visible lg:[&_svg]:h-auto lg:[&_svg]:w-full"><RingsArt stage={st.stage} anchorLabel="HND1 + proof hash" /></div>
             <div className="min-w-0 flex-1 lg:mt-4">
               <p className="font-mono text-[13px] text-dim lg:hidden">step {st.n} of 07</p>
               <p className="headline text-[20px] lg:hidden">{st.title}</p>
