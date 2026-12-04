@@ -5,6 +5,7 @@ import { ChainError } from './redact.js';
 import { EXPLORER_TX, defaultConfig, ChainConfig, REPO_ROOT } from './config.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { KeySigner, accountSignerFrom } from './keys.js';
 import { sponsorAccount, sponsorSigner } from './sponsor.js';
 import { seedKeySigner, addressForCredNumber } from './accounts.js';
@@ -23,7 +24,26 @@ function loadDeployment(): { index: bigint; subindex: bigint; moduleRef: string 
 export const POLICY = { ...loadDeployment(), name: 'qhands_policy' } as const;
 /** VAA placeholder of the labelled DEV demo worker records (no real Verify & Access audit record behind it). */
 export const DEMO_VAA = '3b926168ba57215f9e1571848727d658fa07704235e2b9bd4fa89b4a89aad8d4';
-export const policyAddress = () => sdk.ContractAddress.create(POLICY.index, POLICY.subindex);
+/** Every qhands_policy instance this deployment knows (config/deployment.json: `contract` = <13225,0>, `a2a.contract` = <13232,0>). Calls to any other address are refused. */
+export const POLICY_INSTANCES: string[] = (() => {
+  const f = process.env.QHANDS_DEPLOYMENT ?? resolve(REPO_ROOT, 'config/deployment.json');
+  if (!existsSync(f)) return [];
+  const j = JSON.parse(readFileSync(f, 'utf8')); const out: string[] = [];
+  for (const c of [j.contract, j.a2a?.contract]) if (c?.index) out.push(`<${c.index},${c.subindex ?? 0}>`);
+  return out;
+})();
+/** The instance new tasks (and new worker records) go to: POLICY (QHANDS_POLICY_INSTANCE=a2a selects <13232,0>). */
+export const CURRENT_POLICY_INSTANCE = `<${POLICY.index},${POLICY.subindex}>`;
+const policyCtx = new AsyncLocalStorage<string>();
+export function parseInstance(i: string): { index: bigint; subindex: bigint } {
+  const m = /^<(\d+),(\d+)>$/.exec(i); if (!m) throw new Error('bad policy instance ' + i);
+  if (POLICY_INSTANCES.length && !POLICY_INSTANCES.includes(i)) throw new Error(`policy instance ${i} is not one of ${POLICY_INSTANCES.join(', ')}`);
+  return { index: BigInt(m[1]), subindex: BigInt(m[2]) };
+}
+/** Runs fn with every policy read/call pointed at `instance` (a task's own instance). Unknown instances throw. */
+export function withPolicyInstance<T>(instance: string | null | undefined, fn: () => T): T { if (!instance) return fn(); parseInstance(instance); return policyCtx.run(instance, fn); }
+export const currentPolicyInstance = () => policyCtx.getStore() ?? CURRENT_POLICY_INSTANCE;
+export const policyAddress = () => { const a = parseInstance(currentPolicyInstance()); return sdk.ContractAddress.create(a.index, a.subindex); };
 
 /** Reject codes of the contract, indexed by -code (frozen order, README of qhands_policy). */
 export const POLICY_ERRORS: Record<number, string> = {
@@ -103,17 +123,20 @@ export interface PolicyCallParams {
   sender: string; method: string; paramHex: string; nonce: string; expirySec: number; energy: string;
   /** sponsor account (fee payer) or null when the sender pays its own fee (the verifier) */
   sponsor: string | null;
+  /** the policy instance "<index,subindex>" (part of the digest); absent = the current instance */
+  contract?: string;
 }
 export const DEFAULT_ENERGY = 10_000n;
 
 export async function preparePolicyCall(o: { sender: string; method: string; param: Buffer; ttlMinutes?: number; sponsored?: boolean; energy?: bigint; cfg?: ChainConfig }): Promise<PolicyCallParams> {
   const n = await withRetry(() => getClient().getNextAccountNonce(sdk.AccountAddress.fromBase58(o.sender)), { label: 'nonce' });
   const sp = o.sponsored === false ? null : (await sponsorAccount(o.cfg)).address;
-  return { sender: o.sender, method: o.method, paramHex: o.param.toString('hex'), nonce: n.nonce.toString(), expirySec: Math.floor(Date.now() / 1000) + 60 * (o.ttlMinutes ?? 20), energy: String(o.energy ?? DEFAULT_ENERGY), sponsor: sp };
+  return { sender: o.sender, method: o.method, paramHex: o.param.toString('hex'), nonce: n.nonce.toString(), expirySec: Math.floor(Date.now() / 1000) + 60 * (o.ttlMinutes ?? 20), energy: String(o.energy ?? DEFAULT_ENERGY), sponsor: sp, contract: currentPolicyInstance() };
 }
 
 export function buildPolicyCall(p: PolicyCallParams) {
-  const b = sdk.Transaction.updateContract({ amount: sdk.CcdAmount.zero(), address: policyAddress(), receiveName: sdk.ReceiveName.fromString(`${POLICY.name}.${p.method}`), message: sdk.Parameter.fromBuffer(Buffer.from(p.paramHex, "hex") as any) }, sdk.Energy.create(BigInt(p.energy)))
+  const at = p.contract ? parseInstance(p.contract) : null;
+  const b = sdk.Transaction.updateContract({ amount: sdk.CcdAmount.zero(), address: at ? sdk.ContractAddress.create(at.index, at.subindex) : policyAddress(), receiveName: sdk.ReceiveName.fromString(`${POLICY.name}.${p.method}`), message: sdk.Parameter.fromBuffer(Buffer.from(p.paramHex, "hex") as any) }, sdk.Energy.create(BigInt(p.energy)))
     .addMetadata({ sender: sdk.AccountAddress.fromBase58(p.sender), nonce: sdk.SequenceNumber.create(BigInt(p.nonce)), expiry: sdk.TransactionExpiry.fromEpochSeconds(BigInt(p.expirySec)) });
   return p.sponsor ? b.addMultiSig(1n).addSponsor(sdk.AccountAddress.fromBase58(p.sponsor)).build() : b.build();
 }
@@ -139,7 +162,8 @@ export async function readPolicyTx(hash: string): Promise<PolicyTx> {
   const rr = s.rejectReason;
   const code = rr?.rejectReason;
   const reject = rr ? (typeof code === 'number' ? POLICY_ERRORS[-code] ?? String(code) : JSON.stringify(rr, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)).slice(0, 160)) : null;
-  const mine = (e: any) => e?.tag === 'Updated' && String(e.address?.index) === String(POLICY.index) && String(e.address?.subindex) === String(POLICY.subindex);
+  const known = POLICY_INSTANCES.length ? POLICY_INSTANCES : [CURRENT_POLICY_INSTANCE];
+  const mine = (e: any) => e?.tag === 'Updated' && known.includes(`<${e.address?.index},${e.address?.subindex}>`);
   const upd = [...(s.events ?? [])].reverse().find(mine);
   const evs: string[] = (upd?.events ?? []).map((e: any) => String(e?.hex ?? e));
   const method = upd?.receiveName ? String(upd.receiveName).replace(`${POLICY.name}.`, '') : (rr?.receiveName ? String(rr.receiveName).replace(`${POLICY.name}.`, '') : null);

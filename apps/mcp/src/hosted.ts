@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
-import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr } from '@qhands/chain';
+import { resolve } from 'node:path';
+import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr, roleAddress, roleSigner, ConsentLedger, defaultConfig } from '@qhands/chain';
+import { hireAgent } from '@qhands/worker-agent';
 import { buildServer, AgentSide, HandsHttp, FactoryClient } from '@qhands/api';
 import { createMcpHandler } from './http.js';
 import { mountX402 } from './x402-hosted.js';
@@ -21,7 +23,19 @@ async function main() {
   // the MCP agent talks to this same process over loopback
   const http = new HandsHttp(`http://127.0.0.1:${port}`);
   const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, key) });
-  const mcp = createMcpHandler({ agent, http });
+  // hire_agent on the hosted MCP: 1716 pays other badge-verified agents over x402. Testnet spend guard: price cap and a daily count.
+  const owner = await roleAddress('owner');
+  const capPerHire = BigInt(process.env.QHANDS_HOSTED_A2A_MAX_MICRO ?? '200000'), perDay = Number(process.env.QHANDS_HOSTED_A2A_PER_DAY ?? '20');
+  const day = { key: '', n: 0 };
+  const guardedHire: typeof hireAgent = async (p, i) => {
+    const today = new Date().toISOString().slice(0, 10); if (day.key !== today) { day.key = today; day.n = 0; }
+    if (day.n >= perDay) return { status: 'refused', stage: 'identity', code: 'daily_limit', reason: `the hosted demo agent hires at most ${perDay} agents per day (testnet spend guard)`, retry: false } as never;
+    day.n++;
+    return hireAgent(p, { ...i, maxPriceMicro: i.maxPriceMicro < capPerHire ? i.maxPriceMicro : capPerHire });
+  };
+  const mcp = createMcpHandler({ agent, http,
+    a2a: { payer: { token, fundingAccount: account, fundingSigners: [roleSigner('agent')], ownerAccount: owner, control: { scheme: 'concordium-account', account: owner, signers: [roleSigner('owner')] } }, hire: guardedHire },
+    consent: { ownerAccount: owner, ledger: new ConsentLedger(resolve(defaultConfig().dataDir, 'consent-ledger.json')) } });
   const rest = getRequestListener(built.app.fetch);
   const x402 = await mountX402({ token });
   console.log('x402', JSON.stringify(x402.status));

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type RecordFromPresentationRequest, type RecordFromPresentationResult } from '@qhands/chain';
+import { signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type RecordFromPresentationRequest, type RecordFromPresentationResult, withPolicyInstance } from '@qhands/chain';
 import { issueRequestMac, checkRequestMac, V1_REQUEST_TTL_MS } from './v1-mac.js';
 import { KeyStore } from './keystore.js';
 import type { V1Port } from './v1.js';
@@ -176,7 +176,9 @@ export class VerifierCore implements VerifierPort {
     } finally { this.inFlightV1.delete(id); }
   }
 
-  async attest(req: AttestRequest): Promise<AttestResult> {
+  /** Runs on the task's own policy instance (only the instances in config/deployment.json are accepted). */
+  async attest(req: AttestRequest): Promise<AttestResult> { return withPolicyInstance(req.policyInstance, () => this.attestOn(req)); }
+  private async attestOn(req: AttestRequest): Promise<AttestResult> {
     if (!this.store.has(req.taskId)) refuse('unknown_task', 'No verifier keys were provisioned for this task.');
     const k = this.store.getOrCreate(req.taskId); const pc = this.policy();
     const t = await pc.viewTask(req.policyTaskId);

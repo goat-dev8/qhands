@@ -7,7 +7,7 @@ import { createMcpServer } from './server.js';
 
 /** Streamable HTTP entry. One MCP session per client; every session shares the same agent identity (this process is one agent). */
 /** The request handler alone, so the hosted service can mount /mcp next to the REST API on one port. */
-export function createMcpHandler(o: { agent: AgentSide; http: HandsHttp }) {
+export function createMcpHandler(o: { agent: AgentSide; http: HandsHttp } & Partial<Pick<Parameters<typeof createMcpServer>[0], 'a2a' | 'consent'>>) {
   const sessions = new Map<string, { transport: StreamableHTTPServerTransport; stop: () => void; close: () => Promise<void> }>();
   const handler = async (req: IncomingMessage, res: ServerResponse) => {
     try {
@@ -18,7 +18,7 @@ export function createMcpHandler(o: { agent: AgentSide; http: HandsHttp }) {
       let sess = sid ? sessions.get(sid) : undefined;
       if (!sess) {
         if (sid || req.method !== 'POST') { res.writeHead(404).end('unknown session'); return; }
-        const { server, stopDrivers } = createMcpServer({ agent: o.agent, http: o.http });
+        const { server, stopDrivers } = createMcpServer({ agent: o.agent, http: o.http, a2a: o.a2a, consent: o.consent });
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID(), onsessioninitialized: id => { sessions.set(id, sess!); } });
         sess = { transport, stop: stopDrivers, close: () => server.close() };
         transport.onclose = () => { if (transport.sessionId) sessions.delete(transport.sessionId); stopDrivers(); };

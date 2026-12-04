@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { z } from 'zod';
 import {
   EXPLORER_TX, KEY_INDEX, fixedSigner, localKeySigner, signDigestHex, verifyKeySig, registryAgeDays, safeErr, formatEUDemo,
-  policyParams, approvalDigestHex, attestMemo, taskIdFromEvents, verifyAttestTx, POLICY, DEMO_VAA,
+  policyParams, approvalDigestHex, attestMemo, taskIdFromEvents, verifyAttestTx, POLICY, DEMO_VAA, withPolicyInstance, CURRENT_POLICY_INSTANCE, POLICY_INSTANCES,
   type KeySigner, type PreparedEscrow, type TransferParams, type BadgeReport, type PolicyCallParams,
 } from '@qhands/chain';
 import {
@@ -120,7 +120,7 @@ export class Hands {
       txs: { deploy: link(t.deployTx), fund: link(t.fundTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) },
       proof: t.proofCiphertextSha256 ? { plaintextSha256: t.proofPlaintextSha256, ciphertextSha256: t.proofCiphertextSha256, submittedAt: t.proofSubmittedAt } : null,
       pqSigned: !!t.pqKeyHash, mlDsaKeyHash: t.pqKeyHash,
-      policy: this.policy ? { contract: `<${POLICY.index},${POLICY.subindex}>`, taskId: t.policyTaskId, country: t.country, controlAccount: t.controlAccount, txs: { post: link(t.policyPostTx), accept: link(t.policyAcceptTx), submitProof: link(t.policySubmitTx), attest: link(t.attestTx), workerRecord: link(t.workerRecordTx) } } : null,
+      policy: this.policy ? { contract: this.inst(t), taskId: t.policyTaskId, country: t.country, controlAccount: t.controlAccount, txs: { post: link(t.policyPostTx), accept: link(t.policyAcceptTx), submitProof: link(t.policySubmitTx), attest: link(t.attestTx), workerRecord: link(t.workerRecordTx) } } : null,
       rejectReason: t.rejectReason, verdict: t.verdict, receiptHash: t.receiptHash, anchorError: t.anchorError, createdAt: t.createdAt, updatedAt: t.updatedAt,
     };
   }
@@ -194,7 +194,7 @@ export class Hands {
       rejectReason: null, verdict: null, releaseKeyIndexesJson: null, receiptJson: null, receiptHash: null, anchorTx: null, anchorDataHex: null, anchorError: null,
       agentSecretHash: sha(agentKey), workerSecretHash: null,
       pqKeyHash: hireCheck?.pqKeyHash ?? null, hireSigJson: hire ? JSON.stringify(hire) : null,
-      controlAccount: null, policyTaskId: null, policyPostTx: null, policyAcceptTx: null, policySubmitTx: null, attestTx: null, workerRecordTx: null, country: null,
+      controlAccount: null, policyTaskId: null, policyPostTx: null, policyAcceptTx: null, policySubmitTx: null, attestTx: null, workerRecordTx: null, country: null, policyInstance: this.policy ? CURRENT_POLICY_INSTANCE : null,
       createdAt: this.iso(), updatedAt: this.iso(),
     };
     let awaiting: { kind: string; actionId: string; from: Role } | undefined;
@@ -272,7 +272,7 @@ export class Hands {
     let recordTx: string | null = null;
     if (this.policy) {
       // the contract decides: a valid, unexpired WorkerRecord with a matching residence. The DEV allow-list only requests a labelled DEMO record.
-      const wv = await this.policy.viewWorker(b.workerAccount);
+      const wv = await withPolicyInstance(this.inst(t), () => this.policy!.viewWorker(b.workerAccount));
       if (!wv.ok && wv.reject !== 'WorkerNotFound') throw new HandsError('policy_unknown', 503, 'The policy contract could not be read right now. Retry shortly.', { error: wv.error ?? wv.reject });
       if (!wv.ok) {
         const dev = await this.workers.verify(b.workerAccount);
@@ -291,7 +291,7 @@ export class Hands {
     let acceptParamHex = '';
     if (this.policy) {
       acceptParamHex = policyParams.taskId(BigInt(t.policyTaskId!)).toString('hex');
-      if (this.cfg.policyPreflight) { const pf = await this.policy.preflight({ sender: b.workerAccount, method: 'accept', paramHex: acceptParamHex }); if (!pf.ok) throw new HandsError('policy_refused', 403, `The policy contract refuses this worker (${pf.reject ?? 'rejected'}).`, { reject: pf.reject, chainTxSent: false }); }
+      if (this.cfg.policyPreflight) { const pf = await withPolicyInstance(this.inst(t), () => this.policy!.preflight({ sender: b.workerAccount, method: 'accept', paramHex: acceptParamHex })); if (!pf.ok) throw new HandsError('policy_refused', 403, `The policy contract refuses this worker (${pf.reject ?? 'rejected'}).`, { reject: pf.reject, chainTxSent: false }); }
     }
     await this.chain.ensureAllowListed(b.workerAccount); // the wage token only accepts allow-listed recipients
     const credNumber = this.policy ? t.escrowCredNumber! : await this.chain.allocateCredNumber(t.id);
@@ -308,8 +308,11 @@ export class Hands {
   }
 
   // ------------------------------------------------------------------ policy contract actions (signed remotely by the account owners)
+  /** The task's own qhands_policy instance: set at creation; rows from before the column are on the first instance <13225,0>. */
+  private inst(t: TaskRow): string | null { return this.policy ? (t.policyInstance ?? POLICY_INSTANCES[0] ?? CURRENT_POLICY_INSTANCE) : null; }
+
   private async openPolicyAction(t: TaskRow, kind: 'policy_post' | 'policy_accept' | 'policy_submit_proof', sender: string, method: string, paramHex: string, role: Role): Promise<ActionRow> {
-    const call = await this.policy!.prepareCall({ sender, method, paramHex });
+    const call = await withPolicyInstance(this.inst(t), () => this.policy!.prepareCall({ sender, method, paramHex }));
     const act: ActionRow = { id: this.id('A-'), taskId: t.id, kind, paramsJson: JSON.stringify({ call }), digest: await this.policy!.digest(call), rolesNeeded: [role], sigs: {}, state: 'open', resultTx: null, error: null, createdAt: this.iso() };
     this.book.insertAction(act);
     return act;
@@ -334,7 +337,7 @@ export class Hands {
     const exp: number = isPolicy ? (p.call as PolicyCallParams).expirySec : a.kind === 'escrow_deploy' ? (p as PreparedEscrow).expirySec : (p as TransferParams).expirySec;
     if (exp > Math.floor(this.now().getTime() / 1000) + 120) return a;
     if (isPolicy) {
-      const c = p.call as PolicyCallParams; const call = await this.policy!.prepareCall({ sender: c.sender, method: c.method, paramHex: c.paramHex });
+      const c = p.call as PolicyCallParams; const call = await withPolicyInstance(c.contract ?? this.inst(t), () => this.policy!.prepareCall({ sender: c.sender, method: c.method, paramHex: c.paramHex }));
       this.book.updateAction(a.id, { paramsJson: JSON.stringify({ call }), digest: await this.policy!.digest(call), sigs: {} });
     } else if (a.kind === 'escrow_deploy') {
       const vk = await this.verifier.provision(t.id);
@@ -555,7 +558,7 @@ export class Hands {
   /** Policy mode: the proof must be on the contract (submit_proof), the agent signs an approval with its escrow key, the verifier sends attest_release and only then is the release opened. */
   private async attestOrThrow(t: TaskRow, kind: 'release' | 'refund', reason: Parameters<Hands['verifier']['attest']>[0]['reason'], approvalSig?: string): Promise<string> {
     try {
-      const r = await this.verifier.attest({ taskId: t.id, policyTaskId: t.policyTaskId!, kind, reason, ...(approvalSig ? { approvalSig } : {}) });
+      const r = await this.verifier.attest({ taskId: t.id, policyTaskId: t.policyTaskId!, policyInstance: this.inst(t) ?? undefined, kind, reason, ...(approvalSig ? { approvalSig } : {}) });
       this.book.updateTask(t.id, { attestTx: r.attestTx }, this.iso());
       this.log(t.id, 'attested', { kind, reason, tx: r.attestTx });
       this.seal(this.task(t.id), 'attest', 'verifier', { kind, reason, policyTaskId: t.policyTaskId }, { attestTx: r.attestTx });
@@ -652,7 +655,7 @@ export class Hands {
       agent: { registryToken: t.agentToken, agentAccount: t.agentAccount, ownerAccount: t.ownerAccount, paymentWallet: this.badgeCache.get(t.agentToken)?.report.agent?.agentWallet ?? null,
         client: (posted?.agentClient as string | undefined) ?? null, model: (posted?.agentModel as string | undefined) ?? null, modelNote: 'Declared by the calling software when it created the task; QHands cannot verify it.' },
       givenBy: { instruction: 'the agent posted this task through the QHands API or MCP server', agentOperator: t.ownerAccount, workerAccount: t.workerAccount },
-      authorisation: { agentBadge: posted?.badge ?? null, controlAccount: t.controlAccount, policyContract: this.policy ? `<${POLICY.index},${POLICY.subindex}>` : null, policyTaskId: t.policyTaskId },
+      authorisation: { agentBadge: posted?.badge ?? null, controlAccount: t.controlAccount, policyContract: this.policy ? this.inst(t) : null, policyTaskId: t.policyTaskId },
       decisions,
       payment: { token: 'EUDemo (test wage token)', amountMicro: t.wageMicro, amount: formatEUDemo(BigInt(t.wageMicro)), escrowAccount: t.escrowAccount, recipient: t.workerAccount,
         txs: { deploy: link(t.deployTx), fund: link(t.fundTx), attest: link(t.attestTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) } },
@@ -683,7 +686,7 @@ export class Hands {
       receipt: env ? { envelope: env, verify: verdict, pqKeyHashPinned: pinned } : null,
       qseals: this.book.sealsForTask(t.id).map(j => { const q = JSON.parse(j) as QSeal; const v = verifyQSeal(q, { mldsa65PkSha256: pqKeyHash(this.keys.mldsa65.publicKey) }); return { id: sealId(q), kind: q.receipt.kind, at: q.receipt.at, refs: q.receipt.refs, dataHash: q.receipt.dataHash, ed25519: v.ed25519, mldsa65: v.mldsa65, ok: v.ok, envelope: q }; }),
       pq: { signedHire: !!t.pqKeyHash, agentMlDsaKeyHash: t.pqKeyHash, serviceMlDsaKeyHash: pinned, note: 'Q1 hire signature and Q2 Q-Seals are Ed25519 + ML-DSA-65 hybrids; the daily history root (Q3) is SLH-DSA.' },
-      policy: this.policy ? { contract: `<${POLICY.index},${POLICY.subindex}>`, policyTaskId: t.policyTaskId, txs: { post: t.policyPostTx, workerRecord: t.workerRecordTx, accept: t.policyAcceptTx, submitProof: t.policySubmitTx, attest: t.attestTx }, memo: t.attestTx ? attestMemo(t.attestTx) : null } : null,
+      policy: this.policy ? { contract: this.inst(t), policyTaskId: t.policyTaskId, txs: { post: t.policyPostTx, workerRecord: t.workerRecordTx, accept: t.policyAcceptTx, submitProof: t.policySubmitTx, attest: t.attestTx }, memo: t.attestTx ? attestMemo(t.attestTx) : null } : null,
       sealed: 'The photo is encrypted to the agent. Only its hashes are public.',
       limits: ['Testnet only. EUDemo is a test wage token.', 'Worker verification in M1 is a DEV allow-list, not real identity verification.', 'Accounts are Ed25519 and not quantum-safe; only the receipt signature and the sealed proof are post-quantum hybrid.'],
     };
@@ -700,7 +703,7 @@ export class Hands {
         }
         if (t.releaseTx) chain.releaseSignerSet = await this.chain.readSignerSet(t.releaseTx);
         if (t.refundTx) chain.refundSignerSet = await this.chain.readSignerSet(t.refundTx);
-        if (this.policy && t.policyTaskId) { const v = await this.policy.viewTask(t.policyTaskId); chain.policyTask = v.ok ? v.value : { unreadable: v.reject ?? v.error }; }
+        if (this.policy && t.policyTaskId) { const v = await withPolicyInstance(this.inst(t), () => this.policy!.viewTask(t.policyTaskId!)); chain.policyTask = v.ok ? v.value : { unreadable: v.reject ?? v.error }; }
       } catch (e) { chain.error = safeErr(e); }
       out.chain = chain;
     }
@@ -723,7 +726,7 @@ export class Hands {
           add('escrow holds the agent and worker keys announced at accept', s.keys[0] === t.agentPublicKey && s.keys[1] === t.workerPublicKey);
           add('escrow account paid no CCD (fees are sponsored)', s.ccdMicro === '0', s.ccdMicro);
         }
-        if (this.policy && t.policyTaskId) await this.replayPolicy(t, add);
+        if (this.policy && t.policyTaskId) await withPolicyInstance(this.inst(t), () => this.replayPolicy(t, add));
         if (t.fundTx) {
           const f = await this.chain.readTransfer(t.fundTx);
           const ok = f.ok && f.transfers.some(x => x.from === t.agentAccount && x.to === t.escrowAccount && x.amountMicro === t.wageMicro && x.tokenId === 'EUDemo');

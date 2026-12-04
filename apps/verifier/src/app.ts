@@ -36,6 +36,6 @@ export function createVerifierApp(core: VerifierCore, hmacSecret: string) {
   app.post('/record/worker', async c => c.json(await core.recordWorker(z.object({ workerAccount: z.string().length(50), mode: z.literal('DEV_DEMO'), residence: z.string().length(2), ttlDays: z.number().int().min(1).max(365).optional() }).parse(body(c)))));
   app.post('/v1/request', async c => c.json(await core.createV1Request(z.object({ workerAccount: z.string().length(50) }).parse(body(c)))));
   app.post('/v1/record', async c => c.json(await core.recordFromPresentation(z.object({ workerAccount: z.string().length(50), requestJson: z.unknown(), requestMac: z.string().max(200), presentationJson: z.unknown(), ttlDays: z.number().int().min(1).max(365).optional() }).parse(body(c)) as never)));
-  app.post('/attest', async c => c.json(await core.attest(z.object({ taskId: id, policyTaskId: z.string().regex(/^\d{1,18}$/), kind: z.enum(['release', 'refund']), reason: z.string(), approvalSig: hex.length(128).optional() }).parse(body(c)) as never)));
+  app.post('/attest', async c => c.json(await core.attest(z.object({ taskId: id, policyTaskId: z.string().regex(/^\d{1,18}$/), kind: z.enum(['release', 'refund']), reason: z.string(), approvalSig: hex.length(128).optional(), policyInstance: z.string().regex(/^<\d{1,12},\d{1,6}>$/).optional() }).parse(body(c)) as never)));
   return app;
 }

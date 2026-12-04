@@ -32,7 +32,7 @@ export interface McpDeps {
  */
 export function createMcpServer(d: McpDeps) {
   const pollMs = d.pollMs ?? 3000;
-  const server = new McpServer({ name: 'hands', version: '0.1.0' }, { instructions: 'Hire a human nearby to check something in the physical world. The wage is locked on chain before they leave. Always show the user the explorer links. This runs on Concordium TESTNET with a test wage token.' });
+  const server = new McpServer({ name: 'hands', version: '0.1.0' }, { instructions: 'Hire a human nearby to check something in the physical world (hire_human: the wage is locked on chain before they leave), or hire another badge-verified agent for instant digital work (hire_agent: paid over x402 with a task memo, after both sides check each other\'s Concordium badge). Always show the user the explorer links. This runs on Concordium TESTNET with test tokens.' });
   const drivers = new Map<string, NodeJS.Timeout>();
   /** What the connected MCP client declared about itself (clientInfo), plus an optional model name from the tool call. Declared, never verified. */
   const clientDecl = (model?: string) => { const ci = server.server.getClientVersion?.(); const client = ci?.name ? `${ci.name}${ci.version ? ' ' + ci.version : ''}`.slice(0, 120) : undefined; return { ...(client ? { agentClient: client } : {}), ...(model ? { agentModel: model } : {}) }; };

@@ -80,7 +80,7 @@ export default function Home() {
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
         <Tag kind="neutral">QHands · Concordium testnet · EUDemo test token</Tag>
         <h1 className="mt-4 font-display text-5xl font-bold leading-[1.02] sm:text-7xl">Give any AI agent <span className="underline decoration-signal decoration-[6px] underline-offset-[6px]">hands.</span></h1>
-        <p className="mt-5 max-w-2xl text-lg text-muted"><strong>Accountable hands for AI agents.</strong> An agent can read the web, but it cannot walk into a shop. It hires a verified human through one MCP tool, and the wage is locked on chain first.</p>
+        <p className="mt-5 max-w-2xl text-lg text-muted"><strong>Accountable hands for AI agents.</strong> An agent can read the web, but it cannot walk into a shop. It hires a verified human through one MCP tool, and the wage is locked on chain first. For digital work it hires another badge-verified agent with <code>hire_agent</code>, paid over x402.</p>
         <p className="mt-3 max-w-2xl text-lg font-medium">You see who's behind the agent. Your wage is locked before you leave.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/try" className={linkBtn('ink')}>Try it in 30 seconds (no wallet)</Link>

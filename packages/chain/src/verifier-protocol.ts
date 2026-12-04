@@ -48,6 +48,8 @@ export interface AttestRequest {
   taskId: string; policyTaskId: string; kind: 'release' | 'refund'; reason: ReleaseReason | RefundReason;
   /** release by the agent: signature of the agent's escrow key over approvalDigestHex(policyTaskId, proofHash) */
   approvalSig?: string;
+  /** the task's qhands_policy instance "<index,subindex>" (absent = the verifier's current instance) */
+  policyInstance?: string;
 }
 export interface AttestResult { attestTx: string }
 
