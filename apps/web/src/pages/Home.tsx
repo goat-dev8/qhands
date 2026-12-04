@@ -9,20 +9,14 @@ import { RECORDED_FILE, RECORDED_RUN as R } from '../lib/recorded';
 import { eudemo } from '../lib/format';
 import { Sk, Source, TxLink, linkBtn } from '../components/ui';
 import { HeroFigure } from '../components/HeroFigure';
+import { useLatest } from '../lib/live';
+import { Story } from '../components/Story';
 
 const recordedTask: Task = {
   id: R.taskId, status: 'released', agentToken: R.agentToken, agentAccount: '', ownerAccount: R.owner, question: R.question, place: R.place, radiusM: 300, wageMicro: R.wageMicro, wage: '1.000000 EUDemo (test wage token)',
   deadline: '', worker: R.worker, nonceWord: null, escrowAccount: R.escrow, txs: { deploy: R.txs.deploy, fund: R.txs.fund, release: R.txs.release, refund: null, anchor: R.txs.anchor }, proof: null, rejectReason: null, verdict: 'approved', receiptHash: R.receiptSha256, anchorError: null, createdAt: '', updatedAt: '',
 };
-const R14 = 'The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.';
 
-function useLatest() {
-  return useQuery({
-    queryKey: ['latest-task'],
-    queryFn: async () => { const r = await api('/tasks?limit=1', z.object({ tasks: z.array(TaskSchema) })); return r.tasks[0] ?? null; },
-    refetchInterval: 15_000, retry: 0,
-  });
-}
 
 /** The newest real task, seen from both sides: what the agent asked, and what the worker's phone shows. */
 function LiveSplit() {
@@ -50,16 +44,27 @@ function LiveSplit() {
           <p className="mb-2 text-[13px] text-muted">The agent says</p>
           <pre className="hash overflow-x-auto whitespace-pre-wrap text-[12.5px] leading-relaxed text-ink">{`hire_human({
   question: ${JSON.stringify(t.question)},
+  place: ${JSON.stringify(t.place.label || 'place')},
   wage: "${eudemo(t.wageMicro)} EUDemo",
   radius_m: ${t.radiusM}
 })`}</pre>
+          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[13.5px] text-muted">Status: <strong className="text-ink">{t.status}</strong>{t.txs.fund && <> · wage locked <TxLink hash={t.txs.fund.hash} /></>}</p>
         </div>
         <div className="border-t border-line p-4 sm:border-t-0">
           <p className="mb-2 text-[13px] text-muted">The worker sees</p>
-          <p className="text-[15px] font-medium">{t.question}</p>
-          <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[13.5px] text-ok-text">Wage locked on chain {t.txs.fund ? <TxLink hash={t.txs.fund.hash} label="tx" /> : <span className="text-muted">(locks when you accept)</span>}</p>
-          <p className="mt-2 text-[13.5px] text-muted">Agent #{t.agentToken}{w ? <>: badge {w.badge.state === 'valid' ? 'valid ✓' : w.badge.state}{w.registryAgeDays !== null ? `, ${w.registryAgeDays} days on the registry` : ''}</> : ''}</p>
-          <Link to="/w" className="mt-3 inline-flex min-h-11 items-center font-semibold text-signal underline">Open the worker app →</Link>
+          <div className="mx-auto w-full max-w-[320px] rounded-[1.75rem] border-2 border-line bg-paper p-3" aria-label="Worker phone">
+            <div className="mx-auto mb-2 h-1.5 w-14 rounded-full bg-line" aria-hidden />
+            <div className="space-y-2 rounded-2xl bg-raise p-3">
+              <div className="flex items-center justify-between gap-2"><span className="font-display font-bold">Nearby task</span><span className="num rounded-full bg-signal px-2.5 py-0.5 text-[12.5px] font-semibold text-paper">{eudemo(t.wageMicro)} EUDemo</span></div>
+              <p className="text-[14.5px] font-medium">{t.question}</p>
+              <p className="flex flex-wrap items-center gap-1.5 text-[13px] text-ok-text">Wage locked on chain {t.txs.fund ? <TxLink hash={t.txs.fund.hash} label="tx" /> : <span className="text-muted">(locks when you accept)</span>}</p>
+              <div className="rounded-xl border border-line p-2 text-[12.5px]">
+                <div className="font-semibold">Who is behind it</div>
+                <div className="mt-0.5 text-muted">Agent #{t.agentToken}{w ? <>: badge {w.badge.state === 'valid' ? 'valid ✓' : w.badge.state}{w.registryAgeDays !== null ? `, ${w.registryAgeDays} days on the registry` : ''}</> : ''}</div>
+              </div>
+              <Link to="/w" className={`${linkBtn('primary')} w-full`}>Open the worker app</Link>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -75,11 +80,14 @@ const CTAS = <div className="flex flex-wrap gap-x-4 gap-y-3">
   <Cta to="/w/me" note="Connect, verify, take a task, get paid">Real run with your Concordium Wallet</Cta>
 </div>;
 
-const HOLDS: { t: string; d: string; to: string; cta: string }[] = [
-  { t: "Who's behind this agent", d: 'Before you leave, you see the agent token, its owner account and a valid badge read from the Concordium registry. No badge, no task.', to: '/w', cta: 'See it on a task' },
-  { t: "Money that can't be taken", d: 'The wage sits in a fresh escrow with four keys and a threshold of three. The agent holds one key and can never move the wage with it.', to: '/attack', cta: 'Try to break it' },
-  { t: 'Proof that stays private', d: 'Your photo is encrypted in your browser to the agent. Only hashes go public, and a signed proof is anchored on chain.', to: '/judges', cta: 'Check a proof' },
-];
+const PathCard = ({ to, tag, title, body, cta, tone }: { to: string; tag: string; title: string; body: string; cta: string; tone: 'primary' | 'quiet' }) => (
+  <div className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-card p-5 sm:p-6">
+    <span className="rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-signal">{tag}</span>
+    <h3 className="headline text-[28px] sm:text-[34px]">{title}</h3>
+    <p className="max-w-[48ch] text-[16px] text-muted">{body}</p>
+    <Link to={to} className={`${linkBtn(tone)} mt-auto`}>{cta} →</Link>
+  </div>
+);
 
 export default function Home() {
   const gut = 'px-[clamp(18px,3.4vw,48px)]';
@@ -93,14 +101,15 @@ export default function Home() {
         <HeroFigure className="w-full max-w-[720px] justify-self-center" />
       </section>
 
-      <section aria-label="How the wage is held" className="mx-auto grid max-w-[1240px] gap-x-10 gap-y-8 border-t border-line py-14 md:grid-cols-3">
-        {HOLDS.map(c => (
-          <div key={c.t} className="flex flex-col items-start gap-2">
-            <h2 className="headline text-[26px] sm:text-[28px]">{c.t}</h2>
-            <p className="text-[16px] text-muted">{c.d}</p>
-            <Link to={c.to} className="inline-flex min-h-11 items-center font-semibold underline decoration-signal underline-offset-4">{c.cta} →</Link>
-          </div>
-        ))}
+      <Story />
+
+      <section aria-labelledby="ways" className="mx-auto max-w-[1240px] border-t border-line py-14">
+        <h2 id="ways" className="headline mb-5 text-[30px] sm:text-[36px]">Two ways in, both live on testnet</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <PathCard to="/try" tag="Quick demo · no wallet" tone="primary" title="See the whole loop in 30 seconds" body="One click runs hire, lock, proof, approval, payout and anchor on Concordium testnet, using labelled team demo accounts. Nothing of yours is touched." cta="Run the quick demo" />
+          <PathCard to="/w/me" tag="Real run · your Concordium Wallet" tone="quiet" title="Do it as a real worker" body="Connect your wallet, verify once, take a real task, get paid in the EUDemo test token and open the public proof. Live on testnet; it uses your own wallet account." cta="Start with my wallet" />
+        </div>
+        <p className="mt-4 text-[15px] text-muted">Prefer to look first? <Link to="/w" className="font-semibold text-ink underline decoration-signal underline-offset-4">Become a worker: see tasks near you</Link> on the map.</p>
       </section>
 
       <section aria-labelledby="newest" className="mx-auto max-w-[1240px] border-t border-line py-14">
@@ -109,9 +118,9 @@ export default function Home() {
       </section>
 
       <section aria-label="Pull the anchor up yourself" className="mx-auto flex max-w-[1240px] flex-col items-start gap-5 border-t border-line pb-20 pt-14">
+        <span className="rounded-xl bg-ok px-4 py-3 font-mono text-[15px] font-semibold text-paper">HND1 + proof hash</span>
+        <p className="font-mono text-[13.5px] text-muted">anchored on Concordium testnet for every released task</p>
         <h2 className="display text-[44px] sm:text-[64px] lg:text-[clamp(52px,5.4vw,80px)]">Pull the anchor up yourself.</h2>
-        <p className="max-w-[52ch] border-l-[3px] border-signal pl-4 text-[19px] font-semibold leading-snug sm:text-[21px]">{R14}</p>
-        <p className="max-w-[60ch] text-[16px] text-muted">For digital work an agent hires another badge-verified agent with <code className="font-mono text-ink">hire_agent</code>, paid over x402, under the same public proof.</p>
         <div className="flex flex-wrap gap-3"><Link to="/try" className={linkBtn('primary')}>Run the loop yourself</Link><Link to="/judges" className={linkBtn('quiet')}>Open the evidence</Link></div>
         <p className="max-w-3xl text-sm text-muted">Latest on-chain evidence (gowe accounts, testnet): <TxLink hash="d306db27f0e9e6bc2223f97aad7dd0a66768e1886be232df477907b17e005159" label="release d306db27…" /> (escrow release, E5) and <TxLink hash="e9666653c1e213d2c4ce58bf8f5d1ae6ad8cc505a30bff69e660d46cc237ce5b" label="day anchor e9666653…" /> (QH1R history root).</p>
       </section>
