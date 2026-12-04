@@ -9,7 +9,7 @@ import { Hono } from 'hono';
 import { x402Facilitator } from '@x402/core/facilitator';
 import { ExactConcordiumScheme } from '@x402/concordium/exact/facilitator';
 import { CONCORDIUM_TESTNET_CAIP2, toConcordiumFacilitatorSigner } from '@x402/concordium';
-import { SponsorBudget, sponsorAccount, summarizeTx, safeErr, defaultConfig, hd, TESTNET } from '@qhands/chain';
+import { SponsorBudget, sponsorAccount, summarizeTx, safeErr, defaultConfig, accountKeyHex, TESTNET } from '@qhands/chain';
 
 /** The nine rules of the Concordium `exact` scheme, as enforced by @x402/concordium 2.33.0 before the sponsor signature is added. */
 export const NINE_CHECKS = [
@@ -29,7 +29,8 @@ export interface FacilitatorOptions { budget?: SponsorBudget; requireFinalizatio
 export async function createFacilitator(o: FacilitatorOptions = {}) {
   const cfg = defaultConfig();
   const sponsor = await sponsorAccount(cfg);
-  const key = hd(cfg).getAccountSigningKey(0, cfg.sponsorIdentity, cfg.sponsorCred).toString('hex');
+  // hosted: the sponsor role key from QHANDS_CRED_KEY_1 (the same single copy the API already holds); locally derived from the seed
+  const key = accountKeyHex(cfg.sponsorIdentity, cfg.sponsorCred, cfg);
   const signer = toConcordiumFacilitatorSigner(sponsor.address, key, { host: TESTNET.host, port: TESTNET.port, useTls: true });
   const network = o.network ?? CONCORDIUM_TESTNET_CAIP2;
   const facilitator = new x402Facilitator().register(network as never, new ExactConcordiumScheme({ signer, requireFinalization: o.requireFinalization ?? true }));
@@ -38,6 +39,21 @@ export async function createFacilitator(o: FacilitatorOptions = {}) {
 }
 
 const payerOf = (p: any): string | undefined => p?.payload?.sender ?? p?.payload?.signedTransaction?.header?.sender;
+
+/** The facilitator as an in-process FacilitatorClient (same budget and safeguards as the HTTP service), for a resource server in the same process. */
+export function localFacilitatorClient(f: Awaited<ReturnType<typeof createFacilitator>>) {
+  return {
+    getSupported: () => f.facilitator.getSupported(),
+    verify: (p: any, r: any) => f.facilitator.verify(p, r),
+    settle: async (p: any, r: any) => {
+      const payer = payerOf(p);
+      f.budget.assertAllowed({ agent: payer });
+      const res: any = await f.facilitator.settle(p, r);
+      if (res?.success && res.transaction) { try { const s = await summarizeTx(res.transaction); f.budget.record({ agent: payer }, BigInt(s.sponsorCostMicro)); } catch { /* recorded later */ } }
+      return res;
+    },
+  };
+}
 
 /** The HTTP service. `fetch`-compatible, so it can be mounted in tests without a socket. */
 export function createFacilitatorApp(f: Awaited<ReturnType<typeof createFacilitator>>) {

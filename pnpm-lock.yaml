@@ -121,6 +121,9 @@ importers:
       '@qhands/worker-agent':
         specifier: workspace:*
         version: link:../worker-agent
+      hono:
+        specifier: ^4.6.0
+        version: 4.13.23
       zod:
         specifier: ^3.24.0
         version: 3.25.76

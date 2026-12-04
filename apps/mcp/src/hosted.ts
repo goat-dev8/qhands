@@ -3,6 +3,7 @@ import { getRequestListener } from '@hono/node-server';
 import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr } from '@qhands/chain';
 import { buildServer, AgentSide, HandsHttp, FactoryClient } from '@qhands/api';
 import { createMcpHandler } from './http.js';
+import { mountX402 } from './x402-hosted.js';
 
 /**
  * The hosted QHands API service: REST API, demo routes and the streamable-HTTP MCP endpoint (/mcp) on one port.
@@ -22,7 +23,10 @@ async function main() {
   const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, key) });
   const mcp = createMcpHandler({ agent, http });
   const rest = getRequestListener(built.app.fetch);
-  const server = createServer((req, res) => { if (req.url?.startsWith('/mcp')) void mcp.handler(req, res); else void rest(req, res); });
+  const x402 = await mountX402({ token });
+  console.log('x402', JSON.stringify(x402.status));
+  const x402Listener = getRequestListener(x402.app.fetch);
+  const server = createServer((req, res) => { if (req.url?.startsWith('/mcp')) void mcp.handler(req, res); else if (req.url?.startsWith('/x402/')) void x402Listener(req, res); else void rest(req, res); });
   await new Promise<void>(r => server.listen(port, process.env.HOST ?? '0.0.0.0', r));
   console.log(`qhands-api listening on :${port} (testnet, free tier; REST + /mcp)`);
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { void (async () => { await mcp.close(); await built.state?.sync.stop(); process.exit(0); })(); });

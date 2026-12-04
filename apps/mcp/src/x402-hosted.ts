@@ -1,0 +1,37 @@
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { Hono } from 'hono';
+import { defaultConfig, safeErr } from '@qhands/chain';
+import { createFacilitator, createFacilitatorApp, localFacilitatorClient, createWorkerAgentApp, loadHybridKeys } from '@qhands/worker-agent';
+
+/** 1716's payment wallet (CIS-8004 agentWallet, set by setAgentWallet e6223e38…): the x402 payTo of QHands' own paid service. */
+export const AGENT_PAY_WALLET = '4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo';
+
+/**
+ * x402 inside the hosted API (no new key copies):
+ *   /x402/facilitator/*  the QHands facilitator (GET /supported, POST /verify, POST /settle); sponsors fees with the API's existing sponsor key (cred 1)
+ *   /x402/agent/*        QHands' OWN paid service: agent token 1716 sells "verify a document hash" for EUDemo, paid to its payment wallet,
+ *                        attested with 1716's own keys; it checks the paying agent's badge and controller proof before taking money.
+ * Both TEAM-operated; a payer must be another registered agent.
+ */
+export async function mountX402(o: { token: string; priceMicro?: string; keyFile?: string }) {
+  const app = new Hono();
+  const status: { facilitator: string; agentService: string; sponsor?: string } = { facilitator: 'off', agentService: 'off' };
+  let f: Awaited<ReturnType<typeof createFacilitator>> | undefined;
+  try {
+    f = await createFacilitator();
+    app.route('/x402/facilitator', createFacilitatorApp(f));
+    status.facilitator = 'on'; status.sponsor = f.sponsorAddress;
+  } catch (e) { status.facilitator = `off: ${safeErr(e)}`; }
+  try {
+    if (!f) throw new Error('no facilitator');
+    const keyFile = o.keyFile ?? resolve(defaultConfig().dataDir, 'agent-keys.private.json');
+    if (!existsSync(keyFile)) throw new Error('agent keys are not present on this instance');
+    const svc = await createWorkerAgentApp({ token: o.token, payTo: AGENT_PAY_WALLET, priceMicro: o.priceMicro ?? process.env.QHANDS_X402_PRICE_MICRO ?? '50000', facilitator: localFacilitatorClient(f) as never, keys: loadHybridKeys(keyFile) });
+    app.route('/x402/agent', svc);
+    status.agentService = 'on';
+  } catch (e) { status.agentService = `off: ${safeErr(e)}`; }
+  app.get('/x402/status', c => c.json(status));
+  app.all('/x402/*', c => c.json({ error: 'x402_unavailable', ...status }, 503));
+  return { app, status };
+}

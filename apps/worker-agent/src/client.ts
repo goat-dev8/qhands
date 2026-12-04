@@ -13,7 +13,7 @@ import { CONCORDIUM_TESTNET_CAIP2 } from '@x402/concordium';
 import * as sdk from '@concordium/web-sdk';
 import { createHash } from 'node:crypto';
 import { AccountAddress } from '@concordium/web-sdk';
-import { checkBadge, readAgent, readMetadataValue, fetchCard, readTransfer, signControl, evmPersonalSign, safeErr, accountSignerFrom, EXPLORER_TX, consentCapMicro, consentRequired, canonicalQuestion, questionHashHex, consentAnchorHex, verifyConsent, type ConsentLedger, type ConsentQuestion, type KeySigner, type BadgeReport, type TransferReadback } from '@qhands/chain';
+import { getClient, checkBadge, readAgent, readMetadataValue, fetchCard, readTransfer, signControl, evmPersonalSign, safeErr, accountSignerFrom, EXPLORER_TX, consentCapMicro, consentRequired, canonicalQuestion, questionHashHex, consentAnchorHex, verifyConsent, type ConsentLedger, type ConsentQuestion, type KeySigner, type BadgeReport, type TransferReadback } from '@qhands/chain';
 import { hybridSign, hybridVerifyDetailed, type HybridKeys } from '@qhands/receipt';
 import { PROOF_HEADER, encodeProof, freshNonce, proofMessage, PROOF_MAX_TTL_SEC, type AgentProof } from './identity.js';
 import { ATTEST_DOMAIN, SERVICE_PATH } from './server.js';
@@ -39,7 +39,7 @@ export type HireAgentResult =
   | { status: 'refused'; stage: string; code: string; reason: string; retry?: boolean };
 
 export interface WorkerChecks { token: string; badge: BadgeReport; cardSha256: string; cardPayTo: string; ownerAccount: string; pqKeyHashOnChain: string | null }
-export interface PaymentFacts { tx: string; explorer: string; payer: string; payTo: string; amountMicro: string; asset: string; readback: TransferReadback }
+export interface PaymentFacts { tx: string; explorer: string; payer: string; payTo: string; amountMicro: string; asset: string; memo: string; readback: TransferReadback }
 export interface AttestationFacts { signatureOk: boolean; ed25519: boolean; mldsa65: boolean; pqKeyMatchesChain: boolean | null }
 
 export interface HireAgentInput {
@@ -54,6 +54,24 @@ export interface HireAgentInput {
   capMicro?: bigint;
   /** a different registry agent than the payer is required unless explicitly allowed (loopback demos are labelled) */
   allowSameAgent?: boolean;
+}
+
+/**
+ * The official exact scheme with two QHands additions: the PLT transfer carries a memo (G9: the payment names the hire intent), and the
+ * gRPC client is the shared QHands client (so machines that reach the node only through the HTTPS relay work too).
+ */
+export class MemoExactConcordiumScheme extends (ExactConcordiumScheme as any) {
+  constructor(signer: unknown, private memo?: string) { super(signer); }
+  buildPltTransfer(payTo: string, amount: string, tokenId: string, decimals: number) {
+    const ops = [{ [sdk.TokenOperationType.Transfer]: { amount: sdk.TokenAmount.create(BigInt(amount), decimals), recipient: sdk.CborAccountAddress.fromAccountAddress(sdk.AccountAddress.fromBase58(payTo)), ...(this.memo ? { memo: sdk.CborMemo.fromString(this.memo) } : {}) } }];
+    return (sdk as any).Transaction.tokenUpdate({ tokenId: sdk.TokenId.fromString(tokenId), operations: sdk.Cbor.encode(ops as any) });
+  }
+  createGrpcClient() { return getClient(); }
+}
+
+/** QHX1:<sha256 of the canonical hire intent>. The intent never holds personal data. */
+export function x402Memo(intent: { payerToken: string; workerToken: string; resource: string; task: unknown; nonce: string }): string {
+  return 'QHX1:' + sha(JSON.stringify({ v: 1, payerToken: intent.payerToken, workerToken: intent.workerToken, resource: intent.resource, task: intent.task, nonce: intent.nonce }));
 }
 
 const refuse = (stage: string, code: string, reason: string, retry?: boolean): HireAgentResult => ({ status: 'refused', stage, code, reason, ...(retry ? { retry } : {}) });
@@ -82,7 +100,9 @@ export async function hireAgent(payer: PayerAgent, i: HireAgentInput): Promise<H
   const first = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: reqBody });
   if (first.status !== 402) return refuse('challenge', 'not_402', `expected HTTP 402, got ${first.status}`);
   // client-side spend control: only EUDemo on Concordium testnet, never above our own maximum price
-  const xc = x402Client.fromConfig({ schemes: [{ network: 'ccd:*' as never, client: new ExactConcordiumScheme({ accountAddress: AccountAddress.fromBase58(payer.fundingAccount), signer: accountSignerFrom(payer.fundingSigners) } as never) }], spendControls: { maxAmountPerPayment: false, allowedAssets: [{ network: CONCORDIUM_TESTNET_CAIP2 as never, asset: 'EUDemo', maxAmountPerPayment: String(i.maxPriceMicro) }] } });
+  const intentNonce = freshNonce();
+  const memo = x402Memo({ payerToken: payer.token, workerToken: i.workerToken, resource: SERVICE_PATH, task: i.task, nonce: intentNonce });
+  const xc = x402Client.fromConfig({ schemes: [{ network: 'ccd:*' as never, client: new MemoExactConcordiumScheme({ accountAddress: AccountAddress.fromBase58(payer.fundingAccount), signer: accountSignerFrom(payer.fundingSigners) }, memo) as never }], spendControls: { maxAmountPerPayment: false, allowedAssets: [{ network: CONCORDIUM_TESTNET_CAIP2 as never, asset: 'EUDemo', maxAmountPerPayment: String(i.maxPriceMicro) }] } });
   const hc = new x402HTTPClient(xc);
   const pr = hc.getPaymentRequiredResponse(n => first.headers.get(n), await first.json().catch(() => undefined));
   const opt: any = pr.accepts?.[0];
@@ -104,7 +124,7 @@ export async function hireAgent(payer: PayerAgent, i: HireAgentInput): Promise<H
   // 4. pay: x402 payload (sponsored V1 transaction, sender-signed) + identity proof bound to it
   const payload = await hc.createPaymentPayload(pr);
   const sender = ((payload as any).payload?.sender ?? (payload as any).payload?.signedTransaction?.header?.sender) as string;
-  const binding = { sender, payTo: opt.payTo, amount: String(opt.amount), asset: 'EUDemo', resource: SERVICE_PATH };
+  const binding = { sender, payTo: opt.payTo, amount: String(opt.amount), asset: 'EUDemo', resource: SERVICE_PATH, memo };
   const base = { v: 1 as const, nonce: freshNonce(), expiresAt: Math.floor(Date.now() / 1000) + PROOF_MAX_TTL_SEC - 30, binding };
   let proof: AgentProof;
   if (payer.control.scheme === 'concordium-account') {
@@ -125,10 +145,11 @@ export async function hireAgent(payer: PayerAgent, i: HireAgentInput): Promise<H
   const rb = await readTransfer(tx);
   const hit = rb.transfers.find(t => t.to === opt.payTo && t.from === sender && t.amountMicro === String(opt.amount) && t.tokenId === 'EUDemo');
   if (!rb.ok || !hit) return refuse('settlement', 'transfer_not_confirmed', 'the settlement transaction does not show the expected EUDemo transfer on chain: ' + safeErr(rb.rejectReason ?? 'no matching TokenTransfer'));
+  if ((hit.memo ?? null) !== memo) return refuse('settlement', 'memo_mismatch', `the on-chain transfer memo is ${hit.memo ?? 'empty'}, expected ${memo}`);
   const env = json.attestation;
   const v = hybridVerifyDetailed(env, { domain: ATTEST_DOMAIN });
   const pqChain = worker.pqKeyHashOnChain;
   const attestation: AttestationFacts = { signatureOk: v.ok, ed25519: v.ed25519, mldsa65: v.mldsa65, pqKeyMatchesChain: pqChain ? env?.mldsa65?.pk_sha256 === pqChain : null };
-  return { status: 'paid', worker, payment: { tx, explorer: EXPLORER_TX(tx), payer: sender, payTo: opt.payTo, amountMicro: String(opt.amount), asset: 'EUDemo', readback: rb }, attestation, response: json.result, requestSha256: sha(reqBody), responseSha256: sha(text) };
+  return { status: 'paid', worker, payment: { tx, explorer: EXPLORER_TX(tx), payer: sender, payTo: opt.payTo, amountMicro: String(opt.amount), asset: 'EUDemo', memo, readback: rb }, attestation, response: json.result, requestSha256: sha(reqBody), responseSha256: sha(text) };
 }
 void sdk; void canonicalQuestion;

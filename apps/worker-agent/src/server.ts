@@ -16,7 +16,7 @@ import { CONCORDIUM_TESTNET_CAIP2 } from '@x402/concordium';
 import { assertPublicHttps, safeErr } from '@qhands/chain';
 import { hybridSign, type HybridKeys } from '@qhands/receipt';
 import { createHash } from 'node:crypto';
-import { PROOF_HEADER, decodeProof, verifyAgentProof, NonceStore, sha256Hex, type IdentityDeps, type PaymentBinding } from './identity.js';
+import { PROOF_HEADER, decodeProof, verifyAgentProof, NonceStore, sha256Hex, X402_MEMO_RE, type IdentityDeps, type PaymentBinding } from './identity.js';
 
 /** The paying account of an x402 Concordium payload: the sender signed header of the sponsored transaction. */
 export const senderOf = (p: any): string | undefined => p?.payload?.sender ?? p?.payload?.signedTransaction?.header?.sender;
@@ -81,12 +81,14 @@ export async function createWorkerAgentApp(cfg: WorkerAgentConfig) {
     const paymentHeader = c.req.header('payment-signature') ?? c.req.header('x-payment');
     // 1. who is paying? Checked before the facilitator is asked to verify or sponsor anything.
     let payer: Awaited<ReturnType<typeof verifyAgentProof>> | undefined;
+    let decodedMemo: string | undefined;
     if (paymentHeader) {
       let payerAccount: string | undefined;
       try { const dp: any = decodePaymentSignatureHeader(paymentHeader); payerAccount = senderOf(dp); } catch (e) { console.error('decode failed', (e as Error).message); }
       if (!payerAccount) return c.json({ error: 'bad_payment_header' }, 400);
       const expected: PaymentBinding = { sender: payerAccount, payTo: cfg.payTo, amount: cfg.priceMicro, asset, resource: SERVICE_PATH };
       payer = await verifyAgentProof(decodeProof(Buffer.from(c.req.header(PROOF_HEADER) ?? '', 'utf8').toString()), { expected, ownToken: cfg.token, allowSameAgent: cfg.allowSameAgent, nonces, deps: cfg.identityDeps });
+      if (payer.ok) { const m = decodeProof(Buffer.from(c.req.header(PROOF_HEADER) ?? '', 'utf8').toString())?.binding?.memo; if (m !== undefined && !X402_MEMO_RE.test(m)) return c.json({ error: 'bad_memo', message: 'The payment memo must be QHX1:<64 hex>. Nothing was charged.' }, 400); decodedMemo = m; }
       if (!payer.ok) return c.json({ error: payer.status === 'unknown' ? 'registry_unknown' : 'payer_not_accepted', code: payer.code, message: payer.reason, retry: payer.status === 'unknown' }, payer.status === 'unknown' ? 503 : 403);
     }
     // 2. x402: 402 challenge, or verify the payment with the facilitator
@@ -99,7 +101,7 @@ export async function createWorkerAgentApp(cfg: WorkerAgentConfig) {
     let bytes: Buffer;
     try { bytes = await fetchBytes(body.url); } catch (e) { return c.json({ error: 'document_unavailable', message: safeErr(e) + ' Nothing was charged.' }, 502); }
     const actual = createHash('sha256').update(bytes).digest('hex');
-    const result = { task: 'verify-document-hash', url: body.url, expectedSha256: body.expectedSha256.toLowerCase(), actualSha256: actual, match: actual === body.expectedSha256.toLowerCase(), bytes: bytes.length, payerToken: payer && payer.ok ? payer.token : null, workerToken: cfg.token, at: new Date().toISOString() };
+    const result = { task: 'verify-document-hash', url: body.url, expectedSha256: body.expectedSha256.toLowerCase(), actualSha256: actual, match: actual === body.expectedSha256.toLowerCase(), bytes: bytes.length, payerToken: payer && payer.ok ? payer.token : null, workerToken: cfg.token, paymentMemo: decodedMemo ?? null, at: new Date().toISOString() };
     const attestation = hybridSign(result, cfg.keys, ATTEST_DOMAIN);
     const s = await http.processSettlement(r.paymentPayload, r.paymentRequirements, r.declaredExtensions);
     if (!s.success) { for (const [k, v] of Object.entries(s.headers ?? {})) c.header(k, v); return c.json((s.response?.body ?? { error: 'settle_failed', message: s.errorMessage }) as never, (s.response?.status ?? 402) as 402); }

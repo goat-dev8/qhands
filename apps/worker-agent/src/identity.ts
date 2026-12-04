@@ -17,7 +17,10 @@ import { hybridVerifyDetailed, type HybridEnvelope } from '@qhands/receipt';
 export const PROOF_HEADER = 'x-qhands-agent';
 export const PROOF_MAX_TTL_SEC = 300;
 
-export interface PaymentBinding { sender: string; payTo: string; amount: string; asset: string; resource: string }
+/** memo: the PLT transfer memo the payer puts on the x402 payment (QHX1:<intent sha256>), so the on-chain payment names the task it pays for. */
+export interface PaymentBinding { sender: string; payTo: string; amount: string; asset: string; resource: string; memo?: string }
+/** Memo format for x402 payments: "QHX1:" + sha256 of the canonical hire intent (payer token, worker token, resource, task, nonce). */
+export const X402_MEMO_RE = /^QHX1:[0-9a-f]{64}$/;
 export interface AgentProof {
   v: 1;
   scheme: 'concordium-account' | 'evm-secp256k1';
@@ -36,6 +39,7 @@ export interface AgentProof {
 export const proofMessage = (p: Pick<AgentProof, 'token' | 'nonce' | 'expiresAt' | 'binding' | 'scheme' | 'controller'>): string => [
   'qhands-a2a/v1', `scheme:${p.scheme}`, `token:${p.token}`, `controller:${p.controller}`, `sender:${p.binding.sender}`, `payTo:${p.binding.payTo}`,
   `amount:${p.binding.amount}`, `asset:${p.binding.asset}`, `resource:${p.binding.resource}`, `nonce:${p.nonce}`, `expires:${p.expiresAt}`,
+  ...(p.binding.memo !== undefined ? [`memo:${p.binding.memo}`] : []),
 ].join('\n');
 
 export const freshNonce = () => randomBytes(16).toString('hex');
