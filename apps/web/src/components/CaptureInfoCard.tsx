@@ -24,6 +24,7 @@ export function CaptureInfoCard({ taskId }: { taskId: string }) {
         {pc?.status === 'paid' && pc.tx ? (
           <p>Agent 1716 paid agent 1722 {pc.amountMicro ? Number(pc.amountMicro) / 1e6 : ''} EUDemo over x402 (<TxLink hash={pc.tx.hash} label="payment" />). 1722 fetched the photo, hashed it and signed (Ed25519 + ML-DSA-65) that it {pc.match ? <Tag kind="pass">matches</Tag> : <Tag kind="fail">does NOT match</Tag>} sha256 <Mono>{short(pc.sha256 ?? '', 10, 6)}</Mono>; signature {pc.attestationOk ? 'valid' : 'INVALID'}. {pc.photo}</p>
         ) : <p className="text-muted">{pc?.reason ? `Not run: ${pc.reason}` : 'Not run for this task yet.'}</p>}
+              {pc?.binding && <ul className="mt-2 space-y-1" data-testid="photo-binding">{pc.binding.map((b: { label: string; ok: boolean; detail: string }) => <li key={b.label}>{b.ok ? <Tag kind="pass">checked</Tag> : <Tag kind="fail">failed</Tag>} {b.label} <span className="text-muted">({b.detail})</span></li>)}</ul>}
       </div>
     </Card>
   );

@@ -315,3 +315,21 @@ describe('identity at payment time (API side)', () => {
     expect(p.identityAtRelease).toMatchObject({ ok: true, reason: null, residence: rec.residence }); expect(p.identityAtRelease.source).toMatch(/view_worker/);
   });
 });
+
+describe('1722 photo check does more than a hash compare', () => {
+  it('imageInfo reads real headers; verifyPhotoBinding checks session, nonce word, freshness and image', async () => {
+    const { imageInfo, verifyPhotoBinding } = await import('../src/demo/phone.js');
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from([0, 0, 2, 128, 0, 0, 1, 224]), Buffer.alloc(3000)]);
+    expect(imageInfo(png)).toEqual({ format: 'png', width: 640, height: 480 });
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 1, 224, 2, 128, 3]), Buffer.alloc(3000)]);
+    expect(imageInfo(jpg)).toEqual({ format: 'jpeg', width: 640, height: 480 }); expect(imageInfo(Buffer.from('not an image at all'))).toBeNull();
+    const sha = 'ab'.repeat(32);
+    const task = { nonceWord: 'amber-falcon-4821', nonceIssuedAt: '2026-12-05T10:00:00.000Z', deadline: '2026-12-05T13:00:00.000Z', proofMetaJson: JSON.stringify({ nonceWord: 'amber-falcon-4821', capturedAt: '2026-12-05T10:05:00.000Z' }), proofSubmittedAt: '2026-12-05T10:05:30.000Z', proofPlaintextSha256: sha };
+    expect(verifyPhotoBinding({ bytes: png, sha256: sha, sessionPhotoSha: sha, task }).every(x => x.ok)).toBe(true);
+    const bad = (o: object, extra: object = {}) => verifyPhotoBinding({ bytes: png, sha256: sha, sessionPhotoSha: sha, task: { ...task, ...o }, ...extra }).filter(x => !x.ok).map(x => x.label.split(':')[0]);
+    expect(bad({}, { sessionPhotoSha: 'cd'.repeat(32) })).toEqual(['Session binding']);
+    expect(bad({ proofMetaJson: JSON.stringify({ nonceWord: 'amber-falcon-0000', capturedAt: '2026-12-05T10:05:00.000Z' }) })).toEqual(['Nonce word']);
+    expect(bad({ proofMetaJson: JSON.stringify({ nonceWord: 'amber-falcon-4821', capturedAt: '2026-12-05T08:00:00.000Z' }) })).toEqual(['Freshness']);
+    expect(verifyPhotoBinding({ bytes: Buffer.from('xx'), sha256: sha, sessionPhotoSha: sha, task }).filter(x => !x.ok).map(x => x.label.split(':')[0])).toEqual(['Image']);
+  });
+});

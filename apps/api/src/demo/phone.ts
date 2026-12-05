@@ -17,6 +17,40 @@ export const captureDigest = (taskId: string, acceptTx: string, sid: string) => 
 
 interface Row { sid: string; secret_hash: string; created_at: string; lat: number | null; lon: number | null; accuracy: number | null; shared_at: string | null; task_id: string | null; assigned_worker: string | null; grant_sig: string | null; grant_accept_tx: string | null; grant_at: string | null; capture_token: string | null; used_at: string | null; check_json: string | null; photo_sha: string | null }
 
+export interface BindingCheck { label: string; ok: boolean; detail: string }
+/** Reads format and pixel size from the bytes (JPEG SOF or PNG IHDR). Null when the bytes are not a decodable image header. */
+export function imageInfo(b: Buffer): { format: 'jpeg' | 'png'; width: number; height: number } | null {
+  if (b.length > 24 && b.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return { format: 'png', width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1]!; if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+      const len = b.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { format: 'jpeg', height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+/**
+ * What the API can honestly verify about the photo before agent 1722 is paid, on top of 1722's own hash compare:
+ * session binding (the bytes are exactly the photo this capture link uploaded), the nonce word and capture time recorded with that proof
+ * (issued nonce, captured after it was issued and before submission and deadline), and that the bytes are a real image of a plausible size.
+ * Not verifiable here: that the pixels show the place (the agent looks at the photo), EXIF (the browser re-encodes it).
+ */
+export function verifyPhotoBinding(o: { bytes: Buffer; sha256: string; sessionPhotoSha: string | null; task: { nonceWord: string | null; nonceIssuedAt: string | null; deadline: string; proofMetaJson: string | null; proofSubmittedAt: string | null; proofPlaintextSha256: string | null } }): BindingCheck[] {
+  const t = o.task; const out: BindingCheck[] = [];
+  out.push({ label: 'Session binding: the photo is the one this capture link uploaded', ok: !!o.sessionPhotoSha && o.sessionPhotoSha === o.sha256 && t.proofPlaintextSha256 === o.sha256, detail: o.sessionPhotoSha ? `sha256 ${o.sha256.slice(0, 12)}… ${o.sessionPhotoSha === o.sha256 ? 'equals' : 'differs from'} the hash recorded at upload` : 'no photo was uploaded through this session yet' });
+  let meta: { nonceWord?: string; capturedAt?: string } = {}; try { meta = JSON.parse(t.proofMetaJson ?? '{}'); } catch { /* none */ }
+  out.push({ label: 'Nonce word: the proof carries the word issued for this task', ok: !!t.nonceWord && meta.nonceWord === t.nonceWord, detail: meta.nonceWord ? `proof word ${meta.nonceWord === t.nonceWord ? 'matches' : 'does not match'} the issued word` : 'no nonce word in the recorded proof' });
+  const cap = Date.parse(meta.capturedAt ?? ''), iss = Date.parse(t.nonceIssuedAt ?? ''), sub = Date.parse(t.proofSubmittedAt ?? ''), dl = Date.parse(t.deadline);
+  const fresh = Number.isFinite(cap) && Number.isFinite(iss) && cap >= iss && (!Number.isFinite(sub) || cap <= sub + 60_000) && cap <= dl;
+  out.push({ label: 'Freshness: taken after the nonce was issued, before submission and the deadline', ok: fresh, detail: Number.isFinite(cap) ? `captured ${meta.capturedAt}, nonce issued ${t.nonceIssuedAt}` : 'no capture time in the recorded proof' });
+  const info = imageInfo(o.bytes);
+  out.push({ label: 'Image: a real JPEG or PNG of a plausible size', ok: !!info && info.width >= 160 && info.height >= 120 && o.bytes.length >= 2_000, detail: info ? `${info.format} ${info.width}x${info.height}, ${o.bytes.length} bytes` : 'bytes are not a decodable image header' });
+  return out;
+}
+
 export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService) {
   h.book.db.exec('CREATE TABLE IF NOT EXISTS phone_sessions (sid TEXT PRIMARY KEY, secret_hash TEXT NOT NULL, created_at TEXT NOT NULL, lat REAL, lon REAL, accuracy REAL, shared_at TEXT, task_id TEXT, assigned_worker TEXT, grant_sig TEXT, grant_accept_tx TEXT, grant_at TEXT, capture_token TEXT, used_at TEXT, check_json TEXT, photo_sha TEXT)');
   const db = h.book.db; const PER_DAY = Number(process.env.QHANDS_PHONE_SESSIONS_DAY ?? 10);
@@ -117,11 +151,13 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService) {
     const b = z.object({ photoB64: z.string().max(8_000_000) }).parse(await c.req.json().catch(() => ({})));
     const bytes = Buffer.from(b.photoB64, 'base64'); const hash = createHash('sha256').update(bytes).digest('hex');
     for (const [k, v] of photos) if (Date.now() - v.at > 15 * 60_000) photos.delete(k);
+    const binding = verifyPhotoBinding({ bytes, sha256: hash, sessionPhotoSha: r.photo_sha ?? null, task: h.taskRow(r.task_id) });
+    if (!binding.every(x => x.ok)) throw new HandsError('photo_binding_failed', 409, `Agent 1722 was not paid: ${binding.filter(x => !x.ok).map(x => x.label).join('; ')}.`, { binding, chainTxSent: false });
     photos.set(r.sid, { bytes, at: Date.now() });
     try {
       const url = `${process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com'}/phone/photo/${r.sid}.jpg`;
       const res = await demo.runProofCheck({ url, sha256: hash, taskId: r.task_id });
-      const rec = res.status === 'paid' ? { status: 'paid', tx: res.tx, match: res.match, attestationOk: res.attestationOk, payTo: res.payTo, amountMicro: res.amountMicro, sha256: hash, at: h.now().toISOString() } : { status: 'unavailable', reason: res.reason, sha256: hash, at: h.now().toISOString() };
+      const rec = res.status === 'paid' ? { status: 'paid', binding, tx: res.tx, match: res.match, attestationOk: res.attestationOk, payTo: res.payTo, amountMicro: res.amountMicro, sha256: hash, at: h.now().toISOString() } : { status: 'unavailable', reason: res.reason, sha256: hash, at: h.now().toISOString() };
       db.prepare('UPDATE phone_sessions SET check_json = ? WHERE sid = ?').run(JSON.stringify(rec), r.sid);
       if (rec.status === 'paid') db.prepare('INSERT OR REPLACE INTO photo_checks (task_id, rec_json) VALUES (?,?)').run(r.task_id, JSON.stringify({ ...rec, photo: 'the phone photo of this task (shown to agent 1722 only for the check, then deleted)' }));
       return c.json(rec);

@@ -37,6 +37,32 @@ The split between "price" and "exact amount" follows our reading of the checklis
 3. **Rate-limit.** `SponsorBudget` (per payer and global, per day) is checked before every settle; the hosted `hire_agent` adds a price cap (0.2 EUDemo) and a daily count (40); the public demo is capped at 30 runs a day.
 4. **Watch the balance.** The sponsor balance is read by hand and topped up from our own testnet accounts. There is no automatic top-up and no alert yet; this is a known gap, not a claim.
 
+## Code map: each facilitator check and each sponsor safeguard, with file and line
+Line numbers are for the commit that adds this section; the tests listed in each file are the first place to look if a line moves.
+
+The nine rules are enforced by the `@x402/concordium` 2.33.0 exact-scheme facilitator that `apps/worker-agent/src/facilitator.ts` wraps (the list of them is `NINE_CHECKS`, `facilitator.ts:15-25`; the facilitator object is built at `facilitator.ts:31-38`). QHands adds its own check on the client and server side for the rules that matter to a payer.
+
+| # | Rule (library order) | Where QHands relies on or repeats it |
+|---|---|---|
+| 1 | Transaction version: V1 sponsored format | `facilitator.ts:16` (rule list), `facilitator.ts:31-38` (library facilitator, sponsored V1 signer) |
+| 2 | Sender identity | `apps/worker-agent/src/server.ts:99-100`: the payer's registry proof must name the account that pays; `verifyAgentProof` in `apps/worker-agent/src/identity.ts` |
+| 3 | Sponsor identity = our sponsor | `facilitator.ts:17`, `facilitator.ts:33-34` (sponsor key from config, `packages/chain/src/config.ts:38-39`) |
+| 4 | Recipient = `payTo` | `packages/chain/src/payee.ts:7` (`checkPayee`), called at `apps/worker-agent/src/client.ts:97` (registry wallet vs card) and `client.ts:114` (vs the 402 challenge) |
+| 5 | Exact amount | `apps/worker-agent/src/client.ts:117` (never pays above its own maximum, refuses a non-integer amount); readback `client.ts:149` (`readTransfer`) |
+| 6 | Asset type: EUDemo only | `facilitator.ts:20`; `apps/worker-agent/src/server.ts:78` (route price is `{ amount, asset }`) |
+| 7 | Expiry | `apps/worker-agent/src/server.ts:78` (`maxTimeoutSeconds: 300`); rule list `facilitator.ts:21` |
+| 8 | Sender signature | `facilitator.ts:22` (library checks it against the sender account's on-chain credentials); QHands also binds the `QHX1:` memo: `identity.ts:23` (`X402_MEMO_RE`), `server.ts:100` |
+| 9 | Payload safety: one transfer, sponsor not a party | `facilitator.ts:23`; readback of exactly one transfer at `client.ts:149` |
+
+The earlier table in this file groups the same nine rules by topic; this one follows the library's own order.
+
+| Sponsor safeguard | Code |
+|---|---|
+| 1. Check the transaction before signing it | `facilitator.ts:50` (budget check then library verify, then settle) and `facilitator.ts:70` (HTTP `/settle`) |
+| 2. Protect the keys | sponsor key read only from config / Render secret env: `facilitator.ts:33`, `packages/chain/src/config.ts:38-39`; repository secret scan `scripts/secret-scan.ts` |
+| 3. Rate-limit | `packages/chain/src/sponsor.ts:40` (`SponsorBudget`), `:55` (`assertAllowed`, per payer and global), `:62` (`record`); hosted `hire_agent` cap and daily count `apps/mcp/src/hosted.ts:32-38`; public demo cap `apps/api/src/demo/demo.ts:55` |
+| 4. Watch the balance | no code: the balance is read by hand (a known gap, see above) |
+
 ## Who pays, and a zero-CCD payer
 x402 payments are sponsored, so the payer needs EUDemo but no CCD for fees. Today the paying agent account (1716's `46Fcp…`) happens to hold 20,000 CCD from a public testnet distribution account. Showing a payer with a 0 CCD balance needs a new, separate agent registration; that is an owner decision and has not been done.
 
