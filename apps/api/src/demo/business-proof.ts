@@ -25,7 +25,7 @@ export function parseDesignation(message: string): { token: string; owner: strin
 }
 /** Identity providers whose credentials carry business attributes on testnet, with an honest label. */
 export function businessIssuerLabel(idp: number | null): string {
-  if (idp === 2) return 'Test IDP (Business), identity provider 2 on testnet: it issues simulated business identities for testing. The legal name is test data entered when the identity was created, not checked against a company register.';
+  if (idp === 2) return 'Test IDP (Business), identity provider 2 on testnet: the Concordium testnet route for company identities; it issues test business identities. The legal name is test data entered when the identity was created, not checked against a company register.';
   if (idp === 4) return 'Global FinReg Testnet, identity provider 4: the testnet business identity provider.';
   return `identity provider ${idp ?? 'unknown'} on testnet`;
 }

@@ -279,7 +279,7 @@ The owner account of agent 1716 (`3a822ptQ…Hx1A`) showed a Verify & Access V1 
 
 #### Business behind the agent owner (real Browser Wallet run, testnet, simulated business identity)
 
-The registry owner of agent 1716 (`3a822ptQ…Hx1A`) signed a designation of a business account (`4o7cu7dR…s8Q8ob`) in its own wallet (no transaction). That business account then showed a Verify & Access V1 presentation revealing the **legal name `QHands`** and legal country `DK` of its business identity. The verifier checked it with the node and anchored it, and a `QHB1` anchor binds owner, business account, legal name and audit to token 1716. **Honesty:** On testnet, Concordium provides *Test IDP (Business)* for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg (identity provider index 3). The legal name is test data, not checked against a company register (Global FinReg Testnet was unavailable).
+The registry owner of agent 1716 (`3a822ptQ…Hx1A`) signed a designation of a business account (`4o7cu7dR…s8Q8ob`) in its own wallet (no transaction). That business account then showed a Verify & Access V1 presentation revealing the **legal name `QHands`** and legal country `DK` of its business identity. The verifier checked it with the node and anchored it, and a `QHB1` anchor binds owner, business account, legal name and audit to token 1716. **Honesty:** On testnet, Concordium provides *Test IDP (Business)* for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg. The legal name is test data, not checked against a company register (the Global FinReg Testnet issuance page was not reachable on 3 Dec 2026).
 
 | Step | Transaction |
 | --- | --- |

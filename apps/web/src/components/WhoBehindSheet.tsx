@@ -71,7 +71,7 @@ function VerifiedOwner({ proofs, loading }: { proofs?: AgentProofs; loading: boo
       )}
       {b && (
         <div className="space-y-1 text-sm">
-          <p><Tag kind="dev">test identity</Tag> <strong>Business:</strong> {b.legalName}{b.legalCountry ? ` (${b.legalCountry})` : ''}, designated by the owner. Issuer: {b.issuerIdp === 2 ? 'test issuer (Test IDP Business, id 2)' : b.issuer}. On testnet, Concordium provides Test IDP (Business) for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg (identity provider index 3). The legal name is test data, not checked against a company register.</p>
+          <p><Tag kind="dev">test identity</Tag> <strong>Business:</strong> {b.legalName}{b.legalCountry ? ` (${b.legalCountry})` : ''}, designated by the owner. Issuer: {b.issuerIdp === 2 ? 'test issuer (Test IDP Business, id 2)' : b.issuer}. On testnet, Concordium provides Test IDP (Business) for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg. The legal name is test data, not checked against a company register.</p>
           <p className="text-xs">Audit anchor (VAA) <TxLink hash={b.vaaTx.hash} label="VAA" />{b.bindingTx && <> · designation binding (QHB1) <TxLink hash={b.bindingTx.hash} label="QHB1" /></>}{b.expired && <> · <Tag kind="fail">expired</Tag></>}</p>
         </div>
       )}
