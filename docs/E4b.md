@@ -41,3 +41,24 @@ Every single key and every pair is refused by the node (15 live checks on `/atta
 3. **Protocol-Level Locks (Concordium, January to March 2027).** The lock itself holds the wage, and only the contract's decision releases it. This is the end state, so the verifier's role becomes a witness, not a gate.
 
 Not used, on purpose: a smart contract that holds the wage. Our rule is that no QHands contract holds funds; the contract decides and the escrow account holds the test tokens.
+
+## v15: verifier B is an independent signer
+
+Before v15 both verifier keys (A and B) lived in one service. That meant the normal "both verifiers agree" check was one process agreeing with itself, and E4b needed only that one service to slip once. Verifier B is now its own service (`apps/verifier-b`):
+
+| | Verifier A (`qhands-verifier`) | Verifier B (`qhands-verifier-b`) |
+|---|---|---|
+| Escrow key | A only (key index 2) | B only (key index 3) |
+| HMAC secret with the API | `VERIFIER_HMAC_SECRET` | `VERIFIER_B_HMAC_SECRET`, a different value (the API refuses to start if they are equal) |
+| Database / key file | Postgres, encrypted key file, own KEK | none (each task key is re-derived from its root key) |
+| Policy key (sends `attest_*`) | yes | no, read-only |
+| What it checks before it signs | the escrow on chain, the party signature, the policy decision | the same, read again by itself: `view_task` and `view_config` at the last finalized block on the task's own policy instance, the attest transaction on chain (sent by the account the contract names, to that instance, for that task), and the PLT memo (`HND1A:<attest tx>`) |
+| Refusal when something differs | named error (`no_attest`, `bad_attest`, `bad_memo`, `bad_policy_state`, `bad_transfer`, `bad_escrow`, ...) | the same named errors; B cannot be configured to skip the policy decision |
+
+The API asks both services separately and joins the two signatures; if either one refuses, nothing is signed and the refusal names the service. Thresholds are unchanged (v2: 4 of 5).
+
+**What this changes for E4b.** The E4b set (hirer + both worker keys + ONE verifier key) now needs the hirer, the worker, **and one verifier operator who signs against its own checks**. A single process slip no longer moves both verifier signatures, and a verifier signing off-policy is a deliberate act by that verifier's own service and secrets, not a side effect of the other one. Today the same team still runs both services, so "independent" is a property of the deployment (separate host, secrets, code path and database), not yet of the operator. Running B by a different party is the step that makes it organizational.
+
+**It is still not closed.** One verifier key plus the hirer and the worker is still four keys, and the node accepts them without any contract decision. This stays open until the escrow shape changes (the two proposals above) or Protocol-Level Locks hold the wage.
+
+Hosting status (5 Dec 2026): the service, its tests and the `check:live` claim L18 exist; the hosted `qhands-verifier-b` could not be created because the Render workspace is at its 25-resource limit, so the hosted verifier A still holds both keys until it is. See `KEY_MAP.md`.
