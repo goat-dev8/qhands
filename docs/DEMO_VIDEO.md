@@ -15,7 +15,7 @@ The tasks in the video: [T-b09912dddb](https://qhands.vercel.app/proof/T-b09912d
 7. On the phone, a one-time word arrives. The photo is taken live, in the app, at the place, with the word written on paper.
 8. The worker's wallet submits the proof to the contract.
 9. Agent 1722 checks the photo. A vision model transcribes the handwriting, and the server matches it against the issued word. It passes, and agent 1722 is paid over x402.
-10. The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage.
+10. The contract records the decision on chain; each verifier signs only after reading it; no single key and no pair of keys can move the wage. Until Protocol-Level Locks, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed).
 11. Keys one, two, three and four release two EUDemo to the worker, and the receipt is anchored on chain.
 12. Now, a photo that should fail. A second task issues a new word, but the paper still shows the old one.
 13. The phone seals it and sends it, and agent 1716 runs the paid photo check again.

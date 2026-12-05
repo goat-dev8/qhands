@@ -9,6 +9,7 @@ import { eudemo, km, timeLeft } from '../lib/format';
 import { useGeo } from '../lib/useGeo';
 import { getWorkerAccount } from '../lib/worker';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
+import { useAgentProofs } from '../lib/agentProofs';
 import { Btn, Card, ErrorBox, Flap, PageHead, Sk, Source, StatRow, linkBtn } from '../components/ui';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
@@ -31,6 +32,7 @@ export default function Worker() {
   });
   const [sheet, setSheet] = useState<string | null>(null);
   const who = useQuery({ queryKey: ['who', sheet], enabled: !!sheet, retry: 0, queryFn: () => api(`/tasks/${sheet}/who`, WhoSchema) });
+  const proofs = useAgentProofs(who.data?.agentToken);
   const post = useMutation({ mutationFn: () => api('/demo/task', z.object({ taskId: z.string() }), { method: 'POST', body: { lat: center.lat, lon: center.lon } }), onSuccess: r => nav(`/w/task/${r.taskId}`) });
   const pick = useCallback((id: string) => setSheet(id), []);
   const pins = useMemo(() => (tasks.data ?? []).map(t => ({ id: t.id, lat: t.place.lat, lon: t.place.lon, label: `${eudemo(t.wageMicro)}`, selected: t.id === sheet, radiusM: t.radiusM })), [tasks.data, sheet]);
@@ -77,7 +79,7 @@ export default function Worker() {
           </div>
         </div>
       </div>
-      {sheet && <WhoBehindSheet who={who.data} loading={who.isLoading} error={who.isError ? plain(who.error) : undefined} onClose={() => setSheet(null)} />}
+      {sheet && <WhoBehindSheet who={who.data} loading={who.isLoading} error={who.isError ? plain(who.error) : undefined} proofs={proofs.data} proofsLoading={proofs.isLoading} onClose={() => setSheet(null)} />}
     </div>
   );
 }
@@ -91,7 +93,7 @@ export function TaskCard({ t, onWho }: { t: Task; onWho: () => void }) {
       <p className="headline text-[22px] sm:text-[24px]">{t.question}</p>
       <div className="flex flex-wrap items-end gap-3"><Flap acc value={eudemo(t.wageMicro)} className="text-[38px]" label={`wage ${eudemo(t.wageMicro)} EUDemo`} /><span className="pb-1 text-[14px] leading-snug text-muted">EUDemo test wage,<br />locked on chain when you accept</span></div>
       <p className="text-sm text-muted"><span className="num">{t.distanceM !== undefined ? km(t.distanceM) : ''}</span>{t.distanceM !== undefined ? ' away · ' : ''}<span className="num">{timeLeft(t.deadline)}</span> · {t.place.label || 'place'} · agent #{t.agentToken}</p>
-      <div className={`grid ${t.custody?.version === 2 ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5`} aria-label={t.custody?.version === 2 ? 'Who can release the wage: four of these five keys, after the contract decides; you hold two' : 'Who can release the wage: three of these four keys, after the contract decides (task from before custody v2)'}>
+      <div className={`grid ${t.custody?.version === 2 ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5`} aria-label={t.custody?.version === 2 ? 'Who can release the wage: four of these five keys, after the contract records its decision; you hold two' : 'Who can release the wage: three of these four keys, after the contract records its decision (task from before custody v2)'}>
         {(t.custody?.version === 2 ? KEYS_V2 : KEYS_V1).map(([k, n]) => <span key={k} className={`rounded-lg border px-2 py-1.5 text-[12px] leading-tight ${n === 'You' ? 'border-signal text-signal' : 'border-line text-muted'}`}>{k}<b className={`block text-[13px] ${n === 'You' ? '' : 'text-ink'}`}>{n}</b></span>)}
       </div>
       <p className="text-[14px] text-muted">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>

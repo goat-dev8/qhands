@@ -50,10 +50,14 @@ export const DemoStatusSchema = z.object({
 });
 export type DemoStatus = z.infer<typeof DemoStatusSchema>;
 
-export const AttackCaseSchema = z.object({ id: z.string(), group: z.string(), title: z.string(), expect: z.string(), kind: z.enum(['live check', 'recorded tx']), note: z.string().optional(), evidenceProbe: z.string().optional() });
+/** network: a signed transaction offered to the Concordium node (refused before broadcast); local: API code or a registry read, no transaction; recorded: an earlier real transaction, linked */
+export const MechanismSchema = z.enum(['network', 'local', 'recorded']);
+export type Mechanism = z.infer<typeof MechanismSchema>;
+export const AttackCaseSchema = z.object({ id: z.string(), group: z.string(), title: z.string(), expect: z.string(), kind: z.enum(['live check', 'recorded tx']), mechanism: MechanismSchema, note: z.string().optional(), evidenceProbe: z.string().optional() });
 export type AttackCase = z.infer<typeof AttackCaseSchema>;
 export const AttackResultSchema = z.object({
-  case: z.string(), title: z.string(), kind: z.enum(['live check', 'recorded tx']), pass: z.boolean(), verdict: z.string(), verdictText: z.string(), simulated: z.boolean(), movedFunds: z.boolean(),
+  case: z.string(), title: z.string(), kind: z.enum(['live check', 'recorded tx']), mechanism: MechanismSchema, pass: z.boolean(), verdict: z.string(), verdictText: z.string(),
+  /** true for live checks: a dry run, no funds can move */ dryRun: z.boolean(), movedFunds: z.boolean(), at: z.string(),
   checks: z.array(z.object({ label: z.string(), verdictText: z.string(), pass: z.boolean() })).optional(), ms: z.number(), source: z.string(),
   evidence: z.object({ file: z.string().nullable(), probe: z.string().optional(), status: z.string().optional(), checks: z.string().optional(), txs: z.array(z.object({ label: z.string(), hash: z.string(), explorer: z.string() })) }),
 });

@@ -16,7 +16,7 @@ describe('business owner proof block', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ token: '1716', registryOwner: OWNER, designation: null, businessProof: proof }), { status: 200 })));
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><BusinessProofBlock token="1716" /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText('QHands')).toBeInTheDocument();
-    expect(screen.getByText(/testnet · simulated business identity/)).toBeInTheDocument();
+    expect(screen.getByText(/testnet · test business identity/)).toBeInTheDocument();
     expect(screen.getByText(/not checked against a company register/)).toBeInTheDocument();
     for (const l of ['VRA', 'VAA', 'QHB1 binding']) expect(screen.getByRole('link', { name: new RegExp(l) })).toBeInTheDocument();
   });

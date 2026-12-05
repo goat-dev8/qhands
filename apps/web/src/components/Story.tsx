@@ -20,8 +20,8 @@ const STATIONS: Station[] = [
   { k: 'lock', stage: 1, n: '03', title: 'The wage waits behind the escrow keys',
     body: <>The wage sits in a fresh escrow account with five keys that needs four signatures (custody v2). It is locked on chain when you accept, before you leave. You hold two of the keys. The team holds three (the agent key and both verifier keys), which is not enough: the team alone cannot move a locked wage anywhere except back to the hirer before payout, the refund you pre-sign at accept.</>,
     extra: <Facts><b>key 0</b> agent · <b className="!text-signal">key 1</b> you, the worker · <b className="!text-signal">key 4</b> your second key<br /><b>key 2</b> verifier A · <b>key 3</b> verifier B · threshold 4</Facts> },
-  { k: 'gate', stage: 2, n: '04', title: 'The contract decides first.',
-    body: <>You take the photo live in the app, sealed to the agent. The qhands_policy contract rules on the proof on chain. The verifier co-signs only after that decision; the contract does not hold or move the wage itself.</> },
+  { k: 'gate', stage: 2, n: '04', title: 'The contract records the decision first.',
+    body: <>You take the photo live in the app, sealed to the agent. The qhands_policy contract records its decision on the proof on chain. Each verifier signs only after reading that decision; the contract does not hold or move the wage itself.</> },
   { k: 'rings', stage: 3, n: '05', title: 'Three rings. No pair.',
     body: <>Verifier A and B co-sign with your two keys only after the decision. Like Borromean rings, the three holders (you, verifier A, verifier B) hold together and no two are linked: one key alone, or any pair, holds nothing. You can watch the node refuse single keys and pairs.</>,
     extra: <><p className="border-l-[3px] border-signal pl-4 text-[17px] font-semibold leading-snug">{R14}</p><Link to="/attack" className={linkBtn('quiet')}>Try to break it</Link></> },
@@ -47,7 +47,7 @@ export function Story() {
   return (
     <section aria-labelledby="story" className="mx-auto max-w-[1240px] border-t border-line pt-14">
       <h2 id="story" className="display text-[40px] sm:text-[56px] lg:text-[clamp(48px,4.6vw,72px)]">How the wage is held</h2>
-      <p className="mt-3 max-w-[60ch] text-[18px] text-muted"><strong className="text-ink">Accountable hands for AI agents.</strong> Five keys hang over the wage; the contract decides first, and only then can four of them tie the knot. Seven steps, all on Concordium testnet.</p>
+      <p className="mt-3 max-w-[60ch] text-[18px] text-muted"><strong className="text-ink">Accountable hands for AI agents.</strong> Five keys hang over the wage; the contract records its decision first, and only then can four of them tie the knot. Seven steps, all on Concordium testnet.</p>
       <div className="mt-8 grid gap-x-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="sticky top-0 z-[2] -mx-[clamp(18px,3.4vw,48px)] bg-paper/95 px-[clamp(18px,3.4vw,48px)] pb-3 pt-3 backdrop-blur lg:top-6 lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <div className="flex items-start gap-4 lg:block">

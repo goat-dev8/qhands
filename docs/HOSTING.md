@@ -16,7 +16,7 @@ The seed is never uploaded. Roles are passed as `QHANDS_CRED_KEY_<n>` (signing k
 
 ## The escrow factory
 
-- The factory is the only service with identity-level secrets: `idCredSec`, `prfKey`, the signature blinding randomness, the attribute commitment randomness and the identity object. They are not the seed and cannot derive any signing key. **Identity secrets sit on one isolated testnet service; a leak allows creating testnet accounts on that identity, not moving funds.**
+- The factory holds the identity-level secrets: `idCredSec`, `prfKey`, the signature blinding randomness, the attribute commitment randomness and the identity object. They are not the seed and cannot derive any signing key. **Identity secrets sit on one isolated testnet service; a leak allows creating testnet accounts on that identity, not moving funds.**
 - `POST /escrow` has two operations. `reserve {taskId}` hands out one credential index per task (idempotent) and returns the escrow address. `prepare {taskId, credNumber, publicKeys}` returns the credential-deployment payload for the 4 public keys. The factory never signs or sends a transaction; the four escrow keys sign the digest on their own sides and the API submits the deployment.
 - Authentication: HMAC-SHA256 over method, path, timestamp and body hash, shared only with the API. A timestamp more than 60 s off is refused. Every request body carries a random nonce, accepted once and remembered in Postgres (replays are refused, also after a restart).
 - Limits: 40 reservations a day (one atomic upsert in Postgres) and credential indexes only up to 180 (of 0..200). Beyond either limit the factory answers 429 or 409 with a plain message.

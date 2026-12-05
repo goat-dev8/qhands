@@ -29,12 +29,16 @@ const VERDICT: Record<string, string> = {
   'stale-capture': 'capture_before_nonce: The photo was captured before the nonce was issued, so it cannot show the nonce.',
   'invalid-agent-badge': 'HTTP 403 agent_badge_invalid: This agent token has no valid Concordium badge: not registered.', 'tampered-receipt': 'Ed25519 INVALID, ML-DSA-65 INVALID: both signatures invalid',
 };
+/** Same rule as the API (apps/api/src/demo/attack.ts mechanismOf): recorded, else local for these six, else network. */
+const LOCAL_IDS = new Set(['wrong-nonce', 'out-of-radius', 'stale-capture', 'invalid-agent-badge', 'payee-not-registry-wallet', 'tampered-receipt']);
+const mechanism = (c: { id: string; kind: string }) => c.kind === 'recorded tx' ? 'recorded' : LOCAL_IDS.has(c.id) ? 'local' : 'network';
+const MOCK_CASES = CASES.map(c => ({ ...c, mechanism: mechanism(c) }));
 const attack = (id: string) => {
   const c = CASES.find(x => x.id === id)!; const rec = c.kind === 'recorded tx';
   const txs = id === 'three-keys-one-verifier' ? [{ label: 'agent+worker+verifierA moves 0.01 EUDemo', ...RECORDED_ATTACK_TXS.threeKeysOneVerifier }] : id === 'release-correct-set' ? [{ label: 'release 1.5 EUDemo', ...RECORDED_ATTACK_TXS.releaseCorrectSet }] : [];
   const node = 'node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed';
   const text = rec ? `Recorded on testnet, not re-run: ${txs.map(t => t.hash.slice(0, 10) + '…').join(', ')}.` : VERDICT[id] ?? node;
-  return { case: id, title: c.title, kind: c.kind, pass: true, verdict: rec ? 'recorded' : /nonce|radius|capture/.test(id) ? 'refused' : 'rejected by node', verdictText: text, simulated: !rec, movedFunds: false, ms: 120,
+  return { case: id, title: c.title, kind: c.kind, mechanism: mechanism(c), pass: true, verdict: rec ? 'recorded' : /nonce|radius|capture/.test(id) ? 'refused' : 'rejected by node', verdictText: text, dryRun: !rec, movedFunds: false, ms: 120, at: new Date().toISOString(),
     source: 'MOCK API MODE: synthetic sample verdict, not a live check',
     checks: !rec && c.id.match(/^(single|pair|agent-worker)/) ? [{ label: 'honest header', verdictText: node, pass: true }, { label: 'header claims 3 signatures', verdictText: node, pass: true }] : undefined,
     evidence: { file: RECORDED_FILE, probe: c.evidenceProbe, status: 'pass', txs } };
@@ -62,7 +66,7 @@ export async function mockFetch(path: string, init: RequestInit): Promise<Respon
   if (p === '/demo/status') return json({ network: 'concordium-testnet', label: 'TEAM DEMO', team: { agentToken: R.agentToken, agentAccount: '46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ', workerAccount: R.worker, note: 'Team-run accounts on testnet. Not outside users.' }, limit: { perDay: 20, usedToday: jobs.size, leftToday: 20 - jobs.size, resetsAt: new Date(Date.now() + 3600_000).toISOString() }, activeJobId: null, recent: [] });
   if (p === '/demo/run' && m === 'POST') { const id = 'D-mock' + jobs.size; const j = { id, start: Date.now() }; jobs.set(id, j); return json({ jobId: id, job: mockJob(j) }, 202); }
   const run = p.match(/^\/demo\/run\/(.+)$/); if (run) { const j = jobs.get(run[1]); return j ? json({ job: mockJob(j) }) : json({ error: 'job_not_found', message: 'No such demo run.' }, 404); }
-  if (p === '/demo/attacks') return json({ cases: CASES, evidence: RECORDED_FILE, note: 'MOCK API MODE: nothing here is a live check.' });
+  if (p === '/demo/attacks') return json({ cases: MOCK_CASES, split: { network: MOCK_CASES.filter(c => c.mechanism === 'network').length, local: MOCK_CASES.filter(c => c.mechanism === 'local').length, recorded: MOCK_CASES.filter(c => c.mechanism === 'recorded').length, liveCases: MOCK_CASES.filter(c => c.kind === 'live check').length }, evidence: RECORDED_FILE, note: 'MOCK API MODE: nothing here is a live check.' });
   const at = p.match(/^\/demo\/attack\/(.+)$/); if (at && m === 'POST') return CASES.some(c => c.id === at[1]) ? json(attack(at[1])) : json({ error: 'unknown_case', message: 'No such attack case.' }, 404);
   if (p === '/demo/task' && m === 'POST') return json({ taskId: R.taskId }, 201);
   if (p === '/tasks/nearby') return json({ tasks: [{ ...task(), distanceM: 420, escrow: 'created when a worker accepts' }, { ...task({ id: 'T-mock-2', question: 'Photograph the queue length at the bakery door.', wageMicro: '2500000', wage: '2.500000 EUDemo (test wage token)', place: { lat: 55.6781, lon: 12.5611, label: 'Test place 2 (synthetic, mock mode)' } }), distanceM: 910, escrow: 'created when a worker accepts' }] });

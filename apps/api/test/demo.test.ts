@@ -7,6 +7,7 @@ import { generateHybridKeys } from '@qhands/receipt';
 import { Hands, TaskBook, createApp, DevVerifier } from '../src/index.js';
 import { DemoService } from '../src/demo/demo.js';
 import { ATTACK_CASES, type AttackChainPort, type EscrowRole } from '../src/demo/attack.js';
+import { nodeAnswer } from '../src/demo/attack-real.js';
 import { EvidenceStore } from '../src/demo/evidence.js';
 import { FakeChain, fakeRegistry, ADDR, fakeVerifier } from './fake-chain.js';
 
@@ -15,7 +16,7 @@ const fakeVerifyEscrow = ((prep: any, expected: any) => {
   return { ok: true };
 }) as never;
 
-function rig(over: { limit?: number } = {}) {
+function rig(over: { limit?: number; attack?: AttackChainPort } = {}) {
   const chain = new FakeChain(); const funding = newEdKey();
   chain.fundingKeys.set(ADDR.agent, funding.publicKey); chain.listed.add(ADDR.agent);
   const book = new TaskBook(':memory:');
@@ -27,7 +28,7 @@ function rig(over: { limit?: number } = {}) {
     { id: 'E3', title: 'pairs', claim: 'c', status: 'pass', detail: { checks: [{ pass: true }, { pass: true }] }, txs: [] },
   ] }));
   const evidence = new EvidenceStore(dir);
-  const attack: AttackChainPort = {
+  const attack: AttackChainPort = over.attack ?? {
     escrowAddress: async () => ADDR.escrows[0],
     attemptSpend: async (roles: EscrowRole[], claimed?: number) => (roles.length >= 3 ? { outcome: 'ACCEPTED', message: 'accepted' } : { outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (${roles.join('+')}, header ${claimed ?? roles.length})` }),
     v2: {
@@ -147,8 +148,38 @@ describe('POST /demo/attack/:case', () => {
   it('recorded-tx cases return the evidence tx and are not re-run; unknown case is 404', async () => {
     const { app } = rig();
     const r = await call(app, 'POST', '/demo/attack/three-keys-one-verifier');
-    expect(r.json.kind).toBe('recorded tx'); expect(r.json.evidence.txs[0].explorer).toContain('ccdexplorer.io/testnet/transaction/' + 'd'.repeat(64)); expect(r.json.simulated).toBe(false);
+    expect(r.json.kind).toBe('recorded tx'); expect(r.json.evidence.txs[0].explorer).toContain('ccdexplorer.io/testnet/transaction/' + 'd'.repeat(64)); expect(r.json.dryRun).toBe(false);
     expect((await call(app, 'POST', '/demo/attack/nope')).status).toBe(404);
+  });
+  it('splits the 34 live checks into 28 network and 6 local, with the recorded ones listed apart; every live result is a dry run with its own time', async () => {
+    const { app } = rig();
+    const l = (await call(app, 'GET', '/demo/attacks')).json;
+    expect(l.split).toEqual({ network: 28, local: 6, recorded: 4, liveCases: 34 });
+    expect(l.note).toMatch(/34 live checks are dry runs and move no funds: 28 network checks/);
+    const local = ATTACK_CASES.filter(c => c.mechanism === 'local').map(c => c.id).sort();
+    expect(local).toEqual(['invalid-agent-badge', 'out-of-radius', 'payee-not-registry-wallet', 'stale-capture', 'tampered-receipt', 'wrong-nonce']);
+    expect(ATTACK_CASES.filter(c => c.mechanism === 'network').every(c => c.roles || c.rolesV2 || c.id === 'v2-team-keys-release' || c.id === 'v2-redirected-refund')).toBe(true);
+    const r = await call(app, 'POST', '/demo/attack/single-agent');
+    expect(r.json).toMatchObject({ mechanism: 'network', dryRun: true, pass: true }); expect(r.json.at).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect((await call(app, 'POST', '/demo/attack/wrong-nonce')).json).toMatchObject({ mechanism: 'local', dryRun: true });
+    const rec = await call(app, 'POST', '/demo/attack/release-correct-set');
+    expect(rec.json).toMatchObject({ mechanism: 'recorded', dryRun: false });
+    const live = (await call(app, 'GET', '/demo/attacks/live')).json;
+    expect(live.byMechanism).toEqual({ network: { cases: 28, run: 1, passed: 1, movedFunds: 0 }, local: { cases: 6, run: 1, passed: 1, movedFunds: 0 } });
+    expect(live.lastFullRunAt).toBeNull();
+  });
+  it('nodeAnswer: only a node that rejects the transaction is a refusal; a rate limit, a timeout or an unknown error is not', () => {
+    expect(nodeAnswer(Object.assign(new Error('Verification failed'), { code: 'INVALID_ARGUMENT' })).outcome).toBe('rejected_by_node');
+    expect(nodeAnswer(Object.assign(new Error('too many requests'), { code: 'RESOURCE_EXHAUSTED' })).outcome).toBe('node_unavailable');
+    expect(nodeAnswer(new Error('request timed out')).outcome).toBe('node_unavailable');
+    expect(nodeAnswer(new Error('something else entirely')).outcome).toBe('node_unavailable');
+  });
+  it('a node that does not answer is not counted as a refusal: the check is not run, not stored, and says so', async () => {
+    const unanswered = { escrowAddress: async () => ADDR.escrows[0], attemptSpend: async () => ({ outcome: 'node_unavailable' as const, message: 'transient RESOURCE_EXHAUSTED: rate limited' }) };
+    const { app } = rig({ attack: unanswered });
+    const r = await call(app, 'POST', '/demo/attack/single-agent');
+    expect(r.json.pass).toBe(false); expect(r.json.verdict).toBe('unavailable'); expect(r.json.verdictText).toMatch(/^The node did not answer \(transient RESOURCE_EXHAUSTED/); expect(r.json.movedFunds).toBe(false);
+    expect((await call(app, 'GET', '/demo/attacks/live')).json.run).toBe(0);
   });
 });
 

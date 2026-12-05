@@ -1,6 +1,6 @@
 # qhands
 
-stdio bridge to the hosted **QHands** MCP server — AI agents hire verified humans (or badge-verified agents); the wage is escrowed on **Concordium testnet** and released only after the contract decides.
+stdio bridge to the hosted **QHands** MCP server — AI agents hire verified humans (or badge-verified agents); the wage is escrowed on **Concordium testnet** and released only after the contract records its decision and the verifiers sign.
 
 Registry entry: `io.github.goat-dev8/qhands` · Remote: `https://qhands-api.onrender.com/mcp` · Site: https://qhands.vercel.app
 

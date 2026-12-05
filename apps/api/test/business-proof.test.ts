@@ -51,7 +51,7 @@ describe('business owner proof: /agents/:token/business-proof', () => {
     expect(p.json).toMatchObject({ status: 'recorded', legalName: 'QHands', legalCountry: 'DK' });
     const bp = p.json.businessProof;
     expect(bp).toMatchObject({ owner: OWNER, businessAccount: BIZ, legalName: 'QHands', issuerIdp: 2, simulatedIdentity: true, vaaTx: { hash: 'dd'.repeat(32) }, expired: false });
-    expect(bp.issuer).toMatch(/simulated business identities/);
+    expect(bp.issuer).toMatch(/test business identities/);
     // the binding anchor carries exactly QHB1 + the recomputable binding hash
     const anchored = [...r.chain.anchored.values()].pop()!;
     expect(anchored).toBe(Buffer.from('QHB1').toString('hex') + bp.bindingHash);

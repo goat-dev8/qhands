@@ -37,10 +37,7 @@ export function createRealAttackPort(o: { dataDir?: string; recipient: string })
       try {
         const h = await getClient().sendTransaction(sdk.Transaction.finalize(signed));
         return { outcome: 'ACCEPTED', message: 'node accepted the transaction', txHash: h.toString() };
-      } catch (err) {
-        const ce = new ChainError(err);
-        return { outcome: 'rejected_by_node', message: `${ce.kind} ${ce.code ?? ''} ${ce.message}`.replace(/\s+/g, ' ').trim() };
-      }
+      } catch (err) { return nodeAnswer(err); }
     } catch (err) { return { outcome: 'local_error', message: safeErr(err) }; }
   };
   return {
@@ -49,6 +46,13 @@ export function createRealAttackPort(o: { dataDir?: string; recipient: string })
     // one at a time: the node answers 429 under bursts and the attack escrow nonce is shared
     attemptSpend: (roles, claimed) => { const r = chain.then(() => attempt(roles, claimed)); chain = r.catch(() => undefined); return r; },
   };
+}
+
+/** Only a node that answered with a rejection counts as a refusal. A timeout or a transient error (for example the node rate limiting us) is not a refusal: the check is not run. */
+export function nodeAnswer(err: unknown): SpendAttempt {
+  const ce = new ChainError(err);
+  const message = `${ce.kind} ${ce.code ?? ''} ${ce.message}`.replace(/\s+/g, ' ').trim();
+  return ce.kind === 'node_rejected' ? { outcome: 'rejected_by_node', message } : { outcome: 'node_unavailable', message };
 }
 
 export class AttackUnavailable extends Error {}
@@ -90,7 +94,7 @@ export function createRealAttackPortV2(o: { dataDir?: string; recipient: string;
       try {
         const h = await getClient().sendTransaction(sdk.Transaction.finalize(signed));
         return { outcome: 'ACCEPTED', message: 'node accepted the transaction', txHash: h.toString() };
-      } catch (err) { const ce = new ChainError(err); return { outcome: 'rejected_by_node', message: `${ce.kind} ${ce.code ?? ''} ${ce.message}`.replace(/\s+/g, ' ').trim() }; }
+      } catch (err) { return nodeAnswer(err); }
     } catch (err) { return { outcome: 'local_error', message: safeErr(err) }; }
   };
   const k = (s: SavedV2, r: keyof SavedV2['keys']) => localKeySigner(KEY_INDEX_V2[r], s.keys[r].signingKey);
