@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAttackLive, utcShort } from '../components/AttackScore';
 import { z } from 'zod';
 import { api, plain } from '../lib/api';
 import { AttackCaseSchema, AttackResultSchema } from '../lib/types';
@@ -12,12 +13,14 @@ export default function Attack() {
   const q = useQuery({ queryKey: ['attacks'], retry: 0, queryFn: () => api('/demo/attacks', z.object({ cases: z.array(AttackCaseSchema), evidence: z.string().nullable(), note: z.string() })) });
   const [states, setStates] = useState<Record<string, RunState>>({});
   const [all, setAll] = useState(false);
+  const qc = useQueryClient();
+  const server = useAttackLive();
   const run = async (id: string) => {
     setStates(s => ({ ...s, [id]: { status: 'running' } }));
     try { const result = await api(`/demo/attack/${id}`, AttackResultSchema, { method: 'POST' }); setStates(s => ({ ...s, [id]: { status: 'done', result } })); }
     catch (e) { setStates(s => ({ ...s, [id]: errState(e) })); }
   };
-  const runAll = async () => { setAll(true); for (const c of q.data?.cases.filter(c => c.kind === 'live check') ?? []) await run(c.id); setAll(false); };
+  const runAll = async () => { setAll(true); for (const c of q.data?.cases.filter(c => c.kind === 'live check') ?? []) await run(c.id); setAll(false); void qc.invalidateQueries({ queryKey: ['attacks-live'] }); };
   const live = q.data?.cases.filter(c => c.kind === 'live check') ?? [];
   const done = live.filter(c => states[c.id]?.status === 'done');
   const passed = done.filter(c => (states[c.id] as { result: { pass: boolean } }).result.pass).length;
@@ -47,9 +50,12 @@ export default function Attack() {
           <h2 className="headline text-[28px] sm:text-[32px]">No key alone. No pair.</h2>
           <p className="text-[15.5px] text-muted">The first grid is the escrow every new task gets (five keys, needs four); the second is the older shape (four keys, needs three) that earlier tasks keep. {ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <Btn tone="primary" onClick={runAll} busy={all} disabled={!q.data}>Run all {live.length || ''} live checks</Btn>
+            <Btn tone="primary" onClick={runAll} busy={all || q.isLoading} disabled={!q.data}>{q.isLoading ? 'Waking the API (free host, up to a minute)…' : `Run all ${live.length || ''} live checks`}</Btn>
             <span className="num text-sm text-muted" data-testid="attack-score">{done.length > 0 ? <><strong className="text-ink">{passed}</strong> of {done.length} behaved as expected</> : 'not run yet'}</span>
           </div>
+          <p className="text-sm text-muted" data-testid="attack-server-live">{server.data && server.data.run > 0 && server.data.newestAt
+            ? <>Newest live results kept by the API (anyone's run counts): <strong className="text-ink">{server.data.passed} of {server.data.run}</strong> refused as expected, the wage moved {server.data.movedFunds} times, run between {utcShort(server.data.oldestAt ?? server.data.newestAt)} and {utcShort(server.data.newestAt)}. Your own run above starts from zero.</>
+            : 'No live results stored on the API yet: yours will be the first.'}</p>
           <p className="text-sm text-muted">First node check on a fresh server creates the one-time attack escrows (custody v2: 5 keys, threshold 4; and the older custody v1 shape: 4 keys, threshold 3; both hold nothing), which can take a minute. Cases are labelled with the escrow they run against.</p>
         </Card>
       </div>

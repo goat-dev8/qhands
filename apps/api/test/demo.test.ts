@@ -102,6 +102,16 @@ describe('POST /demo/attack/:case', () => {
     }
     expect((await call(app, 'POST', '/demo/attack/pair-agent-worker')).json.evidence).toMatchObject({ probe: 'E3', checks: '2/2' });
   });
+  it('every live check a visitor runs is recorded with its time; the newest live results are served with the case list', async () => {
+    const { app } = rig();
+    const before = (await call(app, 'GET', '/demo/attacks')).json.liveRuns;
+    expect(before.run).toBe(0); expect(before.newestAt).toBeNull(); expect(before.liveCases).toBe(ATTACK_CASES.filter(c => c.kind === 'live check').length);
+    await call(app, 'POST', '/demo/attack/v2-pair-agent-worker'); await call(app, 'POST', '/demo/attack/v2-pair-agent-worker');
+    const recorded = ATTACK_CASES.find(c => c.kind === 'recorded tx')!; await call(app, 'POST', `/demo/attack/${recorded.id}`);
+    const after = (await call(app, 'GET', '/demo/attacks/live')).json;
+    expect(after.run).toBe(1); expect(after.passed).toBe(1); expect(after.movedFunds).toBe(0); expect(after.newestAt).toMatch(/^\d{4}-/);
+    expect(after.cases['v2-pair-agent-worker']).toMatchObject({ pass: true, movedFunds: false }); expect(after.cases[recorded.id]).toBeUndefined();
+  });
   it('custody v2 grid: every single key and every pair of the 5 keys is a live node check, listed before the v1 cases', async () => {
     const { app } = rig();
     const v2 = ATTACK_CASES.filter(c => c.rolesV2);

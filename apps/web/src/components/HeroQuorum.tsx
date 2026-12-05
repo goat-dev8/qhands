@@ -1,11 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { z } from 'zod';
 import gsap from 'gsap';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
-import { api, MOCK } from '../lib/api';
-import { TaskSchema } from '../lib/types';
+import { MOCK } from '../lib/api';
+import { useNewestReleased } from '../lib/live';
 
 gsap.registerPlugin(MotionPathPlugin);
 
@@ -29,16 +27,11 @@ const RECORDED = {
 };
 type Run = Omit<typeof RECORDED, 'custody'> & { custody: { keys: number; need: number } };
 
-function useRun(): { run: Run; live: boolean } {
-  const q = useQuery({
-    queryKey: ['hero-released'], enabled: !MOCK, retry: 0, staleTime: 60_000,
-    queryFn: async () => {
-      const r = await api('/tasks?limit=20', z.object({ tasks: z.array(TaskSchema) }));
-      const t = r.tasks.find(t => t.status === 'released' && t.nonceWord && t.txs.fund && t.txs.release && t.txs.anchor && t.receiptHash);
-      return t ? { id: t.id, agent: t.agentToken, word: t.nonceWord!, wageMicro: t.wageMicro, fund: t.txs.fund!.hash, release: t.txs.release!.hash, anchor: t.txs.anchor!.hash, proof: t.receiptHash!, custody: t.custody?.version === 2 ? { keys: 5, need: 4 } : { keys: 4, need: 3 } } : null;
-    },
-  });
-  return q.data ? { run: q.data, live: true } : { run: RECORDED, live: false };
+function useRun(): { run: Run; live: boolean; loading: boolean } {
+  const q = useNewestReleased(!MOCK);
+  const t = q.data;
+  if (t) return { run: { id: t.id, agent: t.agentToken, word: t.nonceWord!, wageMicro: t.wageMicro, fund: t.txs.fund!.hash, release: t.txs.release!.hash, anchor: t.txs.anchor!.hash, proof: t.receiptHash!, custody: t.custody?.version === 2 ? { keys: 5, need: 4 } : { keys: 4, need: 3 } }, live: true, loading: false };
+  return { run: RECORDED, live: false, loading: q.isLoading && !MOCK };
 }
 
 const W = 640, H = 660, CX = 320, CY = 318;
@@ -116,7 +109,7 @@ function useDots(canvas: React.RefObject<HTMLCanvasElement>, pulses: React.Mutab
 }
 
 export function HeroQuorum({ className = '' }: { className?: string }) {
-  const { run, live } = useRun();
+  const { run, live, loading } = useRun();
   const v2 = run.custody.keys === 5; const RINGS = v2 ? RINGS_V2 : RINGS_V1; const START = v2 ? START_V2 : START_V1;
   const NUM = ['zero', 'one', 'two', 'three', 'four', 'five'];
   const root = useRef<HTMLDivElement>(null);
@@ -374,8 +367,8 @@ export function HeroQuorum({ className = '' }: { className?: string }) {
         </div>
         <p aria-hidden className="min-h-[3.2em] text-[16px] leading-snug text-muted sm:text-[17px] [&_.qh-tx]:font-mono [&_.qh-tx]:text-[0.9em] [&_.qh-tx]:text-ink [&_.qh-tx]:underline [&_.qh-tx]:decoration-signal [&_.qh-tx]:underline-offset-4">{lines[step]}</p>
         <p className="text-[13px] text-dim">
-          {live ? <>Live: the newest released task, </> : <>Recorded: released task </>}
-          <Link to={`/proof/${run.id}`} className="font-mono underline decoration-line underline-offset-4 hover:text-ink">{run.id}</Link>, Concordium testnet
+          {loading ? <>Reading the newest released task from the live API…</> : <>{live ? <>Live: the newest released task, </> : <>Recorded: released task </>}
+          <Link to={`/proof/${run.id}`} className="font-mono underline decoration-line underline-offset-4 hover:text-ink">{run.id}</Link>, Concordium testnet</>}
         </p>
       </figcaption>
     </figure>

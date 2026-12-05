@@ -162,8 +162,21 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
   app.get('/evidence/latest', c => c.json({ ...d.evidence.summary(), readmeProven: d.evidence.readmeProven() }));
 
   // ---------------- attack (dry-runs, never moves funds)
-  app.get('/demo/attacks', c => c.json({ cases: ATTACK_CASES, evidence: d.evidence.summary().file, note: 'Live checks simulate: they ask the node or run the API code on a synthetic input, and never move funds.' }));
-  app.post('/demo/attack/:case', async c => c.json(await runAttack(c.req.param('case'), { hands: h, chain: d.attackChain, evidence: d.evidence })));
+  /** The newest live result of every live check, from whoever ran it (a visitor on /attack or the API), kept with the API state. */
+  const liveRuns = () => {
+    const ids = new Set(ATTACK_CASES.filter(x => x.kind === 'live check').map(x => x.id));
+    const rows = (h.book.db.prepare('SELECT case_id, pass, moved, verdict, at FROM attack_runs').all() as { case_id: string; pass: number; moved: number; verdict: string; at: string }[]).filter(r => ids.has(r.case_id));
+    const ats = rows.map(r => r.at).sort();
+    return { liveCases: ids.size, run: rows.length, passed: rows.filter(r => r.pass).length, movedFunds: rows.filter(r => r.moved).length, oldestAt: ats[0] ?? null, newestAt: ats[ats.length - 1] ?? null,
+      cases: Object.fromEntries(rows.map(r => [r.case_id, { pass: !!r.pass, movedFunds: !!r.moved, verdict: r.verdict, at: r.at }])) };
+  };
+  app.get('/demo/attacks', c => c.json({ cases: ATTACK_CASES, evidence: d.evidence.summary().file, note: 'Live checks simulate: they ask the node or run the API code on a synthetic input, and never move funds.', liveRuns: liveRuns() }));
+  app.get('/demo/attacks/live', c => c.json(liveRuns()));
+  app.post('/demo/attack/:case', async c => {
+    const r = await runAttack(c.req.param('case'), { hands: h, chain: d.attackChain, evidence: d.evidence });
+    if (r.kind === 'live check' && r.verdict !== 'unavailable') h.book.db.prepare('INSERT OR REPLACE INTO attack_runs (case_id, pass, moved, verdict, at) VALUES (?,?,?,?,?)').run(r.case, r.pass ? 1 : 0, r.movedFunds ? 1 : 0, r.verdict, h.now().toISOString());
+    return c.json(r);
+  });
 
   // ---------------- run
   const need = () => { if (!d.demo) throw new HandsError('demo_off', 501, 'The no-wallet demo is not enabled on this API instance.'); return d.demo; };

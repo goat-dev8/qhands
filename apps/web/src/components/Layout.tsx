@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
-import { useDemoStatus, useLatest } from '../lib/live';
+import { useDemoStatus, useNewestReleased } from '../lib/live';
+import { BuildStamp } from './BuildStamp';
 import { MOCK } from '../lib/api';
 import { Tag } from './ui';
 import { Icon, Logo } from './Logo';
@@ -11,10 +12,10 @@ const TABS = [['/', 'Home', 'home'], ['/try', 'Demo', 'run'], ['/w/me', 'Real ru
 type Item = readonly [string, string, string, string];
 /** Proof items that point at real records: the team agent's console and the newest task's proof page, when the API reports them. */
 function useProofNav(): Item[] {
-  const st = useDemoStatus(); const latest = useLatest();
+  const st = useDemoStatus(); const latest = useNewestReleased();
   const out: Item[] = [];
   if (st.data?.team.agentToken) out.push([`/agents/${st.data.team.agentToken}`, 'Agent console', 'agent', `agent #${st.data.team.agentToken}, team demo`]);
-  if (latest.data?.id) out.push([`/proof/${latest.data.id}`, 'Latest proof', 'proof', latest.data.id]);
+  if (latest.data?.id) out.push([`/proof/${latest.data.id}`, 'Newest proof', 'proof', latest.data.id]);
   return [...out, ...PROOF];
 }
 
@@ -54,7 +55,7 @@ export function Layout() {
           <Brand /><div className="ml-auto flex flex-wrap justify-end gap-1.5"><TestnetTags /></div>
         </header>
         <main className="w-full max-w-[1240px] flex-1 px-4 pb-28 pt-6 sm:px-8 sm:pt-9 lg:pb-14"><Outlet /></main>
-        <footer className="max-w-[1240px] border-t border-line px-4 py-6 pb-28 sm:px-8 lg:pb-6"><Fine /></footer>
+        <footer className="max-w-[1240px] border-t border-line px-4 py-6 pb-28 sm:px-8 lg:pb-6"><Fine /><BuildStamp /></footer>
       </div>
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-card/95 px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden" aria-label="Tabs">
         {TABS.map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `grid min-h-12 justify-items-center gap-0.5 py-1 text-[11.5px] font-semibold ${isActive ? 'text-signal' : 'text-muted'}`}><Icon name={icon} />{label}</NavLink>)}
@@ -84,7 +85,7 @@ function LandingFrame() {
         <div className="flex flex-wrap gap-1.5 max-md:ml-auto"><TestnetTags /></div>
       </header>
       <main><Outlet /></main>
-      <footer className="border-t border-line px-[clamp(18px,3.4vw,48px)] py-7"><div className="max-w-4xl"><Fine /></div></footer>
+      <footer className="border-t border-line px-[clamp(18px,3.4vw,48px)] py-7"><div className="max-w-4xl"><Fine /><BuildStamp /></div></footer>
     </div>
   );
 }

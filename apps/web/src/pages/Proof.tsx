@@ -28,7 +28,7 @@ export default function Proof() {
   return (
     <div className="space-y-5">
       <PageHead title={<>Proof <span className="hash text-[22px] font-medium tracking-normal text-muted sm:text-[28px]">{taskId}</span></>} lead={`Public and checkable by anyone: the contract's decision, the ${v2 ? 'four keys (custody v2)' : 'three keys'} that moved the wage, and the anchor on chain. Signatures are verified in this browser.`} />
-      {q.isLoading && <Sk className="h-48 w-full" />}
+      {q.isLoading && <div className="space-y-3" role="status"><p className="text-sm text-muted">Reading this proof from the API and re-reading its transactions on the Concordium testnet node…</p><Sk className="h-[420px] w-full rounded-2xl" /></div>}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {p && (<>
         <Card className="!p-5 sm:!p-6">

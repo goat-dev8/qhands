@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { AttackScoreLink } from '../components/AttackScore';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { api, MOCK } from '../lib/api';
@@ -9,7 +10,7 @@ import { eudemo } from '../lib/format';
 import { Sk, Source, TxLink, linkBtn } from '../components/ui';
 import { HeroQuorum } from '../components/HeroQuorum';
 import { RealRuns } from '../components/RealRuns';
-import { useLatest } from '../lib/live';
+import { useNewestReleased } from '../lib/live';
 import { Story } from '../components/Story';
 
 const recordedTask: Task = {
@@ -20,7 +21,7 @@ const recordedTask: Task = {
 
 /** The newest real task, seen from both sides: what the agent asked, and what the worker's phone shows. */
 function LiveSplit() {
-  const q = useLatest();
+  const q = useNewestReleased(!MOCK); // the same task as the hero: one task id on the page
   const live = !!q.data;
   const t = q.data ?? recordedTask;
   const who = useQuery({ queryKey: ['who', t.id], enabled: live, retry: 0, queryFn: () => api(`/tasks/${t.id}/who`, WhoSchema) });
@@ -36,8 +37,8 @@ function LiveSplit() {
   return (
     <section aria-label="Live split: agent request and worker phone" className="overflow-hidden rounded-2xl border border-line bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 text-[13.5px]">
-        {live ? <Source title="The newest task in this API's task book" /> : <Source kind="recorded" title={`A synthetic sample, not a chain record: ${RECORDED_FILE}`} />}
-        <span className="min-w-0 text-muted">{live ? <>Latest real task <span className="num">{t.id}</span>, {t.status}</> : `Synthetic sample ${t.id}, ${RECORDED_FILE}. No task in the book yet, or the API is offline`}</span>
+        {live ? <Source title="The newest released task in this API's task book, the same task as the hero above" /> : <Source kind="recorded" title={`A synthetic sample, not a chain record: ${RECORDED_FILE}`} />}
+        <span className="min-w-0 text-muted">{live ? <>Newest released task <Link to={`/proof/${t.id}`} className="num underline decoration-line underline-offset-4">{t.id}</Link>, {t.status}</> : `Synthetic sample ${t.id}, ${RECORDED_FILE}. No task in the book yet, or the API is offline`}</span>
       </div>
       <div className="grid sm:grid-cols-2">
         <div className="border-line p-4 sm:border-r">
@@ -91,7 +92,7 @@ export default function Home() {
   const h1 = <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
     className="display text-[48px] sm:text-[76px] lg:text-[clamp(64px,5.8vw,100px)]">Give any AI agent <span className="text-signal">hands.</span></motion.h1>;
   const sub = <p className="max-w-[36ch] text-[19px] font-semibold leading-snug text-muted sm:text-[21px]">You see who's behind the agent. Your wage is locked before you leave.</p>;
-  const refused = <Link to="/attack" className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 text-[14.5px] font-semibold text-ink hover:border-signal"><span aria-hidden className="size-2 rounded-full bg-signal" /><span className="num">34/34</span> attacks refused, the wage never moved <span className="text-muted">· run them yourself →</span></Link>;
+  const refused = <AttackScoreLink cta="run them yourself" />;
   const more = <Link to="/judges" className="text-[15px] font-semibold text-muted underline decoration-signal underline-offset-4 hover:text-ink">Who can move the wage: the full statement →</Link>;
   return (
     <div className={gut}>
@@ -117,7 +118,7 @@ export default function Home() {
       </section>
 
       <section aria-labelledby="newest" className="mx-auto max-w-[1240px] border-t border-line py-14">
-        <h2 id="newest" className="headline mb-5 text-[30px] sm:text-[36px]">The newest task, from both sides</h2>
+        <h2 id="newest" className="headline mb-5 text-[30px] sm:text-[36px]">The newest released task, from both sides</h2>
         <LiveSplit />
       </section>
 

@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS qseals (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, k
 CREATE INDEX IF NOT EXISTS qseals_task ON qseals(task_id);
 CREATE INDEX IF NOT EXISTS qseals_day ON qseals(day, at);
 CREATE TABLE IF NOT EXISTS dayroots (date TEXT PRIMARY KEY, json TEXT NOT NULL, ids_json TEXT NOT NULL, anchor_tx TEXT, anchor_block TEXT, anchor_error TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS attack_runs (case_id TEXT PRIMARY KEY, pass INTEGER NOT NULL, moved INTEGER NOT NULL, verdict TEXT NOT NULL, at TEXT NOT NULL);
 `;
 const camel = (s: string) => s.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());
 const snake = (s: string) => s.replace(/[A-Z]/g, c => '_' + c.toLowerCase());

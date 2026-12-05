@@ -16,6 +16,7 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
   const el = useRef<HTMLDivElement>(null); const map = useRef<MlMap | null>(null); const markers = useRef<{ remove(): void }[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [tiles, setTiles] = useState<'loading' | 'ok' | 'failed'>('loading');
   useEffect(() => {
     let dead = false;
     (async () => {
@@ -25,10 +26,13 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
         (ml as unknown as { setWorkerUrl?: (u: string) => void }).setWorkerUrl?.(workerUrl);
         const m = new ml.Map({
           container: el.current, center: [center.lon, center.lat], zoom: 13, attributionControl: { compact: true },
-          style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#14120E' } }, { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.9, 'raster-brightness-max': 0.34, 'raster-brightness-min': 0.04, 'raster-contrast': 0.15, 'raster-hue-rotate': 20 } }] },
+          style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', 'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors © CARTO' } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#14120E' } }, { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.4, 'raster-brightness-max': 0.95, 'raster-contrast': 0.1 } }] },
         });
         m.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
         map.current = m;
+        // say so when the base map tiles cannot load (blocked network, no WebGL tiles): the pins and the list below still work
+        m.on('sourcedata', e => { if (!dead && e.sourceId === 'osm' && (e as { tile?: unknown }).tile) setTiles('ok'); });
+        const t = setTimeout(() => { if (!dead) setTiles(v => v === 'loading' ? 'failed' : v); }, 9000); m.once('remove', () => clearTimeout(t));
         if (m.isStyleLoaded()) setReady(true); else m.once('load', () => { if (!dead) setReady(true); });
         const ro = new ResizeObserver(() => m.resize()); ro.observe(el.current); m.once('remove', () => ro.disconnect());
       } catch (e) { setFailed(e instanceof Error ? e.message : 'map failed'); }
@@ -59,5 +63,11 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
   }, [pins, me, onPick, ready]);
   useEffect(() => { map.current?.easeTo({ center: [center.lon, center.lat], duration: 400 }); }, [center.lat, center.lon]);
   if (failed) return <div role="status" className="flex h-64 items-center justify-center rounded-2xl border border-line bg-card p-4 text-center text-sm text-muted">Map unavailable here ({failed}). The task list below works the same.</div>;
-  return <div ref={el} role="region" aria-label="Map of nearby tasks" className="h-64 overflow-hidden rounded-2xl border border-line bg-card sm:h-[420px]" />;
+  return (
+    <div className="relative">
+      <div ref={el} role="region" aria-label="Map of nearby tasks" className="h-64 overflow-hidden rounded-2xl border border-line bg-card sm:h-[420px]" />
+      {tiles !== 'ok' && <p role="status" className="pointer-events-none absolute left-3 top-3 max-w-[80%] rounded-full border border-line bg-paper/90 px-3 py-1 text-[12.5px] text-muted">{tiles === 'loading' ? 'Loading the base map…' : 'Base map tiles did not load here; the task pins and the list below are the same live data.'}</p>}
+      {pins.length === 0 && <p role="status" className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-line bg-paper/90 px-3 py-1 text-[12.5px] text-muted">No open task in this area right now.</p>}
+    </div>
+  );
 }
