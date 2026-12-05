@@ -313,6 +313,7 @@ describe('identity at payment time (API side)', () => {
     await (r.hands as any).recheckWorkerIdentity(r.hands.taskRow(id));
     p = await r.hands.proofPage(id, false);
     expect(p.identityAtRelease).toMatchObject({ ok: true, reason: null, residence: rec.residence }); expect(p.identityAtRelease.source).toMatch(/view_worker/);
+    expect(p.identityAtRelease.anchorTx).toMatch(/^[0-9a-f]{64}$/); expect(p.identityAtRelease.anchorMemo).toMatch(/QHI1/);
   });
 });
 

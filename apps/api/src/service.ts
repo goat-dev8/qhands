@@ -682,6 +682,22 @@ export class Hands {
     const reason = !rec ? 'no worker record on the policy contract' : rec.expiresMs <= now ? `worker record expired ${new Date(rec.expiresMs).toISOString()}` : t.country && t.country !== '00' && rec.residence !== t.country ? `worker record says residence ${rec.residence}, the task requires ${t.country}` : null;
     const data = { at, worker: t.workerAccount, ok: !reason, reason, source: `qhands_policy view_worker on ${this.inst(t) ?? 'the policy contract'}`,
       ...(rec ? { expires: new Date(rec.expiresMs).toISOString(), residence: rec.residence, record: rec.vaaTx === DEMO_VAA ? 'TEAM DEMO record (labelled demo VAA)' : 'Verify & Access V1 record', vaaTx: rec.vaaTx } : {}) };
+    // fresh evidence at release, beyond the record re-read: the Verify & Access audit transaction the record points to is read from the chain again (it must still be a finalized success),
+    // and the whole result is anchored with its timestamp ("QHI1" + sha256) so the check itself is public. A new wallet presentation is NOT requested per release (V1 allows 3 requests per account per UTC day); it is only needed when the record expires.
+    const extra: Record<string, unknown> = {};
+    if (!reason && rec && rec.vaaTx !== DEMO_VAA) {
+      try { const x = await this.policy.readTx(rec.vaaTx); extra.vaaTxOnChain = x.ok ? 'finalized, success' : 'found but not a success'; extra.vaaTxSender = x.sender; }
+      catch (e) { extra.vaaTxOnChain = 'could not be read now: ' + safeErr(e).slice(0, 80); }
+    }
+    Object.assign(data, extra);
+    if (!reason && this.chain.anchorRaw) {
+      try {
+        const h = createHash('sha256').update(JSON.stringify(data)).digest('hex');
+        const a = await this.chain.anchorRaw(Buffer.from('QHI1').toString('hex') + h, { agentId: t.agentToken ?? undefined });
+        if (a.tx.ok) Object.assign(data, { anchorTx: a.tx.hash, anchorHash: h, anchorMemo: 'QHI1 + sha256 of this record as logged before the anchor' });
+        else Object.assign(data, { anchorError: a.tx.rejectReason ?? a.tx.status });
+      } catch (e) { Object.assign(data, { anchorError: safeErr(e).slice(0, 120) }); }
+    }
     this.log(t.id, 'identity_rechecked_at_release', data);
     if (reason) throw new HandsError('worker_identity_lapsed', 409, `The worker's identity no longer holds at payment time (${reason}); nothing was attested and no wage moved.`, { chainTxSent: false });
   }

@@ -5,6 +5,9 @@ import { verifyKeySig, EXPLORER_TX } from '@qhands/chain';
 import { HandsError } from '../errors.js';
 import type { Hands } from '../service.js';
 import type { DemoService } from './demo.js';
+import { checkPhotoContent, knownSamples, tesseractOcr, type Ocr } from '../photoContent.js';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Phone session: one link for a person on a phone. The phone shares its location once (consent); the hirer agent's driver reads it, posts a
@@ -51,7 +54,7 @@ export function verifyPhotoBinding(o: { bytes: Buffer; sha256: string; sessionPh
   return out;
 }
 
-export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService) {
+export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService, opts?: { ocr?: Ocr }) {
   h.book.db.exec('CREATE TABLE IF NOT EXISTS phone_sessions (sid TEXT PRIMARY KEY, secret_hash TEXT NOT NULL, created_at TEXT NOT NULL, lat REAL, lon REAL, accuracy REAL, shared_at TEXT, task_id TEXT, assigned_worker TEXT, grant_sig TEXT, grant_accept_tx TEXT, grant_at TEXT, capture_token TEXT, used_at TEXT, check_json TEXT, photo_sha TEXT)');
   const db = h.book.db; const PER_DAY = Number(process.env.QHANDS_PHONE_SESSIONS_DAY ?? 10);
   const row = (sid: string) => db.prepare('SELECT * FROM phone_sessions WHERE sid = ?').get(sid) as Row | undefined;
@@ -144,6 +147,10 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService) {
     return c.json(out, 201);
   });
 
+  const ocrFn: Ocr = opts?.ocr ?? tesseractOcr(process.env.OCR_CACHE_DIR ?? '/tmp/qhands-ocr');
+  let samples: ReturnType<typeof knownSamples> | null = null;
+  const root = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
+  const sampleHashes = () => (samples ??= knownSamples([resolve(root, 'fixtures/proof-photo.png'), resolve(root, 'apps/web/public/demo/proof-photo.png')]));
   // 1722 photo check: the driver (agent side) decrypts the photo, shows it here briefly, 1716 pays 1722 over x402, the photo is deleted
   app.post('/phone/sessions/:sid/photo-check', async c => {
     const r = authed(c.req.param('sid'), c.req.header('x-session-secret')); if (!r.task_id) throw new HandsError('no_task', 409, 'No task yet.');
@@ -152,6 +159,8 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService) {
     const bytes = Buffer.from(b.photoB64, 'base64'); const hash = createHash('sha256').update(bytes).digest('hex');
     for (const [k, v] of photos) if (Date.now() - v.at > 15 * 60_000) photos.delete(k);
     const binding = verifyPhotoBinding({ bytes, sha256: hash, sessionPhotoSha: r.photo_sha ?? null, task: h.taskRow(r.task_id) });
+    // content checks (OCR of the nonce word, perceptual-hash duplicates across tasks, provenance) run only when the cheap binding checks passed; any failure refuses the payment
+    if (binding.every(x => x.ok)) binding.push(...await checkPhotoContent({ db, taskId: r.task_id, bytes, sha256: hash, nonceWord: h.taskRow(r.task_id).nonceWord, ocr: ocrFn, samples: sampleHashes(), now: h.now().toISOString() }));
     if (!binding.every(x => x.ok)) throw new HandsError('photo_binding_failed', 409, `Agent 1722 was not paid: ${binding.filter(x => !x.ok).map(x => x.label).join('; ')}.`, { binding, chainTxSent: false });
     photos.set(r.sid, { bytes, at: Date.now() });
     try {
