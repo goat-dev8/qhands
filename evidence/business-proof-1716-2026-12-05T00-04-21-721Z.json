@@ -1,0 +1,45 @@
+{
+ "what": "Business owner proof for agent 1716: the registry owner account designated a business account in its own wallet (signMessage); that account revealed its business identity legal name with Concordium Verify & Access V1; the QHands verifier audited and anchored it; a QHB1 anchor binds it to the token.",
+ "honesty": "Testnet: the business identity was issued by Test IDP (Business), an identity provider for simulated business identities. The legal name is test data entered at issuance, not checked against a company register.",
+ "network": "concordium-testnet",
+ "token": "1716",
+ "registryOwner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+ "businessAccount": "4o7cu7dRyvKkUGUXdaS6L4JvjbqrvwTshHxDxhNwLBoZs8Q8ob",
+ "legalName": "QHands",
+ "legalCountry": "DK",
+ "issuerIdp": 2,
+ "issuer": "Test IDP (Business), identity provider 2 on testnet: it issues simulated business identities for testing. The legal name is test data entered when the identity was created, not checked against a company register.",
+ "designation": {
+  "message": "QHands business owner designation v1\nagent token: 1716\nregistry owner: 3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A\nbusiness account: 4o7cu7dRyvKkUGUXdaS6L4JvjbqrvwTshHxDxhNwLBoZs8Q8ob\nissued: 2026-12-05T00:02:09.143Z\nnetwork: concordium-testnet",
+  "signature": {
+   "0": {
+    "0": "ee30090f363663dc067c8797f4b058dfefbcbe6b49e101cd1b45860d9bf4839c5e4bf081605d78f18e219eb4750238b1e6d5d28db2eda7a90c2224dc945d510f"
+   }
+  },
+  "signedBy": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+  "check": "Concordium verifyMessageSignature(message, signature, accountInfo of the registry owner)"
+ },
+ "bindingHash": "002373f439b2724dcf1ed8a2dc06389e778da64afb6d59b3578b189baa5e267c",
+ "txs": {
+  "VRA": "76b4636d5ea04cf4c6f9e90df36d65b1f3ed68c27a5477674e4185dc6c6ff755",
+  "VAA": "13636efcb8b3f336dc73f02da6bc8612f2121b46beb08d0d9ba00fd036409e09",
+  "QHB1": "8f7da18f561fde5eb975bf25584c2f88cf8fd6358641cfa20db831c43e3ad656"
+ },
+ "explorer": {
+  "VRA": "https://ccdexplorer.io/testnet/transaction/76b4636d5ea04cf4c6f9e90df36d65b1f3ed68c27a5477674e4185dc6c6ff755",
+  "VAA": "https://ccdexplorer.io/testnet/transaction/13636efcb8b3f336dc73f02da6bc8612f2121b46beb08d0d9ba00fd036409e09",
+  "QHB1": "https://ccdexplorer.io/testnet/transaction/8f7da18f561fde5eb975bf25584c2f88cf8fd6358641cfa20db831c43e3ad656"
+ },
+ "validUntil": "2027-03-05T00:03:30.065Z",
+ "checks": {
+  "designationSignedByRegistryOwner": true,
+  "designationNamesTokenOwnerBusiness": true,
+  "bindingHashRecomputed": true,
+  "bindingAnchorOnChainMatches": true,
+  "requestAnchorVRAFound": true,
+  "auditAnchorVAAFound": true,
+  "legalNameRevealed": true
+ },
+ "allPass": true,
+ "recordedAt": "2026-12-05T00:04:21.721Z"
+}

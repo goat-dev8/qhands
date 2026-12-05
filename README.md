@@ -298,6 +298,20 @@ Worker `39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3`. **Honest limits:** 
 
 The owner account of agent 1716 (`3a822ptQ…Hx1A`) showed a Verify & Access V1 presentation from its wallet. The verifier audited it without writing a worker record and anchored it, and a binding anchor ties the audit to token 1716. Request [`67754d55…bd45`](https://ccdexplorer.io/testnet/transaction/67754d55d6cf2959cdd3320eb4403bc0caf827408efeecc941630187d07bbd45), audit [`791e59eb…10fd`](https://ccdexplorer.io/testnet/transaction/791e59ebc02b7707ebed97bb473723bbed82bdef83e930b07943e08479e710fd), binding [`8831b0cd…4981`](https://ccdexplorer.io/testnet/transaction/8831b0cd7ac2e1d6033b874bff54f73912d2666e3c32684c7af7fde4f0a14981). Read it at `/api/agents/1716/owner-proof`; evidence file `evidence/owner-proof-1716-2026-12-04T22-28Z.json`.
 
+#### Business behind the agent owner (real Browser Wallet run, testnet, simulated business identity)
+
+The registry owner of agent 1716 (`3a822ptQ…Hx1A`) signed a designation of a business account (`4o7cu7dR…s8Q8ob`) in its own wallet (no transaction). That business account then showed a Verify & Access V1 presentation revealing the **legal name `QHands`** and legal country `DK` of its business identity. The verifier checked it with the node and anchored it, and a `QHB1` anchor binds owner, business account, legal name and audit to token 1716. **Honesty:** on testnet the identity comes from *Test IDP (Business)*, an identity provider that issues simulated business identities; the legal name is test data, not checked against a company register (Global FinReg Testnet was unavailable).
+
+| Step | Transaction |
+| --- | --- |
+| Request (VRA) | [`76b4636d…f755`](https://ccdexplorer.io/testnet/transaction/76b4636d5ea04cf4c6f9e90df36d65b1f3ed68c27a5477674e4185dc6c6ff755) |
+| Audit (VAA) | [`13636efc…9e09`](https://ccdexplorer.io/testnet/transaction/13636efcb8b3f336dc73f02da6bc8612f2121b46beb08d0d9ba00fd036409e09) |
+| Binding (`QHB1`) | [`8f7da18f…d656`](https://ccdexplorer.io/testnet/transaction/8f7da18f561fde5eb975bf25584c2f88cf8fd6358641cfa20db831c43e3ad656) |
+
+Re-checked from public data by `scripts/business-proof-evidence.ts 1716` (designation signature against the owner's on-chain keys, binding hash recomputed, binding anchor read back from the chain, VRA and VAA found): all 7 checks pass, `evidence/business-proof-1716-2026-12-05T00-04-21-721Z.json`. Page: `/agents/1716/business`; read: `GET /agents/1716/business-proof`.
+
+<img src="docs/readme/business-proof-1716.png" alt="Prove the business behind agent 1716: designation signed by the owner, legal name QHands proven, with the simulated-identity note" width="480">
+
 #### Agent-to-agent evidence (real testnet transactions, TEAM agents on both sides)
 
 | What | Transaction | Record |
