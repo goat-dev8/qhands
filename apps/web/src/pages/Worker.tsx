@@ -9,6 +9,7 @@ import { eudemo, km, timeLeft } from '../lib/format';
 import { useGeo } from '../lib/useGeo';
 import { getWorkerAccount } from '../lib/worker';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
+import { useAgentProofs } from '../lib/agentProofs';
 import { Btn, Card, ErrorBox, Flap, PageHead, Sk, Source, StatRow, linkBtn } from '../components/ui';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 
@@ -31,6 +32,7 @@ export default function Worker() {
   });
   const [sheet, setSheet] = useState<string | null>(null);
   const who = useQuery({ queryKey: ['who', sheet], enabled: !!sheet, retry: 0, queryFn: () => api(`/tasks/${sheet}/who`, WhoSchema) });
+  const proofs = useAgentProofs(who.data?.agentToken);
   const post = useMutation({ mutationFn: () => api('/demo/task', z.object({ taskId: z.string() }), { method: 'POST', body: { lat: center.lat, lon: center.lon } }), onSuccess: r => nav(`/w/task/${r.taskId}`) });
   const pick = useCallback((id: string) => setSheet(id), []);
   const pins = useMemo(() => (tasks.data ?? []).map(t => ({ id: t.id, lat: t.place.lat, lon: t.place.lon, label: `${eudemo(t.wageMicro)}`, selected: t.id === sheet, radiusM: t.radiusM })), [tasks.data, sheet]);
@@ -77,7 +79,7 @@ export default function Worker() {
           </div>
         </div>
       </div>
-      {sheet && <WhoBehindSheet who={who.data} loading={who.isLoading} error={who.isError ? plain(who.error) : undefined} onClose={() => setSheet(null)} />}
+      {sheet && <WhoBehindSheet who={who.data} loading={who.isLoading} error={who.isError ? plain(who.error) : undefined} proofs={proofs.data} proofsLoading={proofs.isLoading} onClose={() => setSheet(null)} />}
     </div>
   );
 }

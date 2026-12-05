@@ -6,6 +6,7 @@ import { WhoBehindSheet } from '../src/components/WhoBehindSheet';
 import { TaskState, nextAction } from '../src/components/TaskState';
 import { AttackList, type RunState } from '../src/components/AttackList';
 import { Capture } from '../src/components/Capture';
+import { AgentProofsSchema } from '../src/lib/agentProofs';
 import type { AttackCase, AttackResult, Who } from '../src/lib/types';
 
 const who: Who = { taskId: 'T-1', agentToken: '7002', ownerAccount: '4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE', badge: { state: 'valid', reason: 'registered, active' }, cardHashMatch: true, registeredAt: '2026-11-25T10:00:00Z', registryAgeDays: 8, controls: { identityOwner: { account: '4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE' }, signer: { account: '46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ' }, paymentWallet: { account: '4oxgZoYZcjBmqJ5HBcUeZXE8A53zrNqRropQvbux5485RQWRRo', separateFromOwner: true } } };
@@ -75,6 +76,35 @@ describe('attack list', () => {
   it('flags an unexpected result loudly', () => {
     render(<AttackList cases={cases} run={() => {}} states={{ 'single-agent': { status: 'done', result: { ...result, pass: false, movedFunds: true } } }} />);
     expect(screen.getByText('UNEXPECTED')).toBeInTheDocument(); expect(screen.getByTestId('result-single-agent')).toHaveTextContent(/Funds moved: YES/);
+  });
+});
+
+describe('verified human behind the agent (owner anchors in the sheet)', () => {
+  const VRA = '67754d55d6cf2959cdd3320eb4403bc0caf827408efeecc941630187d07bbd45', VAA = '791e59ebc02b7707ebed97bb473723bbed82bdef83e930b07943e08479e710fd', QHO1 = '8831b0cd7ac2e1d6033b874bff54f73912d2666e3c32684c7af7fde4f0a14981';
+  const tx = (h: string) => ({ hash: h, explorer: 'https://ccdexplorer.io/testnet/transaction/' + h });
+  const OWNER = '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A';
+  const proofs = AgentProofsSchema.parse({
+    token: '1716',
+    ownerProof: { owner: OWNER, vraTx: tx(VRA), vaaTx: tx(VAA), bindingTx: tx(QHO1), bindingHash: 'ab'.repeat(32), validUntil: '2027-03-04T22:28:03.356Z', expired: false, at: '2026-12-04T22:28:09Z', what: 'x' },
+    businessProof: { owner: OWNER, businessAccount: OWNER, legalName: 'QHands', legalCountry: 'DK', issuerIdp: 2, issuer: 'Test IDP (Business), identity provider 2 on testnet', simulatedIdentity: true,
+      vraTx: tx('76b4636d5ea04cf4c6f9e90df36d65b1f3ed68c27a5477674e4185dc6c6ff755'), vaaTx: tx('13636efcb8b3f336dc73f02da6bc8612f2121b46beb08d0d9ba00fd036409e09'), bindingTx: null, bindingHash: 'cd'.repeat(32),
+      designation: { message: 'm', signature: {}, signedBy: OWNER, check: 'ok' }, validUntil: '2027-03-04T22:28:03.356Z', expired: false, at: '2026-12-04T22:28:09Z', what: 'x' },
+  });
+  it('shows the owner anchors (VRA, VAA, QHO1) as explorer links with what they prove, and labels the business issuer as the test issuer', () => {
+    render(<WhoBehindSheet who={who} proofs={proofs} onClose={() => {}} />);
+    const s = screen.getByRole('region', { name: 'Verified human behind this agent' });
+    expect(within(s).getByRole('link', { name: /^VRA 67754d55/ })).toHaveAttribute('href', 'https://ccdexplorer.io/testnet/transaction/' + VRA);
+    expect(within(s).getByRole('link', { name: /^VAA 791e59eb/ })).toHaveAttribute('href', 'https://ccdexplorer.io/testnet/transaction/' + VAA);
+    expect(within(s).getByRole('link', { name: /^QHO1 8831b0cd/ })).toHaveAttribute('href', 'https://ccdexplorer.io/testnet/transaction/' + QHO1);
+    expect(within(s).getByText(/18 or older/)).toBeInTheDocument(); expect(within(s).getByText(/does not reveal who/)).toBeInTheDocument();
+    expect(within(s).getByText(/test issuer \(Test IDP Business, id 2\)/)).toBeInTheDocument();
+    expect(within(s).getByText('test identity')).toBeInTheDocument();
+  });
+  it('says plainly when no owner proof is recorded for the token', () => {
+    render(<WhoBehindSheet who={who} onClose={() => {}} />);
+    const s = screen.getByRole('region', { name: 'Verified human behind this agent' });
+    expect(within(s).getByText(/No owner proof is recorded/)).toBeInTheDocument();
+    expect(within(s).queryByRole('link')).toBeNull();
   });
 });
 

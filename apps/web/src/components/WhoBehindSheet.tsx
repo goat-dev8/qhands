@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import type { Who } from '../lib/types';
 import { EXPLORER_ACCOUNT, short } from '../lib/format';
-import { Check, Mono, Sk, Source, Tag } from './ui';
+import { Check, Mono, Sk, Source, Tag, TxLink } from './ui';
+import type { AgentProofs } from '../lib/agentProofs';
 
-/** "Who's behind this agent": everything a worker should see before accepting. Reads are LIVE (registry <12802,0> and the card host). Identity facts only: no ratings, no counts of past tasks (reputation is not a trust primitive). */
-export function WhoBehindSheet({ who, loading, error, onClose, title = "Who's behind this agent" }: { who?: Who; loading?: boolean; error?: string; onClose: () => void; title?: string }) {
+/** "Who's behind this agent": everything a worker should see before accepting. Reads are read just now (registry <12802,0> and the card host). Identity facts only: no ratings, no counts of past tasks (reputation is not a trust primitive). */
+export function WhoBehindSheet({ who, loading, error, proofs, proofsLoading, onClose, title = "Who's behind this agent" }: { who?: Who; loading?: boolean; error?: string; proofs?: AgentProofs; proofsLoading?: boolean; onClose: () => void; title?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.focus(); const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const valid = who?.badge.state === 'valid';
@@ -43,6 +44,7 @@ export function WhoBehindSheet({ who, loading, error, onClose, title = "Who's be
               <dt className="text-muted">Token</dt>
               <dd><Mono>12802,0 / {who.agentToken}</Mono></dd>
             </dl>
+            <VerifiedOwner proofs={proofs} loading={!!proofsLoading} />
             {who.authority && <p className="text-xs text-muted"><strong>Authority:</strong> owner and status re-read from finalized chain state ({who.authority.status ?? '?'}, owner {who.authority.ownerAccount ? short(who.authority.ownerAccount, 6, 4) : '?'}). <strong>Convenience:</strong> Concordium's hosted registry check says {who.convenience?.state ?? 'unavailable'}{who.ownerAgrees === true ? ', and its owner agrees with the chain' : who.ownerAgrees === false ? ', but its owner DIFFERS from the chain (trust the chain)' : ''}.</p>}
             <p className="text-xs text-muted">{who.note ?? 'Read from the registry directly. "unknown" means the read failed, not that the agent is bad.'}</p>
             <a className="inline-flex min-h-11 items-center text-sm font-semibold underline" href="https://ccdexplorer.io/testnet/instance/12802/0" target="_blank" rel="noreferrer">Open the registry contract on the explorer ↗</a>
@@ -50,6 +52,30 @@ export function WhoBehindSheet({ who, loading, error, onClose, title = "Who's be
         )}
       </div>
     </div>
+  );
+}
+
+/** The verified human behind the agent: the registry owner's Verify & Access anchors, read from the API just now, with explorer links. Only what is recorded is shown. */
+function VerifiedOwner({ proofs, loading }: { proofs?: AgentProofs; loading: boolean }) {
+  const p = proofs?.ownerProof, b = proofs?.businessProof;
+  return (
+    <section aria-label="Verified human behind this agent" className="space-y-2 rounded-xl border border-line p-3">
+      <h3 className="text-sm font-semibold">Verified human behind this agent</h3>
+      {loading && <p className="text-xs text-muted">Reading the owner's anchors from the API…</p>}
+      {!loading && !p && <p className="text-xs text-muted"><Tag kind="neutral">not proven</Tag> No owner proof is recorded for this agent token on this API.</p>}
+      {p && (
+        <div className="space-y-1 text-sm">
+          <p><Tag kind={p.expired ? 'fail' : 'pass'}>{p.expired ? 'expired' : 'verified owner'}</Tag> <strong>Proves:</strong> the owner account {short(p.owner, 8, 6)} is controlled by a verified adult (18 or older); the presentation also revealed the country of residence. It does not reveal who. Valid until {p.validUntil.slice(0, 10)}.</p>
+          <p className="text-xs">Request anchor (VRA) <TxLink hash={p.vraTx.hash} label="VRA" /> · audit anchor (VAA) <TxLink hash={p.vaaTx.hash} label="VAA" />{p.bindingTx && <> · owner binding (QHO1) <TxLink hash={p.bindingTx.hash} label="QHO1" /></>}</p>
+        </div>
+      )}
+      {b && (
+        <div className="space-y-1 text-sm">
+          <p><Tag kind="dev">test identity</Tag> <strong>Business:</strong> {b.legalName}{b.legalCountry ? ` (${b.legalCountry})` : ''}, designated by the owner. Issuer: {b.issuerIdp === 2 ? 'test issuer (Test IDP Business, id 2)' : b.issuer}. On testnet, Concordium provides Test IDP (Business) for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg (identity provider index 3). The legal name is test data, not checked against a company register.</p>
+          <p className="text-xs">Audit anchor (VAA) <TxLink hash={b.vaaTx.hash} label="VAA" />{b.bindingTx && <> · designation binding (QHB1) <TxLink hash={b.bindingTx.hash} label="QHB1" /></>}{b.expired && <> · <Tag kind="fail">expired</Tag></>}</p>
+        </div>
+      )}
+    </section>
   );
 }
 

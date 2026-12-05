@@ -13,6 +13,7 @@ import { mayHaveLanded, pickUpWalletTx, withWalletTimeout, WalletTimeout, prompt
 import { TaskState, nextAction } from '../components/TaskState';
 import { Capture, type Captured } from '../components/Capture';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
+import { useAgentProofs } from '../lib/agentProofs';
 import { Btn, Card, ErrorBox, Flap, Mono, Sk, Source, Tag, TxLink, linkBtn } from '../components/ui';
 const MapView = lazy(() => import('../components/MapView'));
 
@@ -25,6 +26,7 @@ export default function WorkerTask() {
   const t = q.data; const account = getWorkerAccount(); const creds = getCreds(id);
   const [sheet, setSheet] = useState(false);
   const who = useQuery({ queryKey: ['who', id], enabled: sheet, retry: 0, queryFn: () => api(`/tasks/${id}/who`, WhoSchema) });
+  const proofs = useAgentProofs(who.data?.agentToken);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -197,7 +199,7 @@ export default function WorkerTask() {
           {act.kind === 'stop' && <p className="mt-3 text-sm text-bad-text">{act.text}</p>}
         </Card>
       )}
-      {sheet && <WhoBehindSheet who={who.data} loading={who.isLoading} error={who.isError ? plain(who.error) : undefined} onClose={() => setSheet(false)} />}
+      {sheet && <WhoBehindSheet who={who.data} loading={who.isLoading} error={who.isError ? plain(who.error) : undefined} proofs={proofs.data} proofsLoading={proofs.isLoading} onClose={() => setSheet(false)} />}
     </div>
   );
 }
