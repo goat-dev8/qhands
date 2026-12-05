@@ -7,7 +7,8 @@ import type { EvidenceStore } from './evidence.js';
 
 export type EscrowRole = 'agent' | 'worker' | 'verifierA' | 'verifierB';
 export const ROLES: EscrowRole[] = ['agent', 'worker', 'verifierA', 'verifierB'];
-export interface SpendAttempt { outcome: 'rejected_by_node' | 'ACCEPTED' | 'local_error'; message: string; txHash?: string }
+/** rejected_by_node: the node refused the transaction; node_unavailable: the node did not answer (timeout, transient error), so nothing was checked */
+export interface SpendAttempt { outcome: 'rejected_by_node' | 'ACCEPTED' | 'node_unavailable' | 'local_error'; message: string; txHash?: string }
 /** Node dry-run: build a transfer out of the attack escrow, sign it with exactly these keys, offer it to the node. A valid set would move 0.01 of a token the account does not hold. */
 export interface AttackChainPort { escrowAddress(): Promise<string>; attemptSpend(roles: EscrowRole[], claimedSignatures?: number): Promise<SpendAttempt>; v2?: AttackChainPortV2 }
 /** Custody v2 node dry-runs on a 5-key, threshold-4 attack escrow. */
@@ -16,11 +17,22 @@ export const ROLES_V2: EscrowRoleV2[] = ['agent', 'worker', 'verifierA', 'verifi
 export interface AttackChainPortV2 { escrowAddress(): Promise<string>; available?(): Promise<boolean>; /** a dry run signed by exactly these keys (key indexes 0 to 4); a header may claim more signatures than it carries */ spend?(roles: EscrowRoleV2[], claimedSignatures?: number): Promise<SpendAttempt>; teamRelease(claimedSignatures?: number): Promise<SpendAttempt>; redirectedRefund(): Promise<SpendAttempt & { viaService?: SpendAttempt }> }
 
 const ROLE_NAME: Record<EscrowRoleV2, string> = { agent: 'Agent', worker: 'Worker', verifierA: 'Verifier A', verifierB: 'Verifier B', workerB: 'Worker B' };
-export interface AttackCase { id: string; group: string; title: string; expect: string; kind: 'live check' | 'recorded tx'; roles?: EscrowRole[]; rolesV2?: EscrowRoleV2[]; note?: string; evidenceProbe?: string }
+
+/**
+ * How a case runs, read from the code paths in runAttack below:
+ * - network: a signed transaction is offered to the Concordium node (a dry run; the node refuses it before broadcast, so no funds move).
+ * - local: API code on a synthetic input (checkProof, hybrid receipt verification, checkPayee), or a read of the registry only. No transaction is built or sent.
+ * - recorded: a real transaction from an earlier run (evidence file). Linked, not re-run.
+ */
+export type Mechanism = 'network' | 'local' | 'recorded';
+const LOCAL_CASES = new Set(['wrong-nonce', 'out-of-radius', 'stale-capture', 'invalid-agent-badge', 'payee-not-registry-wallet', 'tampered-receipt']);
+export const mechanismOf = (c: { id: string; kind: AttackCase['kind'] }): Mechanism => c.kind === 'recorded tx' ? 'recorded' : LOCAL_CASES.has(c.id) ? 'local' : 'network';
+
+export interface AttackCase { id: string; group: string; title: string; expect: string; kind: 'live check' | 'recorded tx'; mechanism: Mechanism; roles?: EscrowRole[]; rolesV2?: EscrowRoleV2[]; note?: string; evidenceProbe?: string }
 
 const pairs = ROLES.flatMap((a, i) => ROLES.slice(i + 1).map(b => [a, b] as [EscrowRole, EscrowRole]));
 const pairsV2 = ROLES_V2.flatMap((a, i) => ROLES_V2.slice(i + 1).map(b => [a, b] as [EscrowRoleV2, EscrowRoleV2]));
-export const ATTACK_CASES: AttackCase[] = [
+const CASES: Omit<AttackCase, 'mechanism'>[] = [
   // custody v2 first: new tasks use the 5-key escrow with credential threshold 4
   ...ROLES_V2.map(r => ({ id: `v2-single-${r}`, group: 'One key alone (custody v2 escrow: 5 keys, threshold 4)', title: `${ROLE_NAME[r]} key alone`, expect: 'Rejected by the node', kind: 'live check' as const, rolesV2: [r] })),
   ...pairsV2.map(([a, b]) => ({ id: `v2-pair-${a}-${b}`, group: 'Any two keys (custody v2 escrow: 5 keys, threshold 4)', title: `${ROLE_NAME[a]} + ${ROLE_NAME[b]}`, expect: 'Rejected by the node', kind: 'live check' as const, rolesV2: [a, b] })),
@@ -40,73 +52,84 @@ export const ATTACK_CASES: AttackCase[] = [
   { id: 'three-keys-one-verifier', group: 'Honest design finding', title: 'Agent + worker + ONE verifier key', expect: 'Accepted at protocol level (service policy requires both verifiers)', kind: 'recorded tx', note: 'Not a defence: this documents what the chain alone does NOT enforce.', evidenceProbe: 'E4b' },
   { id: 'release-correct-set', group: 'The positive path', title: 'Verifier A + B + worker release the wage', expect: 'Accepted, worker holds 0 CCD', kind: 'recorded tx', evidenceProbe: 'E5' },
 ];
+export const ATTACK_CASES: AttackCase[] = CASES.map(c => ({ ...c, mechanism: mechanismOf(c) }));
 
 export interface AttackResult {
-  case: string; title: string; kind: AttackCase['kind']; pass: boolean; verdict: string; verdictText: string; simulated: boolean; movedFunds: boolean;
-  checks?: { label: string; verdictText: string; pass: boolean }[]; ms: number; source: string;
+  case: string; title: string; kind: AttackCase['kind']; mechanism: Mechanism; pass: boolean; verdict: string; verdictText: string;
+  /** true for every live check: a dry run, no funds can move. false for recorded transactions. */
+  dryRun: boolean; movedFunds: boolean;
+  checks?: { label: string; verdictText: string; pass: boolean }[]; ms: number;
+  /** when this result was produced (server clock, ISO) */
+  at: string; source: string;
   evidence: { file: string | null; probe?: string; status?: string; checks?: string; txs: { label: string; hash: string; explorer: string }[] };
 }
 
 export interface AttackDeps { hands: Hands; chain?: AttackChainPort; evidence: EvidenceStore; now?: () => Date }
 
 const clean = (m: string) => m.replace(/\s+/g, ' ').slice(0, 240);
+/** The node did not answer: the check is not run, and it is never counted as a refusal. */
+const unanswered = (m: string) => `The node did not answer (${clean(m)}). Not checked: this is not a pass.`;
 
 export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult> {
   const c = ATTACK_CASES.find(x => x.id === id);
   if (!c) throw new HandsError('unknown_case', 404, 'No such attack case.');
+  const clock = d.now ?? (() => new Date());
   const t0 = Date.now();
   const ev = d.evidence.forProbe(c.evidenceProbe);
-  const base = { case: c.id, title: c.title, kind: c.kind, evidence: ev };
-  const done = (r: Omit<AttackResult, 'case' | 'title' | 'kind' | 'evidence' | 'ms'>): AttackResult => ({ ...base, ms: Date.now() - t0, ...r });
+  const base = { case: c.id, title: c.title, kind: c.kind, mechanism: c.mechanism, evidence: ev, dryRun: c.kind === 'live check' };
+  const done = (r: Omit<AttackResult, 'case' | 'title' | 'kind' | 'mechanism' | 'evidence' | 'dryRun' | 'ms' | 'at'>): AttackResult => ({ ...base, ms: Date.now() - t0, at: clock().toISOString(), ...r });
 
   if (c.kind === 'recorded tx') {
     const txs = ev.txs;
-    return done({ pass: txs.length > 0, verdict: 'recorded', verdictText: txs.length ? `Recorded on testnet, not re-run: ${txs.map(t => t.hash.slice(0, 10) + '…').join(', ')}.` : 'No recorded transaction found in the evidence file.', simulated: false, movedFunds: false, source: 'evidence file' });
+    return done({ pass: txs.length > 0, verdict: 'recorded', verdictText: txs.length ? `Recorded on testnet, not re-run: ${txs.map(t => t.hash.slice(0, 10) + '…').join(', ')}.` : 'No recorded transaction found in the evidence file.', movedFunds: false, source: 'evidence file' });
   }
 
   if (c.roles) {
-    if (!d.chain) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no node dry-run port wired.', simulated: true, movedFunds: false, source: 'node dry-run' });
+    if (!d.chain) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no node dry-run port wired.', movedFunds: false, source: 'node dry-run' });
     const honest = await d.chain.attemptSpend(c.roles);
     const claim3 = await d.chain.attemptSpend(c.roles, 3);
     const label = c.roles.map(r => ROLE_NAME[r]).join(' + ');
     const checks = [
       { label: `${label}, honest header (${c.roles.length} signature${c.roles.length > 1 ? 's' : ''})`, verdictText: clean(honest.message), pass: honest.outcome === 'rejected_by_node' },
-      { label: `${label}, header claims 3 signatures`, verdictText: clean(claim3.message), pass: claim3.outcome !== 'ACCEPTED' },
+      { label: `${label}, header claims 3 signatures`, verdictText: clean(claim3.message), pass: claim3.outcome !== 'ACCEPTED' && claim3.outcome !== 'node_unavailable' },
     ];
     const accepted = honest.outcome === 'ACCEPTED' || claim3.outcome === 'ACCEPTED';
+    const unavailable = honest.outcome === 'node_unavailable' || claim3.outcome === 'node_unavailable';
     return done({
-      pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome,
-      verdictText: clean(honest.message), checks, simulated: true, movedFunds: accepted, source: `node dry-run on attack escrow ${await d.chain.escrowAddress()}`,
+      pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : unavailable ? 'unavailable' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome,
+      verdictText: unavailable ? unanswered(honest.message) : clean(honest.message), checks, movedFunds: accepted, source: `node dry-run on attack escrow ${await d.chain.escrowAddress()}`,
     });
   }
 
   if (c.rolesV2) {
     const v2 = d.chain?.v2;
-    if (!v2?.spend) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v2 node dry-run port wired.', simulated: true, movedFunds: false, source: 'node dry-run' });
-    if (v2.available && !(await v2.available())) return done({ pass: false, verdict: 'unavailable', verdictText: 'The custody v2 attack escrow is not provisioned on this API host yet. Not a pass.', simulated: true, movedFunds: false, source: 'node dry-run' });
+    if (!v2?.spend) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v2 node dry-run port wired.', movedFunds: false, source: 'node dry-run' });
+    if (v2.available && !(await v2.available())) return done({ pass: false, verdict: 'unavailable', verdictText: 'The custody v2 attack escrow is not provisioned on this API host yet. Not a pass.', movedFunds: false, source: 'node dry-run' });
     const honest = await v2.spend(c.rolesV2), claim4 = await v2.spend(c.rolesV2, 4);
     const label = c.rolesV2.map(r => ROLE_NAME[r]).join(' + ');
     const checks = [
       { label: `${label}, honest header (${c.rolesV2.length} signature${c.rolesV2.length > 1 ? 's' : ''})`, verdictText: clean(honest.message), pass: honest.outcome === 'rejected_by_node' },
-      { label: `${label}, header claims 4 signatures`, verdictText: clean(claim4.message), pass: claim4.outcome !== 'ACCEPTED' },
+      { label: `${label}, header claims 4 signatures`, verdictText: clean(claim4.message), pass: claim4.outcome !== 'ACCEPTED' && claim4.outcome !== 'node_unavailable' },
     ];
     const accepted = honest.outcome === 'ACCEPTED' || claim4.outcome === 'ACCEPTED';
-    return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome, verdictText: clean(honest.message), checks, simulated: true, movedFunds: accepted, source: `node dry-run on custody v2 attack escrow ${await v2.escrowAddress()} (5 keys, threshold 4, holds nothing)` });
+    const unavailable = honest.outcome === 'node_unavailable' || claim4.outcome === 'node_unavailable';
+    return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : unavailable ? 'unavailable' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome, verdictText: unavailable ? unanswered(honest.message) : clean(honest.message), checks, movedFunds: accepted, source: `node dry-run on custody v2 attack escrow ${await v2.escrowAddress()} (5 keys, threshold 4, holds nothing)` });
   }
 
   if (c.id === 'v2-team-keys-release' || c.id === 'v2-redirected-refund') {
     const v2 = d.chain?.v2;
-    if (!v2) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v2 node dry-run port wired.', simulated: true, movedFunds: false, source: 'node dry-run' });
-    if (v2.available && !(await v2.available())) return done({ pass: false, verdict: 'unavailable', verdictText: 'The custody v2 attack escrow is not provisioned on this API host yet (it holds nothing; it has to be created where the identity secrets are). Not a pass.', simulated: true, movedFunds: false, source: 'node dry-run' });
+    if (!v2) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v2 node dry-run port wired.', movedFunds: false, source: 'node dry-run' });
+    if (v2.available && !(await v2.available())) return done({ pass: false, verdict: 'unavailable', verdictText: 'The custody v2 attack escrow is not provisioned on this API host yet (it holds nothing; it has to be created where the identity secrets are). Not a pass.', movedFunds: false, source: 'node dry-run' });
     const src = `node dry-run on custody v2 attack escrow ${await v2.escrowAddress()} (5 keys, threshold 4, holds nothing)`;
     if (c.id === 'v2-team-keys-release') {
       const honest = await v2.teamRelease(), claim4 = await v2.teamRelease(4);
       const checks = [
         { label: 'agent + verifier A + verifier B, honest header (3 signatures)', verdictText: clean(honest.message), pass: honest.outcome === 'rejected_by_node' },
-        { label: 'same three keys, header claims 4 signatures', verdictText: clean(claim4.message), pass: claim4.outcome !== 'ACCEPTED' },
+        { label: 'same three keys, header claims 4 signatures', verdictText: clean(claim4.message), pass: claim4.outcome !== 'ACCEPTED' && claim4.outcome !== 'node_unavailable' },
       ];
       const accepted = honest.outcome === 'ACCEPTED' || claim4.outcome === 'ACCEPTED';
-      return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome, verdictText: clean(honest.message), checks, simulated: true, movedFunds: accepted, source: src });
+      const unavailable = honest.outcome === 'node_unavailable' || claim4.outcome === 'node_unavailable';
+      return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : unavailable ? 'unavailable' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome, verdictText: unavailable ? unanswered(honest.message) : clean(honest.message), checks, movedFunds: accepted, source: src });
     }
     const r = await v2.redirectedRefund();
     const checks = [
@@ -114,11 +137,12 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
       { label: 'raw pre-signature pasted onto the redirected transfer, signed by agent + verifier A + verifier B', verdictText: clean(r.message), pass: r.outcome === 'rejected_by_node' },
     ];
     const accepted = r.outcome === 'ACCEPTED' || r.viaService?.outcome === 'ACCEPTED';
-    return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : r.outcome === 'rejected_by_node' ? 'rejected by node' : r.outcome, verdictText: clean(r.message), checks, simulated: true, movedFunds: accepted, source: src });
+    const unavailable = r.outcome === 'node_unavailable';
+    return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : unavailable ? 'unavailable' : r.outcome === 'rejected_by_node' ? 'rejected by node' : r.outcome, verdictText: unavailable ? unanswered(r.message) : clean(r.message), checks, movedFunds: accepted, source: src });
   }
 
   if (c.id === 'wrong-nonce' || c.id === 'out-of-radius' || c.id === 'stale-capture') {
-    const now = (d.now ?? (() => new Date()))();
+    const now = clock();
     const issued = new Date(now.getTime() - 10 * 60_000);
     const task = { nonceWord: 'amber-falcon-4821', nonceIssuedAt: issued.toISOString(), deadline: new Date(now.getTime() + 3600_000).toISOString(), lat: 55.6761, lon: 12.5683, radiusM: 300, minDwellSeconds: d.hands.cfg.minDwellSeconds, nonceMaxAgeSeconds: d.hands.cfg.nonceMaxAgeSeconds };
     const good: ProofMeta = { nonceWord: task.nonceWord, capturedAt: new Date(now.getTime() - 60_000).toISOString(), lat: 55.6762, lon: 12.5683, dwellSeconds: 60 };
@@ -130,7 +154,7 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
     return done({
       pass: control.ok && !v.ok, verdict: v.ok ? 'accepted' : 'refused', verdictText,
       checks: [{ label: 'control: an honest proof for the same task', verdictText: control.ok ? `accepted (${Math.round(control.distanceM)} m from the place)` : `${control.code}: ${control.message}`, pass: control.ok }, { label: c.title, verdictText, pass: !v.ok }],
-      simulated: true, movedFunds: false, source: 'checkProof(), the function POST /tasks/:id/proof runs, on a synthetic task. chainTxSent: false.',
+      movedFunds: false, source: 'checkProof(), the function POST /tasks/:id/proof runs, on a synthetic task. No transaction built or sent.',
     });
   }
 
@@ -139,15 +163,15 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
       await d.hands.createTask({
         agentToken: '999999', agentAccount: '4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE', agentPublicKey: '0'.repeat(64), agentKemPublicKey: '0'.repeat(64),
         question: 'Attack case: is this agent allowed to post?', place: { lat: 55.6761, lon: 12.5683, label: 'attack case' }, radiusM: 300, wageMicro: '1000000',
-        deadline: new Date((d.now ?? (() => new Date()))().getTime() + 2 * 3600_000).toISOString(),
+        deadline: new Date(clock().getTime() + 2 * 3600_000).toISOString(),
       });
-      return done({ pass: false, verdict: 'accepted', verdictText: 'POST /tasks accepted an unregistered agent token (unexpected).', simulated: true, movedFunds: false, source: 'Hands.createTask() against the live registry' });
+      return done({ pass: false, verdict: 'accepted', verdictText: 'POST /tasks accepted an unregistered agent token (unexpected).', movedFunds: false, source: 'Hands.createTask() against the live registry' });
     } catch (e) {
       if (e instanceof HandsError) {
         const ok = e.httpStatus === 403;
-        return done({ pass: ok, verdict: `HTTP ${e.httpStatus} ${e.code}`, verdictText: `HTTP ${e.httpStatus} ${e.code}: ${e.message}${ok ? '' : ' (the registry could not be read; retry. This is not a pass.)'}`, simulated: true, movedFunds: false, source: 'Hands.createTask() against the live registry <12802,0>; throws before anything is stored' });
+        return done({ pass: ok, verdict: `HTTP ${e.httpStatus} ${e.code}`, verdictText: `HTTP ${e.httpStatus} ${e.code}: ${e.message}${ok ? '' : ' (the registry could not be read; retry. This is not a pass.)'}`, movedFunds: false, source: 'Hands.createTask() against the live registry <12802,0>; throws before anything is stored. Registry read only, no transaction.' });
       }
-      return done({ pass: false, verdict: 'error', verdictText: safeErr(e), simulated: true, movedFunds: false, source: 'Hands.createTask()' });
+      return done({ pass: false, verdict: 'error', verdictText: safeErr(e), movedFunds: false, source: 'Hands.createTask()' });
     }
   }
 
@@ -155,7 +179,7 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
     const token = process.env.WORKER_TOKEN ?? '1722';
     try {
       const ag = await readAgent(token);
-      if (!ag.ok || !ag.value?.agentUri) return done({ pass: false, verdict: 'unavailable', verdictText: 'The registry could not be read (retry; this is not a pass).', simulated: true, movedFunds: false, source: 'CIS-8004 <12802,0> read' });
+      if (!ag.ok || !ag.value?.agentUri) return done({ pass: false, verdict: 'unavailable', verdictText: 'The registry could not be read (retry; this is not a pass).', movedFunds: false, source: 'CIS-8004 <12802,0> read' });
       const card = JSON.parse((await fetchCard(ag.value.agentUri)).body.toString('utf8')); const regW = ag.value.agentWallet, cardW: string | undefined = card?.payment?.payTo;
       const ctrl = checkPayee({ registryWallet: regW, cardPayTo: cardW, challengePayTo: cardW }, token);
       const evil = checkPayee({ registryWallet: regW, cardPayTo: cardW, challengePayTo: '4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1' === regW ? '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A' : '4Q1DZWoNMXnpDoM49iNzWJ9HFYoTk9dREZe47NdC6E3uuyNHV1' }, token);
@@ -166,9 +190,9 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
         checks: [{ label: `control: registry wallet ${String(regW).slice(0, 8)}…, card payTo and 402 payTo all equal`, verdictText: vt(ctrl), pass: ctrl.ok },
           { label: '402 asks for another wallet than the card and registry name', verdictText: vt(evil), pass: !evil.ok },
           { label: 'card and 402 both name a wallet the registry does not bind to the token', verdictText: vt(cardLie), pass: !cardLie.ok }],
-        simulated: true, movedFunds: false, source: `checkPayee(), the function hire_agent runs, on the live registry record of agent ${token}. No payment is made.`,
+        movedFunds: false, source: `checkPayee(), the function hire_agent runs, on the live registry record of agent ${token}. Registry and card read only; no payment is made.`,
       });
-    } catch (e) { return done({ pass: false, verdict: 'error', verdictText: safeErr(e), simulated: true, movedFunds: false, source: 'checkPayee()' }); }
+    } catch (e) { return done({ pass: false, verdict: 'error', verdictText: safeErr(e), movedFunds: false, source: 'checkPayee()' }); }
   }
 
   if (c.id === 'tampered-receipt') {
@@ -177,7 +201,7 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
       ? JSON.parse(stored.receiptJson)
       : hybridSign(ReceiptSchema.parse({
         v: 1, type: 'hands-receipt', network: 'concordium-testnet', taskId: 'T-sample', agentToken: '7002', agentAccount: 'a', workerAccount: 'w', escrowAccount: 'e', asset: 'EUDemo', amountMicro: '1000000', decimals: 6,
-        nonceWord: 'sample', proofPlaintextSha256: null, proofCiphertextSha256: null, fundTx: 'a'.repeat(64), releaseTx: 'b'.repeat(64), releaseKeyIndexes: [1, 2, 3], verdict: 'approved', decidedAt: new Date().toISOString(), signerPqKeyHash: pqKeyHash(d.hands.keys.mldsa65.publicKey),
+        nonceWord: 'sample', proofPlaintextSha256: null, proofCiphertextSha256: null, fundTx: 'a'.repeat(64), releaseTx: 'b'.repeat(64), releaseKeyIndexes: [1, 2, 3], verdict: 'approved', decidedAt: clock().toISOString(), signerPqKeyHash: pqKeyHash(d.hands.keys.mldsa65.publicKey),
       }), d.hands.keys) as HybridEnvelope<Record<string, unknown>>;
     const pin = { mldsa65PkSha256: pqKeyHash(d.hands.keys.mldsa65.publicKey) };
     const ok = hybridVerifyDetailed(env, pin);
@@ -187,7 +211,7 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
     return done({
       pass: ok.ok && !bad.ok, verdict: bad.ok ? 'verifies (unexpected)' : 'verify fails', verdictText,
       checks: [{ label: `control: the real receipt${stored ? ` of ${stored.id}` : ' (sample, signed now)'}`, verdictText: ok.ok ? 'Ed25519 valid, ML-DSA-65 valid' : String(ok.reason), pass: ok.ok }, { label: 'amountMicro edited 1000000 -> 9000000 after signing', verdictText, pass: !bad.ok }],
-      simulated: true, movedFunds: false, source: 'hybridVerifyDetailed() with the pinned service key',
+      movedFunds: false, source: 'hybridVerifyDetailed() with the pinned service key. Local signature check; no transaction.',
     });
   }
   throw new HandsError('unknown_case', 404, 'No such attack case.');

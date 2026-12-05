@@ -53,19 +53,21 @@ describe('task state UI', () => {
 });
 
 const cases: AttackCase[] = [
-  { id: 'single-agent', group: 'One key alone', title: 'Agent key alone', expect: 'Rejected by the node', kind: 'live check' },
-  { id: 'three-keys-one-verifier', group: 'Honest design finding', title: 'Agent + worker + ONE verifier key', expect: 'Accepted at protocol level', kind: 'recorded tx' },
+  { id: 'single-agent', group: 'One key alone', title: 'Agent key alone', expect: 'Rejected by the node', kind: 'live check', mechanism: 'network' },
+  { id: 'three-keys-one-verifier', group: 'Honest design finding', title: 'Agent + worker + ONE verifier key', expect: 'Accepted at protocol level', kind: 'recorded tx', mechanism: 'recorded' },
 ];
-const result: AttackResult = { case: 'single-agent', title: 'x', kind: 'live check', pass: true, verdict: 'rejected by node', verdictText: 'node_rejected INVALID_ARGUMENT: Verification failed', simulated: true, movedFunds: false, ms: 80, source: 'node dry-run', checks: [{ label: 'honest header', verdictText: 'Verification failed', pass: true }], evidence: { file: 'evidence/x.json', probe: 'E2', status: 'pass', checks: '8/8', txs: [] } };
+const result: AttackResult = { case: 'single-agent', title: 'x', kind: 'live check', pass: true, verdict: 'rejected by node', verdictText: 'node_rejected INVALID_ARGUMENT: Verification failed', dryRun: true, mechanism: 'network', at: '2026-12-05T10:00:00Z', movedFunds: false, ms: 80, source: 'node dry-run', checks: [{ label: 'honest header', verdictText: 'Verification failed', pass: true }], evidence: { file: 'evidence/x.json', probe: 'E2', status: 'pass', checks: '8/8', txs: [] } };
 describe('attack list', () => {
   it('groups cases, tags live vs recorded, runs a case and shows the exact verdict, funds-moved flag and evidence', async () => {
     const run = vi.fn(); const { rerender } = render(<AttackList cases={cases} run={run} states={{}} />);
-    expect(screen.getByText('One key alone')).toBeInTheDocument(); expect(screen.getByText('live check')).toBeInTheDocument(); expect(screen.getByText('recorded tx')).toBeInTheDocument();
+    expect(screen.getByText('One key alone')).toBeInTheDocument(); expect(screen.getByText('network check')).toBeInTheDocument(); expect(screen.getByText('recorded tx')).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: 'Run check' })[0]); expect(run).toHaveBeenCalledWith('single-agent');
     const states: Record<string, RunState> = { 'single-agent': { status: 'done', result } };
     rerender(<AttackList cases={cases} run={run} states={states} />);
     const r = screen.getByTestId('result-single-agent');
     expect(r).toHaveTextContent('node_rejected INVALID_ARGUMENT: Verification failed'); expect(r).toHaveTextContent(/Funds moved: no/); expect(r).toHaveTextContent(/probe E2/); expect(r).toHaveTextContent(/no transaction to link/);
+    expect(r).toHaveTextContent(/Dry run, no funds can move/); expect(r).toHaveTextContent('Checked 5 Dec 10:00 UTC');
+    expect(screen.getByTestId('checked-at-single-agent')).toHaveTextContent('checked 5 Dec 10:00 UTC');
     expect(screen.getByText('as expected')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run again' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Details' }).length).toBeGreaterThan(0);

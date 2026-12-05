@@ -7,7 +7,7 @@ import type { Hands } from '../service.js';
 import type { DemoService } from './demo.js';
 import { mountPhoneRoutes } from './phone.js';
 import { mountBusinessProof } from './business-proof.js';
-import { ATTACK_CASES, runAttack, type AttackChainPort } from './attack.js';
+import { ATTACK_CASES, runAttack, type AttackChainPort, type Mechanism } from './attack.js';
 import type { EvidenceStore } from './evidence.js';
 
 export interface DemoRouteDeps {
@@ -163,18 +163,29 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
 
   // ---------------- attack (dry-runs, never moves funds)
   /** The newest live result of every live check, from whoever ran it (a visitor on /attack or the API), kept with the API state. */
+  /** The newest stored live result of every live check, from whoever ran it (a visitor on /attack or the API). Counted per mechanism: network (a transaction the node refuses) and local (API code or a registry read). */
   const liveRuns = () => {
-    const ids = new Set(ATTACK_CASES.filter(x => x.kind === 'live check').map(x => x.id));
+    const live = ATTACK_CASES.filter(x => x.kind === 'live check');
+    const ids = new Set(live.map(x => x.id));
     const rows = (h.book.db.prepare('SELECT case_id, pass, moved, verdict, at FROM attack_runs').all() as { case_id: string; pass: number; moved: number; verdict: string; at: string }[]).filter(r => ids.has(r.case_id));
     const ats = rows.map(r => r.at).sort();
+    const of = (m: Mechanism) => {
+      const cs = new Set(live.filter(x => x.mechanism === m).map(x => x.id)); const rs = rows.filter(r => cs.has(r.case_id));
+      return { cases: cs.size, run: rs.length, passed: rs.filter(r => r.pass).length, movedFunds: rs.filter(r => r.moved).length };
+    };
     return { liveCases: ids.size, run: rows.length, passed: rows.filter(r => r.pass).length, movedFunds: rows.filter(r => r.moved).length, oldestAt: ats[0] ?? null, newestAt: ats[ats.length - 1] ?? null,
+      /** set only when every live check has a stored result; the time is the newest of them (the end of the latest complete set) */
+      lastFullRunAt: rows.length === ids.size ? ats[ats.length - 1] : null,
+      byMechanism: { network: of('network'), local: of('local') },
       cases: Object.fromEntries(rows.map(r => [r.case_id, { pass: !!r.pass, movedFunds: !!r.moved, verdict: r.verdict, at: r.at }])) };
   };
-  app.get('/demo/attacks', c => c.json({ cases: ATTACK_CASES, evidence: d.evidence.summary().file, note: 'Live checks simulate: they ask the node or run the API code on a synthetic input, and never move funds.', liveRuns: liveRuns() }));
+  const split = () => ({ network: ATTACK_CASES.filter(x => x.mechanism === 'network').length, local: ATTACK_CASES.filter(x => x.mechanism === 'local').length, recorded: ATTACK_CASES.filter(x => x.mechanism === 'recorded').length, liveCases: ATTACK_CASES.filter(x => x.kind === 'live check').length });
+  app.get('/demo/attacks', c => c.json({ cases: ATTACK_CASES, split: split(), evidence: d.evidence.summary().file, note: `${split().liveCases} live checks are dry runs and move no funds: ${split().network} network checks offer a signed transaction to the Concordium node, which refuses it before broadcast; ${split().local} local checks run API code or read the registry and build no transaction. ${split().recorded} recorded transactions are linked from an earlier run, not re-run.`, liveRuns: liveRuns() }));
   app.get('/demo/attacks/live', c => c.json(liveRuns()));
   app.post('/demo/attack/:case', async c => {
     const r = await runAttack(c.req.param('case'), { hands: h, chain: d.attackChain, evidence: d.evidence });
-    if (r.kind === 'live check' && r.verdict !== 'unavailable') h.book.db.prepare('INSERT OR REPLACE INTO attack_runs (case_id, pass, moved, verdict, at) VALUES (?,?,?,?,?)').run(r.case, r.pass ? 1 : 0, r.movedFunds ? 1 : 0, r.verdict, h.now().toISOString());
+    // only a real answer is stored: a node that did not answer, or an error of ours, is not a refusal and not a pass
+    if (r.kind === 'live check' && !['unavailable', 'error', 'local_error', 'node_unavailable'].includes(r.verdict)) h.book.db.prepare('INSERT OR REPLACE INTO attack_runs (case_id, pass, moved, verdict, at) VALUES (?,?,?,?,?)').run(r.case, r.pass ? 1 : 0, r.movedFunds ? 1 : 0, r.verdict, r.at);
     return c.json(r);
   });
 

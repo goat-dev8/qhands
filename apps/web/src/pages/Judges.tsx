@@ -51,7 +51,7 @@ export default function Judges() {
   const e = q.data; const table = e?.readmeProven ? parseProvenTable(e.readmeProven) : null;
   const steps: [string, string, React.ReactNode][] = [
     ['Run the full loop without a wallet', '/try', <>Ten steps with a transaction link each, on labelled TEAM DEMO accounts. </>],
-    ['Try to break the escrow', '/attack', <>Run all live checks: every single key and every pair is rejected by the node, no funds move.</>],
+    ['Try to break the escrow', '/attack', <>Run all now: 28 network checks (every single key and pair, and the team-alone and redirected-refund attempts) are refused by the node; 6 local checks run API code. No funds move.</>],
     ['Open the evidence run', '', e ? <>Newest run of {(e.startedAt ?? '').slice(0, 10)}: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions, every hash links to the explorer.</> : <>Reading the evidence…</>],
     ['Check a real proof in your browser', '/try', <>Run /try, then open its proof page (or any finished task): both signatures, the hash and the on-chain anchor are rechecked in the tab.</>],
     ['Read the roadmap', '/roadmap', <>Protocol-Level Locks and the post-quantum second witness, both clearly marked as not live.</>],
