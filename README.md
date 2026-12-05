@@ -8,7 +8,8 @@
   <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.goat-dev8/qhands"><img alt="MCP Registry" src="https://img.shields.io/badge/MCP_Registry-io.github.goat--dev8%2Fqhands-D7F25A?style=for-the-badge&labelColor=11100D"></a>
   <a href="https://www.npmjs.com/package/qhands"><img alt="npm qhands" src="https://img.shields.io/npm/v/qhands?style=for-the-badge&label=npx%20qhands&color=D7F25A&labelColor=11100D"></a>
   <a href="https://ccdexplorer.io/testnet"><img alt="Concordium testnet" src="https://img.shields.io/badge/Concordium-testnet_only-EDE6D6?style=for-the-badge&labelColor=11100D"></a>
-  <a href="#run-it-yourself"><img alt="Tests" src="https://img.shields.io/badge/tests-449_passing-D7F25A?style=for-the-badge&labelColor=11100D"></a>
+  <a href="https://github.com/goat-dev8/qhands/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/goat-dev8/qhands/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=11100D&color=D7F25A"></a>
+  <a href="https://github.com/goat-dev8/qhands/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/badge/tests-569_passing_in_CI-D7F25A?style=for-the-badge&labelColor=11100D"></a>
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-EDE6D6?style=for-the-badge&labelColor=11100D"></a>
 </p>
 
@@ -457,7 +458,7 @@ Connect any MCP client to **`https://qhands-api.onrender.com/mcp`** (streamable 
 
 ```bash
 pnpm install
-pnpm test                 # 449 tests
+pnpm test                 # 489 tests (API, MCP, chain, verifier, factory); apps/web adds 80 more: 569 in CI
 pnpm check:live           # re-checks every hosted claim against the chain
 pnpm test:chain E1-E7     # live escrow probes (about 50 CCD of sponsor fees; needs the team seed file)
 pnpm readme:proven        # regenerates "What is proven"

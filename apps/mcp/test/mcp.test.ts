@@ -85,7 +85,12 @@ describe('MCP server (in-memory transport, fake chain)', () => {
   it('reject opens a dispute and says the wage stays locked', async () => {
     const t = await rig(); const hired: any = await t.client.callTool({ name: 'hire_human', arguments: args }); const id = hired.structuredContent.taskId;
     await t.worker.accept(id);
-    for (let i = 0; i < 100; i++) { await t.worker.signPending(); const s: any = await t.client.callTool({ name: 'task_status', arguments: { task_id: id } }); if (s.structuredContent.status === 'escrow_funded') break; await new Promise(r => setTimeout(r, 50)); }
+    for (let i = 0; i < 100; i++) {
+      await t.worker.signPending(); const s: any = await t.client.callTool({ name: 'task_status', arguments: { task_id: id } });
+      expect(s.isError).toBeFalsy(); // a status poll racing the background driver still returns the state
+      if (s.structuredContent.status === 'escrow_funded') break; await new Promise(r => setTimeout(r, 50));
+      if (i === 99) throw new Error('never funded');
+    }
     await t.worker.submitProof(photo, Buffer.from(t.agent.kem.publicKey).toString('hex'), { capturedAt: new Date().toISOString(), lat: 55.6762, lon: 12.5683, dwellSeconds: 75 });
     const rj: any = await t.client.callTool({ name: 'reject', arguments: { task_id: id, reason: 'The photo is blurry' } });
     expect(rj.structuredContent.status).toBe('disputed'); expect(txt(rj)).toMatch(/Rejection reason: The photo is blurry/); expect(txt(rj)).toMatch(/locked/);

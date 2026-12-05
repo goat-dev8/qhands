@@ -36,6 +36,14 @@ export function createMcpServer(d: McpDeps) {
   const pollMs = d.pollMs ?? 3000;
   const server = new McpServer({ name: 'hands', version: '0.1.0' }, { instructions: 'Hire a human nearby to check something in the physical world (hire_human: the wage is locked on chain before they leave), or hire another badge-verified agent for instant digital work (hire_agent: paid over x402 with a task memo, after both sides check each other\'s Concordium badge). Always show the user the explorer links. This runs on Concordium TESTNET with test tokens.' });
   const drivers = new Map<string, NodeJS.Timeout>();
+  /** One advance at a time per task: the background driver and a task_status poll must never sign the same step concurrently. */
+  const advancing = new Map<string, Promise<unknown>>();
+  const advance = (taskId: string): Promise<unknown> => {
+    const p = (advancing.get(taskId) ?? Promise.resolve()).catch(() => undefined).then(() => d.agent.advance(taskId));
+    advancing.set(taskId, p);
+    p.finally(() => { if (advancing.get(taskId) === p) advancing.delete(taskId); }).catch(() => undefined);
+    return p;
+  };
   /** What the connected MCP client declared about itself (clientInfo), plus an optional model name from the tool call. Declared, never verified. */
   const clientDecl = (model?: string) => { const ci = server.server.getClientVersion?.(); const client = ci?.name ? `${ci.name}${ci.version ? ' ' + ci.version : ''}`.slice(0, 120) : undefined; return { ...(client ? { agentClient: client } : {}), ...(model ? { agentModel: model } : {}) }; };
 
@@ -44,7 +52,7 @@ export function createMcpServer(d: McpDeps) {
     if (drivers.has(taskId)) return;
     const tick = async () => {
       try {
-        await d.agent.advance(taskId);
+        await advance(taskId);
         const t = await d.agent.status(taskId);
         if (['released', 'refunded', 'cancelled'].includes(t.status)) { clearInterval(drivers.get(taskId)!); drivers.delete(taskId); }
       } catch { /* the next tick retries; errors are surfaced by task_status */ }
@@ -139,10 +147,11 @@ export function createMcpServer(d: McpDeps) {
     inputSchema: { task_id: z.string().describe('The task id returned by hire_human') },
   }, async a => {
     try {
-      await d.agent.advance(a.task_id);
+      const extra: string[] = [];
+      // a failed advance is not a failed status read: report the state we have and say the next step will be retried
+      try { await advance(a.task_id); } catch (e) { extra.push('The next protocol step did not complete yet and will be retried: ' + errText(e)); }
       const t = await d.agent.status(a.task_id);
       const content: Content[] = [];
-      const extra: string[] = [];
       let structured: Record<string, unknown> = { taskId: t.id, status: t.status };
       if (['proof_submitted', 'approved', 'disputed', 'released'].includes(t.status) && t.proof) {
         try {

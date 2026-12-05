@@ -1,0 +1,44 @@
+# Typecheck and every test on each push and pull request. No secrets, no network keys: the chain is faked in unit tests.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: typecheck (packages, API, MCP, verifier, factory)
+        run: pnpm typecheck
+      - name: typecheck (web)
+        run: pnpm --filter ./apps/web typecheck
+      - name: tests (packages, API, MCP, verifier, factory)
+        run: pnpm exec vitest run --reporter=default --reporter=json --outputFile=vitest-core.json
+      - name: tests (web)
+        working-directory: apps/web
+        run: pnpm exec vitest run --reporter=default --reporter=json --outputFile=../../vitest-web.json
+      - name: summary
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs"); let p = 0, f = 0;
+            for (const n of ["vitest-core.json", "vitest-web.json"]) { if (!fs.existsSync(n)) continue; const j = JSON.parse(fs.readFileSync(n, "utf8")); p += j.numPassedTests; f += j.numFailedTests; }
+            const line = `Tests: ${p} passed, ${f} failed`; console.log(line);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n");
+          '
