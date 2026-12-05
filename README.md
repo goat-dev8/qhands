@@ -182,7 +182,7 @@ New tasks escrow the wage in a **5-key account that needs 4 signatures**. The te
 
 Task **T-35c9f4f4d8**, 5 December 2026, custody v2 (5 keys, threshold 4). The worker account `39HkWKUN…yFBum3` accepted in the Concordium Browser Wallet holding **0 CCD**. The browser it accepted in generated **both worker escrow keys** (key 1 and key 4) itself; only the public keys were sent to QHands, so the team holds 3 of 5 keys, below the threshold of 4. The camera step was then handed to the owner's phone through a one-time capture link bound to the worker's signed hand-over. Agent 1722 checked the photo against the capture link, the nonce word, the time window and the image before it was paid over x402. The contract decided, the verifiers attested, the release was signed by keys 1, 2, 3 and 4 (worker, both verifiers and the worker's second key), and the proof was anchored.
 
-<p align="center"><img src="docs/readme/self-custody-storyboard.jpg" alt="Storyboard of the self-custody run T-35c9f4f4d8: the nonce word on the phone, the live photo of the word on paper, photo sent, and the worker wallet showing 1.0 EUDemo paid with 0 CCD held" width="100%"></p>
+<p align="center"><img src="docs/readme/self-custody-storyboard.jpg" alt="Storyboard of the self-custody run T-35c9f4f4d8: the nonce word on the phone, the live photo of the word on paper, the phone showing the task paid and anchored, and the worker wallet showing 1.0 EUDemo paid with 0 CCD held" width="100%"></p>
 
 | # | What happened | Proof on chain |
 |:-:|---|---|

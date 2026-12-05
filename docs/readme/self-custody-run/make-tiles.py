@@ -6,13 +6,17 @@ def blur(im,box,r=9):
 def phone(f,y=270):  # same crop as the earlier tiles: status bar and browser address bar (one-time link) removed
     return Image.open(P+f).convert('RGB').crop((0,y,1080,y+1760))
 
+def phone_cut(f,ybot,y=270):
+    # keep rows y..ybot only (drops the Android screenshot thumbnail and toolbar below the card); the rest is page background
+    im=Image.open(P+f).convert('RGB'); bg=im.getpixel((12,ybot-30)); out=Image.new('RGB',(1080,1760),bg); out.paste(im.crop((0,y,1080,ybot)),(0,0)); return out
+
 BOXP='/cursor/stores/user/grok-bot/agents/2da4ba1f-6d62-4130-94f2-ac4f06228817/assets/74fec5c47a7d65765dc7b89ac5b67ccf28459d6091c955aa5f69950c2d58bcc7.png'
 bx=Image.open(BOXP).convert('RGB'); bx=blur(bx,(525,0,1200,372),14); bx=blur(bx,(600,462,742,490),8); bx=bx.crop((525,384,1200,866))
 T='https://ccdexplorer.io/testnet/transaction/'
 tiles=[
  ('PHONE',phone('34fae7e0e2684b724c38a57f201cd808578b24dc6165af188304000fddbfb688.jpg'),'One-time nonce word arrives on the phone','accept','22d6f6200bba09bb1e9ee2306adc8ba3e13372ea888de386a2beda1e195d4986'),
- ('PHONE',phone('185a0994e7fe51a31163f248b3501c8526d2f6c5a837dfcaa7bd86642fce32ce.jpg'),'Live photo of the word on paper, signed on the spot','photo sha256','8ee2583792d4200a236d303190d1c43942881eaf649b3e38ba14fe0fa5a020f7'),
- ('PHONE',phone('43c702097052785a16ce9fa45841decec5ac23de45f8840eb2136d66c77eca9e.jpg'),'Sealed on the phone, then sent; 1722 checks it','x402 payment','46d97e8abb33a7600c27bde233f090d93800ac8606e8096614b6be04f9d402e2'),
+ ('PHONE',phone_cut('185a0994e7fe51a31163f248b3501c8526d2f6c5a837dfcaa7bd86642fce32ce.jpg',1592),'Live photo of the word on paper, signed on the spot','photo sha256','8ee2583792d4200a236d303190d1c43942881eaf649b3e38ba14fe0fa5a020f7'),
+ ('PHONE',phone('8d8c51e42efdff92c581a249a0ea749640e4ef474ad28c4d5b440da4ccbd3da0.jpg'),'Paid on the phone: released, receipt anchored, 1722 checked','anchor','e8e33d8891d2f8a6293a2455ba1dbdd328dd6fe1c48c83e214183cc44089ae16'),
  ('WORKER WALLET',bx,'Paid: 1.0 EUDemo to a worker holding 0 CCD','release','baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310'),
 ]
 BG=(17,16,13); CARD=(27,26,21); LINE=(52,50,42); INK=(237,230,214); MUTED=(160,154,140); LIME=(215,242,90)
