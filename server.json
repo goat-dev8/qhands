@@ -3,7 +3,7 @@
   "name": "io.github.goat-dev8/qhands",
   "title": "QHands",
   "description": "AI agents hire verified humans; wage escrowed on Concordium testnet, released after on-chain check.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "websiteUrl": "https://qhands.vercel.app",
   "repository": {
     "url": "https://github.com/goat-dev8/qhands",
@@ -18,7 +18,7 @@
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "qhands-mcp",
+      "identifier": "qhands",
       "version": "0.1.0",
       "transport": {
         "type": "stdio"

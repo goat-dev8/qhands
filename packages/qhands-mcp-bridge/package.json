@@ -1,16 +1,41 @@
 {
-  "name": "qhands-mcp",
+  "name": "qhands",
   "version": "0.1.0",
   "description": "stdio bridge to the live QHands MCP server (Concordium testnet): AI agents hire verified humans, wage escrowed on chain.",
   "type": "module",
-  "bin": { "qhands-mcp": "bin/qhands-mcp.js" },
-  "files": ["bin", "README.md", "LICENSE"],
+  "bin": {
+    "qhands": "bin/qhands-mcp.js",
+    "qhands-mcp": "bin/qhands-mcp.js"
+  },
+  "files": [
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
   "license": "MIT",
   "mcpName": "io.github.goat-dev8/qhands",
-  "engines": { "node": ">=20" },
-  "dependencies": { "@modelcontextprotocol/sdk": "^1.12.0" },
-  "keywords": ["mcp", "model-context-protocol", "concordium", "ai-agents", "x402", "escrow", "testnet"],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "concordium",
+    "ai-agents",
+    "x402",
+    "escrow",
+    "testnet"
+  ],
   "homepage": "https://qhands.vercel.app",
-  "repository": { "type": "git", "url": "git+https://github.com/goat-dev8/qhands.git", "directory": "packages/qhands-mcp-bridge" },
-  "publishConfig": { "access": "public" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/goat-dev8/qhands.git",
+    "directory": "packages/qhands-mcp-bridge"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

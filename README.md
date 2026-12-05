@@ -6,7 +6,7 @@
   <a href="https://qhands.vercel.app"><img alt="Live app" src="https://img.shields.io/badge/live_app-qhands.vercel.app-D7F25A?style=for-the-badge&labelColor=11100D"></a>
   <a href="https://qhands-api.onrender.com/mcp"><img alt="MCP endpoint" src="https://img.shields.io/badge/MCP-%2Fmcp_streamable_HTTP-D7F25A?style=for-the-badge&labelColor=11100D"></a>
   <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.goat-dev8/qhands"><img alt="MCP Registry" src="https://img.shields.io/badge/MCP_Registry-io.github.goat--dev8%2Fqhands-D7F25A?style=for-the-badge&labelColor=11100D"></a>
-  <a href="https://www.npmjs.com/package/qhands-mcp"><img alt="npm qhands-mcp" src="https://img.shields.io/npm/v/qhands-mcp?style=for-the-badge&label=npx%20qhands-mcp&color=D7F25A&labelColor=11100D"></a>
+  <a href="https://www.npmjs.com/package/qhands"><img alt="npm qhands" src="https://img.shields.io/npm/v/qhands?style=for-the-badge&label=npx%20qhands&color=D7F25A&labelColor=11100D"></a>
   <a href="https://ccdexplorer.io/testnet"><img alt="Concordium testnet" src="https://img.shields.io/badge/Concordium-testnet_only-EDE6D6?style=for-the-badge&labelColor=11100D"></a>
   <a href="#run-it-yourself"><img alt="Tests" src="https://img.shields.io/badge/tests-449_passing-D7F25A?style=for-the-badge&labelColor=11100D"></a>
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-EDE6D6?style=for-the-badge&labelColor=11100D"></a>
