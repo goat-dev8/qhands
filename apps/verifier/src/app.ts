@@ -38,7 +38,7 @@ export function createVerifierApp(core: VerifierCore, hmacSecret: string, role: 
   const body = (c: { get(k: never): unknown }) => JSON.parse(c.get('rawBody' as never) as string);
   app.get('/health', c => c.json(role === 'a'
     ? { ok: true, service: 'hands-verifier', role: 'verifier A', escrowSigner: 'A only', note: 'Escrow signer B is a separate service (qhands-verifier-b) with its own login.' }
-    : { ok: true, service: 'hands-verifier', role: 'local development: both escrow signers', escrowSigner: 'A and B' }));
+    : { ok: true, service: 'hands-verifier', role: 'verifier A and B in one process (local development, or before verifier B is deployed)', escrowSigner: 'A and B' }));
   app.post('/provision', async c => c.json(await core.provision(z.object({ taskId: id }).parse(body(c)).taskId)));
   app.post('/cosign/deploy', async c => c.json(await core.cosignDeploy(z.object({ taskId: id, prep: z.any(), agentSig: hex.length(128), workerSig: hex.length(128), workerSigB: hex.length(128).optional() }).parse(body(c)) as never)));
   app.post('/cosign/transfer', async c => c.json(await core.cosignTransfer(z.object({ taskId: id, kind: z.enum(['release', 'refund']), params: z.any(), digest: hex, partySignature: hex.length(128), extraSignatures: z.record(z.string().regex(/^[0-9]$/), hex.length(128)).optional(), facts: z.any(), policyAttest: z.object({ policyTaskId: z.string(), attestTx: z.string().length(64) }).optional(), policyInstance: z.string().regex(/^<\d{1,12},\d{1,6}>$/).optional() }).parse(body(c)) as never)));

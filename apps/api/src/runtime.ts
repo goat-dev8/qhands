@@ -15,14 +15,15 @@ import { openHostedState, withStateFlush } from './hosted-state.js';
 
 /**
  * Verifier A (VERIFIER_URL, VERIFIER_HMAC_SECRET) plus, when VERIFIER_B_URL is set, the separate verifier B (VERIFIER_B_URL, VERIFIER_B_HMAC_SECRET):
- * the escrow then needs a signature from each service. A hosted API must have verifier B configured (verifier A no longer holds key B).
- * Without VERIFIER_B_URL (local development) one verifier process that holds both keys is used.
+ * the escrow then needs a signature from each service (verifier A is then started with VERIFIER_ROLE=a and no longer holds key B).
+ * Without VERIFIER_B_URL one verifier process that holds both keys is used (local development, or hosted until verifier B exists).
  */
 export function createVerifierFromEnv(): VerifierPort {
   const a = new HttpVerifier(process.env.VERIFIER_URL ?? 'http://127.0.0.1:8790', (process.env.VERIFIER_HMAC_SECRET ?? (() => { const d = derivedSecretHex('verifier-hmac'); registerSecret(d); return d; })()));
   const bUrl = process.env.VERIFIER_B_URL;
   if (!bUrl) {
-    if (isHosted()) throw new Error('VERIFIER_B_URL is required on the hosted API: escrow key B lives in its own service (verifier B)');
+    // one verifier process that holds both keys (local development, or a hosted deployment before verifier B exists): said plainly in /health
+    if (isHosted()) console.warn('VERIFIER_B_URL is not set: the hosted verifier still holds both escrow keys');
     return a;
   }
   const bSecret = process.env.VERIFIER_B_HMAC_SECRET;

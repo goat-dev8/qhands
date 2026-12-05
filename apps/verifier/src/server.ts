@@ -34,9 +34,10 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('apps/verifier/src/server.ts')
       await sync.init(); console.log('verifier state restored from Postgres:', (await sync.restore()).join(',') || '(nothing yet)'); sync.onFlush = n => console.log('verifier state saved to Postgres:', n.join(',')); sync.start(5_000);
       for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { void sync!.stop().finally(() => process.exit(0)); });
     }
-    // Hosted: this service is verifier A and holds escrow key A ONLY (VERIFIER_ROLE=ab is for local development, where one seed derives both).
-    const role: 'a' | 'ab' = (process.env.VERIFIER_ROLE ?? (isHosted() ? 'a' : 'ab')) === 'ab' ? 'ab' : 'a';
-    if (role === 'ab' && isHosted()) throw new Error('a hosted verifier A must not hold escrow key B: set VERIFIER_ROLE=a');
+    // VERIFIER_ROLE=a: this service is verifier A and holds escrow key A ONLY (verifier B is the separate service apps/verifier-b).
+    // Default 'ab': one process with both keys (local development, and a hosted deployment before verifier B exists). It says so on /health.
+    const role: 'a' | 'ab' = process.env.VERIFIER_ROLE === 'a' ? 'a' : 'ab';
+    if (role === 'ab' && isHosted()) console.warn('VERIFIER_ROLE is not "a": this hosted verifier holds BOTH escrow keys');
     const rootA = roleSigningKeyHex('verifierKeyA'); registerSecret(rootA);
     const rootB = role === 'ab' ? roleSigningKeyHex('verifierKeyB') : null; if (rootB) registerSecret(rootB);
     const v = await startVerifier({
