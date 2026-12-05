@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { ConsentLedger, canonicalQuestion, consentAnchorHex, consentCapMicro, consentRequired, questionHashHex, readAgent, verifyConsent, type ConsentAnchorRead, type ConsentQuestion } from '@qhands/chain';
+import { ConsentLedger, canonicalQuestion, consentAnchorHex, consentCapMicro, consentRequired, questionHashHex, readAgent, verifyConsent, verifyWalletConsent, walletConsentMessage, type ConsentAnchorRead, type ConsentQuestion } from '@qhands/chain';
 import { HandsError } from './errors.js';
 
 const Question = z.object({
@@ -19,6 +19,8 @@ export interface ConsentRouteDeps {
   /** the owner account of an agent token, read from the finalized registry; a failed read throws */
   ownerOf?: (token: string) => Promise<string | null>;
   read?: (tx: string) => Promise<ConsentAnchorRead>;
+  verifyControl?: Parameters<typeof verifyWalletConsent>[0]['verifyControl'];
+  now?: () => number;
 }
 
 /**
@@ -39,6 +41,23 @@ export function mountConsentRoutes(app: Hono, d: ConsentRouteDeps = {}) {
     if (!owner) throw new HandsError('agent_not_active', 404, 'That agent token is not registered or not active.');
     const h = questionHashHex(q);
     return c.json({ required: consentRequired(q.wageMicro, cap()), capMicro: String(cap()), question: q, canonical: canonicalQuestion(q), questionHash: h, anchorDataHex: consentAnchorHex(h), owner, howTo: 'The agent owner sends a RegisterData transaction with anchorDataHex from the owner account, then calls /consent/redeem with that transaction hash.' });
+  });
+  // wallet consent: the owner signs the exact question in their own Concordium wallet; verified against the keys the chain holds for the owner account
+  app.post('/consent/wallet-message', async c => {
+    const q = Question.parse(await c.req.json().catch(() => { throw new HandsError('bad_json', 400, 'Body must be JSON.'); })) as ConsentQuestion;
+    const owner = await ownerOf(q.agentToken);
+    if (!owner) throw new HandsError('agent_not_active', 404, 'That agent token is not registered or not active.');
+    const issuedAt = new Date((d.now ?? Date.now)()).toISOString();
+    return c.json({ required: consentRequired(q.wageMicro, cap()), capMicro: String(cap()), question: q, questionHash: questionHashHex(q), owner, issuedAt, message: walletConsentMessage(q, issuedAt), signWith: owner, validForMinutes: 60 });
+  });
+  app.post('/consent/wallet-verify', async c => {
+    const b = z.object({ question: Question, issuedAt: z.string().datetime(), signature: z.record(z.string(), z.record(z.string(), z.string())), consume: z.boolean().optional() }).parse(await c.req.json().catch(() => { throw new HandsError('bad_json', 400, 'Body must be JSON.'); }));
+    const q = b.question as ConsentQuestion;
+    const owner = await ownerOf(q.agentToken);
+    if (!owner) throw new HandsError('agent_not_active', 404, 'That agent token is not registered or not active.');
+    const v = await verifyWalletConsent({ question: q, issuedAt: b.issuedAt, signature: b.signature as never, ownerAccount: owner, ledger, consume: b.consume === true, verifyControl: d.verifyControl, now: d.now?.() });
+    if (!v.ok) throw new HandsError('consent_' + v.code, 403, v.reason);
+    return c.json({ ok: true, questionHash: v.questionHash, owner: v.sender, issuedAt: v.issuedAt, checkedAgainst: "the keys the chain holds for the owner account (verifyControlOnChain)", consumed: b.consume === true });
   });
   app.post('/consent/redeem', async c => {
     const b = z.object({ txHash: z.string(), question: Question }).parse(await c.req.json().catch(() => { throw new HandsError('bad_json', 400, 'Body must be JSON.'); }));

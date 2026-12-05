@@ -142,6 +142,26 @@ describe('MCP consent above a cap and hire_agent', () => {
     expect(ok.isError, txt(ok)).toBeFalsy(); expect(anchorData.length).toBe(72);
     await c.close(); await t.stop();
   });
+  it('hire_human above the cap with a wallet consent: the owner signature over the exact question hires once; a changed wage or a replay is refused; the page link is offered', async () => {
+    const t = await rig();
+    const { ConsentLedger, signControl, verifyControlWithKeys, localKeySigner, newEdKey, walletConsentMessage, verifyWalletConsent } = await import('@qhands/chain');
+    const owner = '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A'; const key = newEdKey(); const ledger = new ConsentLedger();
+    const verifyControl = async (a: string, m: string, sg: any) => ({ ok: await verifyControlWithKeys(a, m, sg, { 0: key.publicKey }, 1) });
+    const { server } = createMcpServer({ agent: t.agent, http: t.http, pollMs: 40, consent: { ownerAccount: owner, ledger, capMicro: 1_000_000n, webBase: 'https://example.test', verifyWallet: o => verifyWalletConsent({ ...o, verifyControl }) } });
+    const [a, b] = InMemoryTransport.createLinkedPair(); const c = new Client({ name: 'x', version: '1' }); await Promise.all([server.connect(a), c.connect(b)]);
+    const r: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2 } });
+    expect(r.structuredContent.consent_required).toBe(true); expect(r.structuredContent.consent_page).toMatch(/^https:\/\/example\.test\/consent#/);
+    const q = r.structuredContent.question; const issuedAt = new Date().toISOString();
+    const signature = await signControl(owner, walletConsentMessage(q, issuedAt), [localKeySigner(0, key.signingKey)]);
+    const wrongWage: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 3, deadline_iso: q.deadline, consent_wallet: { issuedAt, signature } } });
+    expect(wrongWage.isError).toBe(true); expect(txt(wrongWage)).toMatch(/consent refused/);
+    const ok: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2, deadline_iso: q.deadline, consent_wallet: { issuedAt, signature } } });
+    expect(ok.isError, txt(ok)).toBeFalsy(); expect(ok.structuredContent.taskId).toBeTruthy();
+    const replay: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2, deadline_iso: q.deadline, consent_wallet: { issuedAt, signature } } });
+    expect(replay.isError).toBe(true); expect(txt(replay)).toMatch(/replayed/);
+    await c.close(); await t.stop();
+  });
+
   it('hire_agent is offered only when a2a is configured, and relays consent_required and refusals', async () => {
     const t = await rig(); expect((await t.client.listTools()).tools.map(x => x.name)).not.toContain('hire_agent');
     const outcomes: any[] = [

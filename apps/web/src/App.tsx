@@ -13,6 +13,7 @@ const Agent = lazy(() => import('./pages/Agent'));
 const Phone = lazy(() => import('./pages/Phone'));
 const OwnerProof = lazy(() => import('./pages/OwnerProof'));
 const BusinessProof = lazy(() => import('./pages/BusinessProof'));
+const Consent = lazy(() => import('./pages/Consent'));
 const Proof = lazy(() => import('./pages/Proof'));
 const Judges = lazy(() => import('./pages/Judges'));
 const Roadmap = lazy(() => import('./pages/Roadmap'));
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="p/:sid" element={<Phone />} />
           <Route path="agents/:token/owner" element={<OwnerProof />} />
           <Route path="agents/:token/business" element={<BusinessProof />} />
+          <Route path="consent" element={<Consent />} />
           <Route path="proof/:taskId" element={<Proof />} />
           <Route path="judges" element={<Judges />} />
           <Route path="roadmap" element={<Roadmap />} />

@@ -13,7 +13,7 @@ import { CONCORDIUM_TESTNET_CAIP2 } from '@x402/concordium';
 import * as sdk from '@concordium/web-sdk';
 import { createHash } from 'node:crypto';
 import { AccountAddress } from '@concordium/web-sdk';
-import { checkPayee, getClient, checkBadge, readAgent, readMetadataValue, fetchCard, readTransfer, signControl, evmPersonalSign, safeErr, accountSignerFrom, EXPLORER_TX, consentCapMicro, consentRequired, canonicalQuestion, questionHashHex, consentAnchorHex, verifyConsent, type ConsentLedger, type ConsentQuestion, type KeySigner, type BadgeReport, type TransferReadback } from '@qhands/chain';
+import { checkPayee, getClient, checkBadge, readAgent, readMetadataValue, fetchCard, readTransfer, signControl, evmPersonalSign, safeErr, accountSignerFrom, EXPLORER_TX, consentCapMicro, consentRequired, verifyWalletConsent, canonicalQuestion, questionHashHex, consentAnchorHex, verifyConsent, type ConsentLedger, type ConsentQuestion, type KeySigner, type BadgeReport, type TransferReadback } from '@qhands/chain';
 import { hybridSign, hybridVerifyDetailed, type HybridKeys } from '@qhands/receipt';
 import { PROOF_HEADER, encodeProof, freshNonce, proofMessage, PROOF_MAX_TTL_SEC, type AgentProof } from './identity.js';
 import { ATTEST_DOMAIN, SERVICE_PATH } from './server.js';
@@ -50,6 +50,8 @@ export interface HireAgentInput {
   /** ISO deadline of the hire (part of the consent question) */
   deadline: string;
   consentTx?: string;
+  /** alternative to consentTx: the owner's wallet signature over the exact question (see walletConsentMessage) */
+  consentWallet?: { issuedAt: string; signature: unknown };
   consentLedger: ConsentLedger;
   capMicro?: bigint;
   /** a different registry agent than the payer is required unless explicitly allowed (loopback demos are labelled) */
@@ -120,9 +122,14 @@ export async function hireAgent(payer: PayerAgent, i: HireAgentInput): Promise<H
   const cap = i.capMicro ?? consentCapMicro();
   if (consentRequired(opt.amount, cap)) {
     const question: ConsentQuestion = { v: 1, kind: 'hire_agent', agentToken: payer.token, task: `verify-document-hash ${i.task.url} ${i.task.expectedSha256.toLowerCase()}`, wageMicro: String(opt.amount), worker: `agent:${i.workerToken}:${cardPayTo}`, deadline: i.deadline };
+    if (i.consentWallet && !i.consentTx) {
+      const w = await verifyWalletConsent({ question, issuedAt: i.consentWallet.issuedAt, signature: i.consentWallet.signature as never, ownerAccount: payer.ownerAccount, ledger: i.consentLedger });
+      if (!w.ok) return refuse('consent', 'consent_' + w.code, w.reason);
+    } else {
     if (!i.consentTx) return { status: 'consent_required', question, questionHash: questionHashHex(question), anchorDataHex: consentAnchorHex(questionHashHex(question)), capMicro: String(cap), howTo: `The wage is above the owner-consent cap. The agent owner (${payer.ownerAccount}) approves by sending RegisterData with the hex above from that account, then call again with consent_tx.` };
     const v = await verifyConsent({ txHash: i.consentTx, question, ownerAccount: payer.ownerAccount, ledger: i.consentLedger });
     if (!v.ok) return refuse('consent', 'consent_' + v.code, v.reason);
+    }
   }
 
   // 4. pay: x402 payload (sponsored V1 transaction, sender-signed) + identity proof bound to it

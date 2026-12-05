@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { AgentSide, ApiError, HandsHttp } from '@qhands/api';
-import { ConsentLedger, consentAnchorHex, consentCapMicro, consentRequired, questionHashHex, verifyConsent, type ConsentQuestion } from '@qhands/chain';
+import { ConsentLedger, consentAnchorHex, consentCapMicro, consentRequired, questionHashHex, verifyConsent, verifyWalletConsent, type ConsentQuestion } from '@qhands/chain';
 import { hireAgent, type PayerAgent } from '@qhands/worker-agent';
 import { describeTask, eudemoToMicro, sniffImageMime, type TaskLike } from './format.js';
 
@@ -21,7 +21,7 @@ const errText = (e: unknown): string => {
 export interface McpDeps {
   agent: AgentSide; http: HandsHttp; pollMs?: number; releaseWaitMs?: number;
   /** Owner consent above a cap (QHC1). Without it the agent acts alone at every wage (the M1 behaviour). */
-  consent?: { ownerAccount: string; ledger: ConsentLedger; capMicro?: bigint; verify?: typeof verifyConsent };
+  consent?: { ownerAccount: string; ledger: ConsentLedger; capMicro?: bigint; verify?: typeof verifyConsent; verifyWallet?: typeof verifyWalletConsent; /** base URL of the web app that hosts the /consent page */ webBase?: string };
   /** Agent-to-agent hiring over x402 (hire_agent). Absent = the tool is not offered. */
   a2a?: { payer: PayerAgent; hire?: typeof hireAgent };
 }
@@ -30,6 +30,7 @@ export interface McpDeps {
  * The Hands MCP server. Any MCP agent can hire a verified human through seven tools.
  * The server holds the agent's escrow key and KEM key, signs only verified requests, and decrypts proofs locally.
  */
+const WalletConsentArg = z.object({ issuedAt: z.string().datetime(), signature: z.record(z.string(), z.record(z.string(), z.string())) });
 export function createMcpServer(d: McpDeps) {
   const pollMs = d.pollMs ?? 3000;
   const server = new McpServer({ name: 'hands', version: '0.1.0' }, { instructions: 'Hire a human nearby to check something in the physical world (hire_human: the wage is locked on chain before they leave), or hire another badge-verified agent for instant digital work (hire_agent: paid over x402 with a task memo, after both sides check each other\'s Concordium badge). Always show the user the explorer links. This runs on Concordium TESTNET with test tokens.' });
@@ -62,6 +63,7 @@ export function createMcpServer(d: McpDeps) {
       model: z.string().max(80).optional().describe('Optional: the name of the AI model driving this agent, recorded in the Art. 12 record as declared, not verified'),
       deadline_iso: z.string().datetime().optional().describe('Only when retrying after consent_required: the exact deadline from the consent question'),
       consent_tx: z.string().regex(/^[0-9a-fA-F]{64}$/).optional().describe('Only when the wage is above the owner-consent cap: the hash of the owner QHC1 consent anchor'),
+      consent_wallet: WalletConsentArg.optional().describe('Only when the wage is above the owner-consent cap, instead of consent_tx: the owner\'s wallet signature over the exact question (issuedAt + signature, from the consent page)'),
     },
   }, async a => {
     try {
@@ -71,8 +73,10 @@ export function createMcpServer(d: McpDeps) {
         const cap = d.consent.capMicro ?? consentCapMicro();
         if (consentRequired(wageMicro, cap)) {
           const q: ConsentQuestion = { v: 1, kind: 'hire_human', agentToken: d.agent.cfg.agentToken, task: `${a.question} @ ${a.place.label ?? ''} ${a.place.lat},${a.place.lon} r=${a.radius_m}m`, wageMicro, worker: 'verified human near the place', deadline };
-          if (!a.consent_tx) return consentRequiredResult(q, cap, d.consent.ownerAccount);
-          const v = await (d.consent.verify ?? verifyConsent)({ txHash: a.consent_tx, question: q, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger });
+          if (!a.consent_tx && !a.consent_wallet) return consentRequiredResult(q, cap, d.consent.ownerAccount);
+          const v = a.consent_tx
+            ? await (d.consent.verify ?? verifyConsent)({ txHash: a.consent_tx, question: q, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger })
+            : await (d.consent.verifyWallet ?? verifyWalletConsent)({ question: q, issuedAt: a.consent_wallet!.issuedAt, signature: a.consent_wallet!.signature as never, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger });
           if (!v.ok) return text(`Cannot hire: owner consent refused (${v.code}). ${v.reason}`, { error: 'consent_' + v.code }, true);
         }
       }
@@ -85,8 +89,9 @@ export function createMcpServer(d: McpDeps) {
   /** consent_required: the exact question the owner approves, and what the owner sends. Not an error: the agent waits for its owner. */
   const consentRequiredResult = (q: ConsentQuestion, cap: bigint, owner: string) => {
     const h = questionHashHex(q);
-    return text(`consent_required: this wage (${q.wageMicro} micro EUDemo) is above the owner-consent cap (${cap}). The agent owner must approve this exact question: ${JSON.stringify(q)}. The owner (${owner}) sends a RegisterData transaction with data ${consentAnchorHex(h)} from their account; then call this tool again with consent_tx and the same deadline.`,
-      { consent_required: true, question: q, questionHash: h, anchorDataHex: consentAnchorHex(h), capMicro: String(cap), owner, deadline_iso: q.deadline });
+    const page = `${d.consent?.webBase ?? 'https://qhands.vercel.app'}/consent#${Buffer.from(JSON.stringify(q)).toString('base64url')}`;
+    return text(`consent_required: this wage (${q.wageMicro} micro EUDemo) is above the owner-consent cap (${cap}). The agent owner must approve this exact question: ${JSON.stringify(q)}. Two ways for the owner (${owner}): (a) open ${page} and approve in the Concordium wallet (a signature over the exact question), then call this tool again with consent_wallet and the same deadline_iso; or (b) send a RegisterData transaction with data ${consentAnchorHex(h)} from their account and call again with consent_tx. Wallet consent is valid for one hire within one hour.`,
+      { consent_page: page, consent_required: true, question: q, questionHash: h, anchorDataHex: consentAnchorHex(h), capMicro: String(cap), owner, deadline_iso: q.deadline });
   };
 
   if (d.a2a) {
@@ -102,12 +107,13 @@ export function createMcpServer(d: McpDeps) {
         max_price_eudemo: z.number().positive().max(10).describe('The most you will pay, in EUDemo'),
         deadline_iso: z.string().datetime().optional().describe('Deadline of the hire; echo it when retrying after consent_required'),
         consent_tx: z.string().regex(/^[0-9a-fA-F]{64}$/).optional().describe('Hash of the owner QHC1 consent anchor'),
+        consent_wallet: WalletConsentArg.optional().describe('Instead of consent_tx: the owner\'s wallet signature over the exact question (issuedAt + signature, from the consent page)'),
       },
     }, async a => {
       try {
         const r = await (a2a.hire ?? hireAgent)(a2a.payer, {
           endpoint: a.endpoint, workerToken: a.worker_token, task: { url: a.document_url, expectedSha256: a.expected_sha256 }, maxPriceMicro: BigInt(eudemoToMicro(a.max_price_eudemo)),
-          deadline: a.deadline_iso ?? new Date(Date.now() + 10 * 60_000).toISOString(), consentTx: a.consent_tx, consentLedger: d.consent?.ledger ?? new ConsentLedger(), capMicro: d.consent?.capMicro,
+          deadline: a.deadline_iso ?? new Date(Date.now() + 10 * 60_000).toISOString(), consentTx: a.consent_tx, consentWallet: a.consent_wallet, consentLedger: d.consent?.ledger ?? new ConsentLedger(), capMicro: d.consent?.capMicro,
         });
         if (r.status === 'consent_required') return text(`consent_required: the price is above the owner-consent cap (${r.capMicro}). Approve exactly this question: ${JSON.stringify(r.question)}. ${r.howTo} Data to anchor: ${r.anchorDataHex}. Retry with deadline_iso "${r.question.deadline}" and consent_tx.`, { consent_required: true, question: r.question, questionHash: r.questionHash, anchorDataHex: r.anchorDataHex, capMicro: r.capMicro, deadline_iso: r.question.deadline });
         if (r.status === 'refused') return text(`Not paid (${r.stage}/${r.code}): ${r.reason}${r.retry ? ' This was a failed read, not a verdict. Retry shortly.' : ''} Nothing moved.`, { status: 'refused', stage: r.stage, code: r.code }, true);
