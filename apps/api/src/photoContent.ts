@@ -6,7 +6,8 @@ import { PNG } from 'pngjs';
 
 /**
  * Photo-content checks agent 1722 is paid after (the API runs them before 1716 pays 1722; any failure refuses the payment):
- *  - nonce word: OCR of the frame must read the word issued for this task (tolerant to one or two misread characters)
+ *  - nonce word: OCR of the frame must read the word issued for this task (tolerant to one or two misread characters). The caption strip the
+ *    capture page burns into the bottom of every frame (nonce word, time, task id) is cut off first: the word must be on the paper, not in our own caption.
  *  - duplicate: no other task already used the same bytes or a visually near-identical picture (64-bit difference hash, Hamming distance)
  *  - provenance: not a known sample or stock file of this project, no editing-software marker in the metadata
  * What it cannot prove: that the pixels were taken by that phone at that place (the browser re-encodes the photo, so camera EXIF is not available).
@@ -25,9 +26,22 @@ export function decodePixels(bytes: Buffer): { width: number; height: number; da
   return null;
 }
 
+/** Height of the caption strip the capture page draws at the bottom of each frame (see web Capture.tsx: max(46, 9% of the height)), plus a 2% margin. */
+export function captionBand(height: number): number { return Math.min(height - 8, Math.max(46, Math.round(height * 0.09)) + Math.round(height * 0.02)); }
+type Pixels = { width: number; height: number; data: Uint8Array };
+/** The picture without the burned-in caption strip: the part where the paper with the nonce word must be. */
+export function contentRegion(bytes: Buffer): { pixels: Pixels; png: Buffer } | null {
+  const im = decodePixels(bytes); if (!im) return null;
+  const h = im.height - captionBand(im.height); if (h < 8 || im.width < 9) return null;
+  const pixels = { width: im.width, height: h, data: im.data.subarray(0, im.width * h * 4) };
+  const p = new PNG({ width: im.width, height: h }); p.data = Buffer.from(pixels.data);
+  return { pixels, png: PNG.sync.write(p) };
+}
+
 /** 64-bit difference hash: 9x8 box-averaged luma, bit = left pixel brighter than its right neighbour. */
-export function dHash(bytes: Buffer): string | null {
-  const im = decodePixels(bytes); if (!im || im.width < 9 || im.height < 8) return null;
+export function dHash(bytes: Buffer): string | null { return dHashPixels(decodePixels(bytes)); }
+export function dHashPixels(im: Pixels | null): string | null {
+  if (!im || im.width < 9 || im.height < 8) return null;
   const W = 9, H = 8, g: number[] = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const x0 = Math.floor(x * im.width / W), x1 = Math.max(x0 + 1, Math.floor((x + 1) * im.width / W));
@@ -91,26 +105,30 @@ export function knownSamples(paths: string[]): { sha: Set<string>; dhash: string
 export async function checkPhotoContent(o: { db: Database.Database; taskId: string; bytes: Buffer; sha256: string; nonceWord: string | null; ocr: Ocr; samples: { sha: Set<string>; dhash: string[] }; now: string }): Promise<Check[]> {
   ensureFingerprintTable(o.db);
   const out: Check[] = [];
+  const region = contentRegion(o.bytes);
   // 1. nonce word in the frame
   if (!o.nonceWord) out.push({ label: 'Photo content: the nonce word is visible in the frame (OCR)', ok: false, detail: 'no nonce word was issued for this task' });
   else {
     try {
-      const text = await o.ocr(o.bytes); const r = nonceInText(o.nonceWord, text);
-      out.push({ label: 'Photo content: the nonce word is visible in the frame (OCR)', ok: r.found, detail: r.found ? `OCR read the issued word${r.distance ? ` (${r.distance} character${r.distance > 1 ? 's' : ''} off)` : ''} in the picture` : 'OCR did not find the issued word anywhere in the picture' });
+      if (!region) throw new Error('the picture could not be decoded');
+      const text = await o.ocr(region.png); const r = nonceInText(o.nonceWord, text);
+      out.push({ label: 'Photo content: the nonce word is visible in the frame (OCR)', ok: r.found, detail: r.found ? `OCR read the issued word${r.distance ? ` (${r.distance} character${r.distance > 1 ? 's' : ''} off)` : ''} in the picture, above the caption strip` : 'OCR did not find the issued word in the picture (the caption strip the capture page adds is not counted)' });
     } catch (e) { out.push({ label: 'Photo content: the nonce word is visible in the frame (OCR)', ok: false, detail: 'OCR could not run: ' + (e as Error).message.slice(0, 120) }); }
   }
-  // 2. duplicates across tasks
-  const dh = dHash(o.bytes);
+  // 2. duplicates across tasks. The hash is taken without the caption strip (it differs per task and would hide a re-used picture);
+  //    fingerprints stored before that ("c:" prefix missing) were taken on the whole frame and are compared with the whole-frame hash.
+  const dh = dHash(o.bytes), dhc = region ? dHashPixels(region.pixels) : null;
   const others = o.db.prepare('SELECT task_id, sha256, dhash FROM photo_fingerprints WHERE task_id != ?').all(o.taskId) as { task_id: string; sha256: string; dhash: string | null }[];
   const same = others.find(x => x.sha256 === o.sha256);
-  const near = !same && dh ? others.map(x => ({ x, d: x.dhash ? hamming(dh, x.dhash) : 99 })).filter(y => y.d <= PHASH_MAX_DISTANCE).sort((a, b) => a.d - b.d)[0] : undefined;
+  const dist = (stored: string | null) => !stored ? 99 : stored.startsWith('c:') ? (dhc ? hamming(dhc, stored.slice(2)) : 99) : (dh ? hamming(dh, stored) : 99);
+  const near = !same && dh ? others.map(x => ({ x, d: dist(x.dhash) })).filter(y => y.d <= PHASH_MAX_DISTANCE).sort((a, b) => a.d - b.d)[0] : undefined;
   out.push({ label: 'Duplicate: no other task used this picture (sha256 and perceptual hash)', ok: !same && !near && !!dh,
-    detail: !dh ? 'the picture could not be decoded to compute a perceptual hash' : same ? `identical bytes already used for task ${same.task_id}` : near ? `visually the same picture as task ${near.x.task_id} (hash distance ${near.d} of 64, limit ${PHASH_MAX_DISTANCE})` : `perceptual hash ${dh} is at least ${PHASH_MAX_DISTANCE + 1} bits from every one of ${others.length} earlier photo${others.length === 1 ? '' : 's'}` });
+    detail: !dh ? 'the picture could not be decoded to compute a perceptual hash' : same ? `identical bytes already used for task ${same.task_id}` : near ? `visually the same picture as task ${near.x.task_id} (hash distance ${near.d} of 64, limit ${PHASH_MAX_DISTANCE})` : `perceptual hash ${dhc ?? dh} is at least ${PHASH_MAX_DISTANCE + 1} bits from every one of ${others.length} earlier photo${others.length === 1 ? '' : 's'}` });
   // 3. provenance
   const sample = o.samples.sha.has(o.sha256) || (dh ? o.samples.dhash.some(h => hamming(dh, h) <= PHASH_MAX_DISTANCE) : false);
   const head = o.bytes.subarray(0, Math.min(o.bytes.length, 262_144)).toString('latin1');
   const ed = EDITORS.exec(head);
   out.push({ label: 'Provenance: not a project sample file and no editing-software marker', ok: !sample && !ed, detail: sample ? 'the picture is one of the sample photos of this project' : ed ? `metadata names editing software (${ed[0]})` : 'not a known sample, and the metadata names no editing or generator software (the browser re-encodes camera photos, so camera EXIF is not available)' });
-  if (out.every(c => c.ok)) o.db.prepare('INSERT OR REPLACE INTO photo_fingerprints (task_id, sha256, dhash, at) VALUES (?,?,?,?)').run(o.taskId, o.sha256, dh, o.now);
+  if (out.every(c => c.ok)) o.db.prepare('INSERT OR REPLACE INTO photo_fingerprints (task_id, sha256, dhash, at) VALUES (?,?,?,?)').run(o.taskId, o.sha256, dhc ? 'c:' + dhc : dh, o.now);
   return out;
 }

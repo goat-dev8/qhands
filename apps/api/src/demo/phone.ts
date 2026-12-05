@@ -113,7 +113,8 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService, opts?:
     const pc = (() => { try { return db.prepare('SELECT rec_json FROM photo_checks WHERE task_id = ?').get(id) as { rec_json: string } | undefined; } catch { return undefined; } })();
     const fmtCheck = (j: string) => { const x = JSON.parse(j); return { ...x, tx: x.tx ? tx(x.tx) : null }; };
     if (!r) return c.json({ phoneSession: false, photoCheck: pc ? fmtCheck(pc.rec_json) : null });
-    const check = (pc ? JSON.parse(pc.rec_json) : r.check_json ? JSON.parse(r.check_json) : null) as { tx?: string; match?: boolean; attestationOk?: boolean; payTo?: string; amountMicro?: string; sha256?: string; status?: string; reason?: string } | null;
+    const latest = r.check_json ? JSON.parse(r.check_json) : null;
+    const check = (latest?.status === 'refused' ? latest : pc ? JSON.parse(pc.rec_json) : latest) as { tx?: string; match?: boolean; attestationOk?: boolean; payTo?: string; amountMicro?: string; sha256?: string; status?: string; reason?: string } | null;
     return c.json({
       phoneSession: true, sessionId: r.sid, assignedWorker: r.assigned_worker, locationSharedBy: 'the phone that opened the session link, with its consent', locationSharedAt: r.shared_at,
       acceptTx: acceptTxOf(id) ? tx(acceptTxOf(id)!) : null,
@@ -169,7 +170,12 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService, opts?:
     const binding = verifyPhotoBinding({ bytes, sha256: hash, sessionPhotoSha: r.photo_sha ?? null, task: h.taskRow(r.task_id) });
     // content checks (OCR of the nonce word, perceptual-hash duplicates across tasks, provenance) run only when the cheap binding checks passed; any failure refuses the payment
     if (binding.every(x => x.ok)) binding.push(...await checkPhotoContent({ db, taskId: r.task_id, bytes, sha256: hash, nonceWord: h.taskRow(r.task_id).nonceWord, ocr: ocrFn, samples: sampleHashes(), now: h.now().toISOString() }));
-    if (!binding.every(x => x.ok)) throw new HandsError('photo_binding_failed', 409, `Agent 1722 was not paid: ${binding.filter(x => !x.ok).map(x => x.label).join('; ')}.`, { binding, chainTxSent: false });
+    if (!binding.every(x => x.ok)) {
+      // the latest check is what the phone and the proof page show; an earlier paid check stays in its own record (its x402 payment happened)
+      const prev = r.check_json ? JSON.parse(r.check_json) : null;
+      db.prepare('UPDATE phone_sessions SET check_json = ? WHERE sid = ?').run(JSON.stringify({ status: 'refused', binding, sha256: hash, at: h.now().toISOString(), chainTxSent: false, ...(prev?.status === 'paid' ? { earlierPaidCheck: { tx: prev.tx, at: prev.at } } : {}) }), r.sid);
+      throw new HandsError('photo_binding_failed', 409, `Agent 1722 was not paid: ${binding.filter(x => !x.ok).map(x => x.label).join('; ')}.`, { binding, chainTxSent: false });
+    }
     photos.set(r.sid, { bytes, at: Date.now() });
     try {
       const url = `${process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com'}/phone/photo/${r.sid}.jpg`;

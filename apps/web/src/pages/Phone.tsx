@@ -85,15 +85,35 @@ export default function Phone() {
           {s.photoCheck?.tx && <p className="mt-2 text-sm">Agent 1722 photo check: {photoCheckWords(s.photoCheck, 'the hash matched')} <TxLink hash={s.photoCheck.tx} label="x402 payment" /></p>}
           <p className="mt-2"><Link className="underline" to={`/proof/${t.id}`}>Open the public proof</Link></p>
         </Card>
+      ) : t.status === 'disputed' || t.status === 'rejected' ? (
+        <Card>
+          <h2 className="headline text-[21px]">5. Not paid: dispute open</h2>
+          <p className="mt-1 text-sm"><Tag kind="fail">{t.status}</Tag> The hirer agent rejected this photo{t.rejectReason ? <>: <q>{t.rejectReason}</q></> : ''}. The wage stays locked in the escrow; an arbiter decides, and a wrongful rejection still pays the worker.</p>
+          {s.photoCheck?.status === 'refused' && <RefusedChecks pc={s.photoCheck} />}
+          <p className="mt-2"><Link className="underline" to={`/proof/${t.id}`}>Open the public proof</Link></p>
+        </Card>
       ) : (
         <Card>
           <h2 className="headline text-[21px]">5. Photo sent</h2>
           <p className="mt-1 text-sm">Task status: <Tag kind="neutral">{t.status}</Tag>. Next: the worker's wallet submits the proof to the contract, the verifiers co-sign, the wage is released to the worker and the receipt is anchored.</p>
           {s.photoCheck?.tx && <p className="mt-2 text-sm">Agent 1722 photo check: {photoCheckWords(s.photoCheck, 'hash matches')} <TxLink hash={s.photoCheck.tx} label="x402 payment" /></p>}
+          {s.photoCheck?.status === 'refused' && <RefusedChecks pc={s.photoCheck} />}
           <p className="mt-2"><Link className="underline" to={`/proof/${t.id}`}>Open the public proof</Link></p>
         </Card>
       ))}
       {err && <ErrorBox>{err}</ErrorBox>}
+    </div>
+  );
+}
+
+/** The photo check refused the picture: which checks failed (agent 1722 was not paid for this check). */
+function RefusedChecks({ pc }: { pc: { binding?: { label: string; ok: boolean; detail?: string }[]; earlierPaidCheck?: { tx?: string } } }) {
+  const failed = (pc.binding ?? []).filter(b => !b.ok);
+  return (
+    <div className="mt-2 rounded-lg border border-bad/50 p-3 text-sm" data-testid="photo-refused">
+      <p className="font-semibold">Photo check refused: agent 1722 was not paid for this check.</p>
+      <ul className="mt-1 list-disc pl-5">{failed.map(b => <li key={b.label}>{b.label}{b.detail ? <span className="text-muted"> ({b.detail})</span> : null}</li>)}</ul>
+      {pc.earlierPaidCheck?.tx && <p className="mt-1 text-muted">An earlier check of this photo had passed and paid agent 1722 (<TxLink hash={pc.earlierPaidCheck.tx} label="x402 payment" />); the checks were tightened after that and the photo was checked again.</p>}
     </div>
   );
 }

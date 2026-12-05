@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Database from 'better-sqlite3';
 import jpeg from 'jpeg-js';
 import { createHash } from 'node:crypto';
-import { checkPhotoContent, nonceInText, dHash, hamming, knownSamples } from '../src/photoContent.js';
+import { checkPhotoContent, nonceInText, dHash, hamming, knownSamples, captionBand, decodePixels } from '../src/photoContent.js';
 
 function img(seed: number, q = 90, noise = 0): Buffer {
   const w = 240, h = 180, data = Buffer.alloc(w * h * 4);
@@ -15,7 +15,7 @@ function img(seed: number, q = 90, noise = 0): Buffer {
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const okOcr = async () => 'xx amber-falcon-4321 2026-12-05T01:00:00Z T-1';
 const noSamples = { sha: new Set<string>(), dhash: [] as string[] };
-const run = (db: Database.Database, id: string, b: Buffer, ocr = okOcr, samples = noSamples) => checkPhotoContent({ db, taskId: id, bytes: b, sha256: sha(b), nonceWord: 'amber-falcon-4321', ocr, samples, now: '2026-12-05T00:00:00Z' });
+const run = (db: Database.Database, id: string, b: Buffer, ocr: (b: Buffer) => Promise<string> = okOcr, samples = noSamples) => checkPhotoContent({ db, taskId: id, bytes: b, sha256: sha(b), nonceWord: 'amber-falcon-4321', ocr, samples, now: '2026-12-05T00:00:00Z' });
 
 describe('photo content checks (1722)', () => {
   it('reads the nonce word, tolerating a couple of misread characters, and rejects a missing word', () => {
@@ -52,5 +52,30 @@ describe('photo content checks (1722)', () => {
     const db = new Database(':memory:'); const a = img(5);
     const marked = Buffer.concat([a.subarray(0, 2), Buffer.from([0xff, 0xe1, 0x00, 0x1c]), Buffer.from('Software\0Adobe Photoshop 25\0'), a.subarray(2)]);
     expect((await run(db, 'T-1', marked)).find(c => c.label.startsWith('Provenance'))!.ok).toBe(false);
+  });
+  it('does not count the caption strip the capture page burns in: the word must be on the paper', async () => {
+    // a frame with a bright caption band at the bottom, like the capture page draws it
+    const w = 240, h = 400, data = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; const v = y >= h - Math.max(46, Math.round(h * 0.09)) ? 245 : (x * 7 + y * 3) % 200; data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255; }
+    const frame = Buffer.from(jpeg.encode({ width: w, height: h, data }, 92).data);
+    // stand-in OCR: "reads" the word only if it is shown the caption strip (the full frame height)
+    let seenHeight = 0;
+    const captionOnly = async (b: Buffer) => { seenHeight = decodePixels(b)!.height; return seenHeight === h ? 'amber-falcon-4321 2026-12-05T01:00:00Z T-1' : 'a lid and a sheet of paper'; };
+    const r = await run(new Database(':memory:'), 'T-1', frame, captionOnly);
+    expect(seenHeight).toBe(h - captionBand(h));
+    const c = r.find(x => x.label.startsWith('Photo content'))!;
+    expect(c.ok).toBe(false); expect(c.detail).toContain('caption strip');
+    // with the word really on the paper (OCR of the region above the strip finds it) the check passes
+    expect((await run(new Database(':memory:'), 'T-1', frame, async () => 'amber-falcon-4321')).every(x => x.ok)).toBe(true);
+  });
+  it('compares re-used pictures without the caption strip, and still against fingerprints stored on the whole frame', async () => {
+    const db = new Database(':memory:'); const a = img(3);
+    expect((await run(db, 'T-1', a)).every(c => c.ok)).toBe(true);
+    const row = db.prepare("SELECT dhash FROM photo_fingerprints WHERE task_id='T-1'").get() as { dhash: string };
+    expect(row.dhash.startsWith('c:')).toBe(true);
+    expect((await run(db, 'T-2', img(3, 55))).find(c => c.label.startsWith('Duplicate'))!.ok).toBe(false);
+    const old = new Database(':memory:'); await run(old, 'T-0', img(11));
+    old.prepare("UPDATE photo_fingerprints SET dhash = ? WHERE task_id='T-0'").run(dHash(img(6))!);
+    expect((await run(old, 'T-5', img(6, 60))).find(c => c.label.startsWith('Duplicate'))!.ok).toBe(false);
   });
 });
