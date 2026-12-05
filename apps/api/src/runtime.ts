@@ -1,17 +1,36 @@
 import { resolve } from 'node:path';
 import { serve } from '@hono/node-server';
-import { SponsorBudget, defaultConfig, ensureDir, derivedSecretHex, registerSecret } from '@qhands/chain';
+import { SponsorBudget, defaultConfig, ensureDir, derivedSecretHex, registerSecret, isHosted } from '@qhands/chain';
 import { TaskBook } from './db.js';
 import { Hands } from './service.js';
 import { createApp } from './app.js';
 import { createRealChain, createRealRegistry, createRealPolicy, POLICY_CONTRACT } from './chain-real.js';
 import { DevVerifier } from './dev-verifier.js';
 import { loadOrCreateServiceKeys, loadOrCreateHistoryKeys } from './service-keys.js';
-import { HttpVerifier } from './verifier-client.js';
+import { HttpVerifier, SplitVerifier } from './verifier-client.js';
 import { createDemoDeps } from './demo/wire.js';
 import type { VerifierPort } from '@qhands/chain';
 import { FactoryClient } from './factory-client.js';
 import { openHostedState, withStateFlush } from './hosted-state.js';
+
+/**
+ * Verifier A (VERIFIER_URL, VERIFIER_HMAC_SECRET) plus, when VERIFIER_B_URL is set, the separate verifier B (VERIFIER_B_URL, VERIFIER_B_HMAC_SECRET):
+ * the escrow then needs a signature from each service. A hosted API must have verifier B configured (verifier A no longer holds key B).
+ * Without VERIFIER_B_URL (local development) one verifier process that holds both keys is used.
+ */
+export function createVerifierFromEnv(): VerifierPort {
+  const a = new HttpVerifier(process.env.VERIFIER_URL ?? 'http://127.0.0.1:8790', (process.env.VERIFIER_HMAC_SECRET ?? (() => { const d = derivedSecretHex('verifier-hmac'); registerSecret(d); return d; })()));
+  const bUrl = process.env.VERIFIER_B_URL;
+  if (!bUrl) {
+    if (isHosted()) throw new Error('VERIFIER_B_URL is required on the hosted API: escrow key B lives in its own service (verifier B)');
+    return a;
+  }
+  const bSecret = process.env.VERIFIER_B_HMAC_SECRET;
+  if (!bSecret) throw new Error('VERIFIER_B_HMAC_SECRET is required with VERIFIER_B_URL (verifier B has its own secret, never the one of verifier A)');
+  if (bSecret === process.env.VERIFIER_HMAC_SECRET) throw new Error('VERIFIER_B_HMAC_SECRET must differ from VERIFIER_HMAC_SECRET');
+  registerSecret(bSecret);
+  return new SplitVerifier(a, new HttpVerifier(bUrl, bSecret, 'verifier B'));
+}
 
 /** Wires the real chain adapter, registry reader, DEV worker verifier and a file-backed task book. */
 export function createRuntime(o: { dbFile?: string; devWorkers?: DevVerifier; dataDir?: string; verifier?: VerifierPort; cfg?: Partial<import('./service.js').HandsConfig> } = {}) {
@@ -24,7 +43,7 @@ export function createRuntime(o: { dbFile?: string; devWorkers?: DevVerifier; da
     // qhands_policy is the source of truth for task facts whenever it is deployed (QHANDS_POLICY=0 switches to the M1 behaviour)
     policy: process.env.QHANDS_POLICY !== '0' && POLICY_CONTRACT.index !== 0n ? createRealPolicy() : undefined,
     historyKeys: loadOrCreateHistoryKeys(resolve(dir, 'history-keys.private.json')),
-    verifier: o.verifier ?? new HttpVerifier(process.env.VERIFIER_URL ?? 'http://127.0.0.1:8790', (process.env.VERIFIER_HMAC_SECRET ?? (() => { const d = derivedSecretHex('verifier-hmac'); registerSecret(d); return d; })())), serviceKeys: loadOrCreateServiceKeys(resolve(dir, 'service-keys.private.json')),
+    verifier: o.verifier ?? createVerifierFromEnv(), serviceKeys: loadOrCreateServiceKeys(resolve(dir, 'service-keys.private.json')),
   });
   return { hands, app: createApp(hands), book };
 }

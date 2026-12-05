@@ -15,6 +15,7 @@ const LIVE = {
   web: process.env.QHANDS_LIVE_WEB ?? 'https://qhands.vercel.app',
   api: process.env.QHANDS_LIVE_API ?? 'https://qhands-api.onrender.com',
   verifier: process.env.QHANDS_LIVE_VERIFIER ?? 'https://qhands-verifier.onrender.com',
+  verifierB: process.env.QHANDS_LIVE_VERIFIER_B ?? 'https://qhands-verifier-b.onrender.com',
   factory: process.env.QHANDS_LIVE_FACTORY ?? 'https://qhands-factory.onrender.com',
 };
 type Verdict = 'PASS' | 'FAIL' | 'UNKNOWN';
@@ -235,6 +236,18 @@ await claim('L17', 'The paying agent account holds 0 CCD: it pays only in the EU
   const ccd = BigInt(r.json.currentBalance.accountAmount); need(ccd === 0n, `payer ${PAYER.slice(0, 8)}… holds ${ccd} microCCD, expected 0`);
   const h = await get(LIVE.api + '/health'); need(h.json?.payerCcdZero?.tx && /^[0-9a-f]{64}$/.test(h.json.payerCcdZero.tx), '/health does not carry the drain transaction');
   return `${PAYER.slice(0, 8)}… holds 0 CCD (wallet-proxy accBalance); drain tx ${h.json.payerCcdZero.tx.slice(0, 10)}…`;
+});
+
+await claim('L18', 'Verifier B is a separate service and refuses unsigned requests', async () => {
+  const h = await get(LIVE.verifierB + '/health'); need(h.status === 200 && h.json?.service === 'qhands-verifier-b', `verifier B health ${h.status}`);
+  need(h.json.escrowSigner === 'B only' && h.json.database === false, 'verifier B does not report that it holds escrow signer B only and has no database');
+  const a = await get(LIVE.verifier + '/health'); need(a.status === 200 && a.json?.service === 'hands-verifier' && a.json.escrowSigner === 'A only', 'verifier A does not report that it holds escrow signer A only');
+  for (const path of ['/provision', '/cosign/transfer', '/cosign/deploy']) {
+    const r = await get(LIVE.verifierB + path, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }); need(r.status === 401, `unsigned ${path} answered ${r.status}, expected 401`);
+  }
+  for (const path of ['/attest', '/record/worker']) { const r = await get(LIVE.verifierB + path, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }); need(r.status === 401 || r.status === 404, `${path} on verifier B answered ${r.status}`); }
+  const hosts = new Set([LIVE.verifierB, LIVE.verifier, LIVE.api].map(u => new URL(u).host)); need(hosts.size === 3, 'verifier B shares a host with verifier A or the API');
+  return 'health 200 (escrow signer B only, no database); unsigned /provision, /cosign/transfer, /cosign/deploy all 401; own host, distinct from verifier A and the API; verifier A reports A only';
 });
 
 const w = Math.max(...rows.map(r => r.id.length));

@@ -111,7 +111,7 @@ export function fakeChainView(chain: FakeChain): ChainView {
     readEscrowStructure: a => chain.readEscrowStructure(a),
     eudemoBalanceMicro: async a => chain.balances.get(a) ?? 10n ** 12n,
     transferDigest: p => transferDigest(p),
-    verifyEscrowPayload: (prep, exp) => (prep.publicKeys.verifierA === exp.verifierA && prep.publicKeys.verifierB === exp.verifierB ? { ok: true } : { ok: false, reason: 'verifier keys differ' }),
+    verifyEscrowPayload: (prep, exp) => ((!exp.verifierA || prep.publicKeys.verifierA === exp.verifierA) && (!exp.verifierB || prep.publicKeys.verifierB === exp.verifierB) ? { ok: true } : { ok: false, reason: 'verifier keys differ' }),
   };
 }
 export function fakeVerifier(chain: FakeChain, o: { now?: () => Date; requirePolicyAttest?: boolean; policy?: PolicyClient } = {}) {

@@ -4,6 +4,13 @@ import type { TransferParams } from './tx.js';
 /** Wire protocol between the Hands API and the verifier process (apps/verifier). The verifier owns keys A and B; the API never sees them. */
 export interface VerifierSigs { verifierA: string; verifierB: string }
 export interface VerifierPublicKeys { verifierA: string; verifierB: string }
+/**
+ * Two independent verifier services (v15): verifier A holds ONLY escrow key A, verifier B holds ONLY escrow key B (own HMAC secret, own host, no database).
+ * Each answers with its own half; the API puts the two halves together. A service that holds both keys (local development) answers with both.
+ */
+export interface VerifierPartialSigs { verifierA?: string; verifierB?: string }
+export interface VerifierPartialKeys { verifierA?: string; verifierB?: string }
+export type VerifierRole = 'a' | 'b' | 'ab';
 
 export interface CosignDeployRequest { taskId: string; prep: PreparedEscrow; agentSig: string; workerSig: string; /** custody v2: the worker's second key */ workerSigB?: string }
 
@@ -32,6 +39,8 @@ export interface CosignTransferRequest {
   facts: TransferFacts;
   /** The attest transaction on qhands_policy that authorises this transfer. Required when the verifier runs with requirePolicyAttest (default). */
   policyAttest?: { policyTaskId: string; attestTx: string };
+  /** The task's qhands_policy instance "<index,subindex>" (absent = the service's current instance). Only the instances in config/deployment.json are accepted. */
+  policyInstance?: string;
 }
 
 /** DEV_DEMO: the team's labelled demo worker verification (a fixed, real V&A audit-record hash from the v11 lab, NOT the worker's own presentation). */

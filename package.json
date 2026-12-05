@@ -25,6 +25,7 @@
     "hosted:api": "tsx apps/mcp/src/hosted.ts",
     "hosted:factory": "tsx apps/factory/src/server.ts",
     "hosted:verifier": "tsx apps/verifier/src/server.ts",
+    "hosted:verifier-b": "tsx apps/verifier-b/src/server.ts",
     "check:live": "tsx scripts/check-live.ts"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
     "@qhands/mcp": "workspace:*",
     "@qhands/receipt": "workspace:*",
     "@qhands/verifier": "workspace:*",
+    "@qhands/verifier-b": "workspace:*",
     "@types/node": "^22.10.0",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",

@@ -95,14 +95,17 @@ export function parsePolicyWorker(b: Buffer): PolicyWorker {
   return { vaaTx: b.subarray(0, 32).toString('hex'), expiresMs: Number(b.readBigUInt64LE(32)), residence: b.subarray(40, 42).toString('ascii') };
 }
 
-async function dryRun(method: string, param: Buffer, invoker?: string): Promise<{ ok: boolean; value?: Buffer; reject: string | null }> {
+async function dryRun(method: string, param: Buffer, invoker?: string, pinFinal = false): Promise<{ ok: boolean; value?: Buffer; reject: string | null; block?: string }> {
+  // pinFinal: read at the LAST FINALIZED block (its hash is returned), never at a block that could still be rolled back. Verifier B always reads this way.
+  const block = pinFinal ? (await withRetry(() => getClient().getConsensusStatus(), { label: 'consensusStatus' })).lastFinalizedBlock : undefined;
   const res: any = await withRetry(() => getClient().invokeContract({
     invoker: invoker ? sdk.AccountAddress.fromBase58(invoker) : undefined, contract: policyAddress(), method: sdk.ReceiveName.fromString(`${POLICY.name}.${method}`),
     parameter: sdk.Parameter.fromBuffer(param as any), energy: sdk.Energy.create(100000n),
-  } as any), { label: 'invokeContract' });
-  if (res.tag === 'success') return { ok: true, value: Buffer.from(res.returnValue?.buffer ?? []), reject: null };
+  } as any, block), { label: 'invokeContract' });
+  const blockHex = block ? String(sdk.BlockHash.toHexString(block)) : undefined;
+  if (res.tag === 'success') return { ok: true, value: Buffer.from(res.returnValue?.buffer ?? []), reject: null, block: blockHex };
   const code = res.reason?.rejectReason;
-  return { ok: false, reject: typeof code === 'number' ? POLICY_ERRORS[-code] ?? String(code) : JSON.stringify(res.reason ?? {}, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)).slice(0, 160) };
+  return { ok: false, block: blockHex, reject: typeof code === 'number' ? POLICY_ERRORS[-code] ?? String(code) : JSON.stringify(res.reason ?? {}, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)).slice(0, 160) };
 }
 export async function viewTask(id: string | bigint): Promise<PolicyRead<PolicyTask>> {
   try { const r = await dryRun('view_task', policyParams.taskId(id)); return r.ok ? { ok: true, value: parsePolicyTask(r.value!) } : { ok: false, reject: r.reject }; } catch (e) { return { ok: false, reject: null, error: new ChainError(e).message }; }
@@ -115,6 +118,17 @@ export async function viewConfig(): Promise<{ registry: string; admin: string; v
   if (!r.ok) throw new Error('view_config rejected: ' + r.reject);
   const b = r.value!;
   return { registry: `<${b.readBigUInt64LE(0)},${b.readBigUInt64LE(8)}>`, admin: sdk.AccountAddress.fromBuffer(b.subarray(16, 48) as any).address, verifier: sdk.AccountAddress.fromBuffer(b.subarray(48, 80) as any).address, paused: b[80] === 1, nextTaskId: b.readBigUInt64LE(81).toString() };
+}
+
+/** view_task / view_config read at the last FINALIZED block (verifier B). `block` is the hash of the block the answer comes from. */
+export async function viewTaskFinal(id: string | bigint): Promise<PolicyRead<PolicyTask> & { block?: string }> {
+  try { const r = await dryRun('view_task', policyParams.taskId(id), undefined, true); return r.ok ? { ok: true, value: parsePolicyTask(r.value!), block: r.block } : { ok: false, reject: r.reject, block: r.block }; } catch (e) { return { ok: false, reject: null, error: new ChainError(e).message }; }
+}
+export async function viewConfigFinal(): Promise<{ verifier: string; paused: boolean; block?: string }> {
+  const r = await dryRun('view_config', Buffer.alloc(0), undefined, true);
+  if (!r.ok) throw new Error('view_config rejected: ' + r.reject);
+  const b = r.value!;
+  return { verifier: sdk.AccountAddress.fromBuffer(b.subarray(48, 80) as any).address, paused: b[80] === 1, block: r.block };
 }
 
 // ---- transactions ----
@@ -257,12 +271,13 @@ export const attestMemo = (attestTx: string) => `HND1A:${attestTx.toLowerCase()}
 export const parseAttestMemo = (memo: string | null | undefined): string | null => { const m = /^HND1A:([0-9a-f]{64})$/.exec(memo ?? ''); return m ? m[1] : null; };
 
 /** Reads the attest tx a memo points at and checks it is a successful attest_release/refund for this policy task, sent by the policy verifier. */
-export async function verifyAttestTx(attestTx: string, o: { kind: 'release' | 'refund'; policyTaskId: string; verifier?: string; read?: (h: string) => Promise<PolicyTx> }): Promise<{ ok: boolean; reason?: string }> {
+export async function verifyAttestTx(attestTx: string, o: { kind: 'release' | 'refund'; policyTaskId: string; verifier?: string; /** the policy instance the task lives on: an attest sent to another instance is refused */ contract?: string; read?: (h: string) => Promise<PolicyTx> }): Promise<{ ok: boolean; reason?: string }> {
   try {
     const tx = await (o.read ?? readPolicyTx)(attestTx);
     if (!tx.ok) return { ok: false, reason: `attest tx did not succeed on chain${tx.reject ? ' (' + tx.reject + ')' : ''}` };
     if (tx.method !== (o.kind === 'release' ? 'attest_release' : 'attest_refund')) return { ok: false, reason: `attest tx called ${tx.method}` };
     if (!tx.paramHex || Buffer.from(tx.paramHex, 'hex').readBigUInt64LE(0).toString() !== String(o.policyTaskId)) return { ok: false, reason: 'attest tx is for another policy task' };
+    if (o.contract && tx.contract !== o.contract) return { ok: false, reason: `attest tx was not sent to the task's policy contract ${o.contract}` };
     if (o.verifier && tx.sender !== o.verifier) return { ok: false, reason: 'attest tx was not sent by the policy verifier account' };
     return { ok: true };
   } catch (e) { return { ok: false, reason: 'could not read the attest tx: ' + new ChainError(e).message }; }

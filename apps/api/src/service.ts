@@ -576,7 +576,7 @@ export class Hands {
     const params = JSON.parse(a.paramsJson) as TransferParams;
     const vs = await this.verifier.cosignTransfer({
       taskId: t.id, kind, params, digest: a.digest, partySignature: partySig, ...(extraSignatures ? { extraSignatures } : {}),
-      ...(this.policy && t.policyTaskId && t.attestTx ? { policyAttest: { policyTaskId: t.policyTaskId, attestTx: t.attestTx } } : {}),
+      ...(this.policy && t.policyTaskId && t.attestTx ? { policyAttest: { policyTaskId: t.policyTaskId, attestTx: t.attestTx }, ...(this.inst(t) ? { policyInstance: this.inst(t)! } : {}) } : {}),
       facts: { reason, recipient: kind === 'release' ? t.workerAccount! : t.agentAccount, amountMicro: t.wageMicro, deadline: t.deadline, autoReleaseGraceHours: this.cfg.autoReleaseGraceHours, proofCiphertextSha256: t.proofCiphertextSha256, proofPlaintextSha256: t.proofPlaintextSha256 },
     });
     return [fixedSigner(KEY_INDEX.verifierA, vs.verifierA, a.digest), fixedSigner(KEY_INDEX.verifierB, vs.verifierB, a.digest)];
