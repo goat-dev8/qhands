@@ -59,7 +59,8 @@ export default function Judges() {
   ];
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p></div>
+      <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p>
+        <Link to="/attack" className="mt-3 inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 text-[15px] font-semibold hover:border-signal"><span aria-hidden className="size-2 rounded-full bg-signal" /><span className="num">34/34</span> attacks refused, the wage never moved <span className="text-muted">· rerun all 34 live on /attack →</span></Link></div>
       <RealRuns />
       <WalletRun />
       <OwnerProofCard token="1716" />

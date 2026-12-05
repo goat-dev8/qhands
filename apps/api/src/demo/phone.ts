@@ -8,6 +8,7 @@ import type { DemoService } from './demo.js';
 import { checkPhotoContent, knownSamples, tesseractOcr, type Ocr } from '../photoContent.js';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
 
 /**
  * Phone session: one link for a person on a phone. The phone shares its location once (consent); the hirer agent's driver reads it, posts a
@@ -151,6 +152,13 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService, opts?:
   let samples: ReturnType<typeof knownSamples> | null = null;
   const root = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
   const sampleHashes = () => (samples ??= knownSamples([resolve(root, 'fixtures/proof-photo.png'), resolve(root, 'apps/web/public/demo/proof-photo.png')]));
+  // warm-up: loads the OCR model (first recognition downloads and compiles it) so the first real photo check does not wait; reads one project sample, returns the time taken
+  app.get('/ocr/warm', async c => {
+    const t0 = Date.now(); const file = resolve(root, 'fixtures/proof-photo.png');
+    if (!existsSync(file)) return c.json({ ok: false, reason: 'sample missing' }, 503);
+    try { const text = await ocrFn(readFileSync(file)); return c.json({ ok: true, ms: Date.now() - t0, chars: text.length }); }
+    catch (e) { return c.json({ ok: false, ms: Date.now() - t0, reason: (e as Error).message.slice(0, 160) }, 503); }
+  });
   // 1722 photo check: the driver (agent side) decrypts the photo, shows it here briefly, 1716 pays 1722 over x402, the photo is deleted
   app.post('/phone/sessions/:sid/photo-check', async c => {
     const r = authed(c.req.param('sid'), c.req.header('x-session-secret')); if (!r.task_id) throw new HandsError('no_task', 409, 'No task yet.');

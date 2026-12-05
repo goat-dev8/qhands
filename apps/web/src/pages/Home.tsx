@@ -91,13 +91,14 @@ export default function Home() {
   const h1 = <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
     className="display text-[48px] sm:text-[76px] lg:text-[clamp(64px,5.8vw,100px)]">Give any AI agent <span className="text-signal">hands.</span></motion.h1>;
   const sub = <p className="max-w-[36ch] text-[19px] font-semibold leading-snug text-muted sm:text-[21px]">You see who's behind the agent. Your wage is locked before you leave.</p>;
+  const refused = <Link to="/attack" className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 text-[14.5px] font-semibold text-ink hover:border-signal"><span aria-hidden className="size-2 rounded-full bg-signal" /><span className="num">34/34</span> attacks refused, the wage never moved <span className="text-muted">· run them yourself →</span></Link>;
   const more = <Link to="/judges" className="text-[15px] font-semibold text-muted underline decoration-signal underline-offset-4 hover:text-ink">Who can move the wage: the full statement →</Link>;
   return (
     <div className={gut}>
       <section aria-label="QHands" className="grid items-center gap-x-10 gap-y-6 pb-14 pt-2 lg:min-h-[calc(100dvh-76px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pb-8">
         <div className="contents lg:flex lg:flex-col lg:items-start lg:gap-7">
           {h1}
-          <div className="order-3 flex flex-col items-start gap-5 lg:order-none lg:gap-7">{sub}{CTAS}{more}</div>
+          <div className="order-3 flex flex-col items-start gap-5 lg:order-none lg:gap-7">{sub}{CTAS}{refused}{more}</div>
         </div>
         <HeroQuorum className="order-2 mx-auto w-full max-w-[min(820px,calc((100dvh-250px)*0.97))] max-lg:max-w-[640px] lg:order-none" />
       </section>
