@@ -122,7 +122,7 @@ Workers see open tasks on a map within 25 km, the test wage on offer, and that t
 
 <img src="docs/readme/break-it-1440.png" alt="Try to break it: 17 of 17 live checks behaved as expected, every single key and every pair refused, 0 times the wage moved">
 
-[`/attack`](https://qhands.vercel.app/attack) asks the Concordium node itself whether each single key or pair of keys can move a wage. Each is a dry run against the node: no funds move. The page now runs 19 live checks, two of them custody v2 node refusals, and all behaved as expected with the wage moving 0 times (the screenshot above is an earlier run of 17). Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run.
+[`/attack`](https://qhands.vercel.app/attack) asks the Concordium node itself whether each single key or pair of keys can move a wage. Each is a dry run against the node: no funds move. The page now shows the custody v2 grid first (five keys, needs four: every single key and every pair, as live node checks) and the older v1 grid below it, 34 live checks in all, and all behaved as expected with the wage moving 0 times (the screenshot above is an earlier run of 17). Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run.
 
 ### 6 · 60 seconds for judges
 

@@ -1,14 +1,16 @@
 import type { AttackCase } from '../lib/types';
 import type { RunState } from './AttackList';
 
-const ROLES = [['agent', 'Agent', 'key 0'], ['worker', 'Worker', 'key 1'], ['verifierA', 'Verifier A', 'key 2'], ['verifierB', 'Verifier B', 'key 3']] as const;
+const ROLES_V1 = [['agent', 'Agent', 'key 0'], ['worker', 'Worker', 'key 1'], ['verifierA', 'Verifier A', 'key 2'], ['verifierB', 'Verifier B', 'key 3']] as const;
+const ROLES_V2 = [...ROLES_V1, ['workerB', 'Worker B', 'key 4']] as const;
 
 /** Every single key (diagonal) and every pair (upper triangle) as one grid. A refused try is struck through; anything that moved the wage would light up red. */
-export function KeyGrid({ cases, states, run }: { cases: AttackCase[]; states: Record<string, RunState>; run: (id: string) => void }) {
+export function KeyGrid({ cases, states, run, version = 1 }: { cases: AttackCase[]; states: Record<string, RunState>; run: (id: string) => void; version?: 1 | 2 }) {
+  const ROLES = version === 2 ? ROLES_V2 : ROLES_V1; const prefix = version === 2 ? 'v2-' : '';
   const ids = new Set(cases.map(c => c.id));
   const cell = (i: number, j: number) => {
     if (j < i) return <div key={`${i}${j}`} aria-hidden />;
-    const id = i === j ? `single-${ROLES[i][0]}` : `pair-${ROLES[i][0]}-${ROLES[j][0]}`;
+    const id = i === j ? `${prefix}single-${ROLES[i][0]}` : `${prefix}pair-${ROLES[i][0]}-${ROLES[j][0]}`;
     if (!ids.has(id)) return <div key={id} aria-hidden className="rounded-xl border border-dashed border-line" />;
     const st = states[id] ?? { status: 'idle' };
     const done = st.status === 'done' ? st.result : null;
@@ -25,11 +27,11 @@ export function KeyGrid({ cases, states, run }: { cases: AttackCase[]; states: R
   };
   return (
     <div>
-      <div className="grid grid-cols-[minmax(64px,auto)_repeat(4,minmax(0,1fr))] gap-1.5 sm:gap-2">
+      <div className={`grid ${version === 2 ? 'grid-cols-[minmax(64px,auto)_repeat(5,minmax(0,1fr))]' : 'grid-cols-[minmax(64px,auto)_repeat(4,minmax(0,1fr))]'} gap-1.5 sm:gap-2`}>
         <div />{ROLES.map(([, n, k]) => <div key={n} className="pb-1 text-center text-[12.5px] leading-tight text-muted"><span className="block font-semibold text-ink">{n}</span>{k}</div>)}
         {ROLES.map(([, n, k], i) => [<div key={`l${i}`} className="flex flex-col justify-center pr-1 text-[12.5px] leading-tight text-muted"><span className="font-semibold text-ink">{n}</span>{k}</div>, ...ROLES.map((_, j) => cell(i, j))])}
       </div>
-      <p className="mt-3 text-[13.5px] text-muted">Diagonal: one key alone. Above it: every pair. Tap a cell to ask the node.</p>
+      <p className="mt-3 text-[13.5px] text-muted">Diagonal: one key alone. Above it: every pair. Tap a cell to ask the node.{version === 2 ? ' Four signatures are needed, so any set of three or fewer is short.' : ''}</p>
     </div>
   );
 }

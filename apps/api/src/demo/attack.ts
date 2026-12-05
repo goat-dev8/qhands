@@ -11,13 +11,19 @@ export interface SpendAttempt { outcome: 'rejected_by_node' | 'ACCEPTED' | 'loca
 /** Node dry-run: build a transfer out of the attack escrow, sign it with exactly these keys, offer it to the node. A valid set would move 0.01 of a token the account does not hold. */
 export interface AttackChainPort { escrowAddress(): Promise<string>; attemptSpend(roles: EscrowRole[], claimedSignatures?: number): Promise<SpendAttempt>; v2?: AttackChainPortV2 }
 /** Custody v2 node dry-runs on a 5-key, threshold-4 attack escrow. */
-export interface AttackChainPortV2 { escrowAddress(): Promise<string>; available?(): Promise<boolean>; teamRelease(claimedSignatures?: number): Promise<SpendAttempt>; redirectedRefund(): Promise<SpendAttempt & { viaService?: SpendAttempt }> }
+export type EscrowRoleV2 = EscrowRole | 'workerB';
+export const ROLES_V2: EscrowRoleV2[] = ['agent', 'worker', 'verifierA', 'verifierB', 'workerB'];
+export interface AttackChainPortV2 { escrowAddress(): Promise<string>; available?(): Promise<boolean>; /** a dry run signed by exactly these keys (key indexes 0 to 4); a header may claim more signatures than it carries */ spend?(roles: EscrowRoleV2[], claimedSignatures?: number): Promise<SpendAttempt>; teamRelease(claimedSignatures?: number): Promise<SpendAttempt>; redirectedRefund(): Promise<SpendAttempt & { viaService?: SpendAttempt }> }
 
-const ROLE_NAME: Record<EscrowRole, string> = { agent: 'Agent', worker: 'Worker', verifierA: 'Verifier A', verifierB: 'Verifier B' };
-export interface AttackCase { id: string; group: string; title: string; expect: string; kind: 'live check' | 'recorded tx'; roles?: EscrowRole[]; note?: string; evidenceProbe?: string }
+const ROLE_NAME: Record<EscrowRoleV2, string> = { agent: 'Agent', worker: 'Worker', verifierA: 'Verifier A', verifierB: 'Verifier B', workerB: 'Worker B' };
+export interface AttackCase { id: string; group: string; title: string; expect: string; kind: 'live check' | 'recorded tx'; roles?: EscrowRole[]; rolesV2?: EscrowRoleV2[]; note?: string; evidenceProbe?: string }
 
 const pairs = ROLES.flatMap((a, i) => ROLES.slice(i + 1).map(b => [a, b] as [EscrowRole, EscrowRole]));
+const pairsV2 = ROLES_V2.flatMap((a, i) => ROLES_V2.slice(i + 1).map(b => [a, b] as [EscrowRoleV2, EscrowRoleV2]));
 export const ATTACK_CASES: AttackCase[] = [
+  // custody v2 first: new tasks use the 5-key escrow with credential threshold 4
+  ...ROLES_V2.map(r => ({ id: `v2-single-${r}`, group: 'One key alone (custody v2 escrow: 5 keys, threshold 4)', title: `${ROLE_NAME[r]} key alone`, expect: 'Rejected by the node', kind: 'live check' as const, rolesV2: [r] })),
+  ...pairsV2.map(([a, b]) => ({ id: `v2-pair-${a}-${b}`, group: 'Any two keys (custody v2 escrow: 5 keys, threshold 4)', title: `${ROLE_NAME[a]} + ${ROLE_NAME[b]}`, expect: 'Rejected by the node', kind: 'live check' as const, rolesV2: [a, b] })),
   ...ROLES.map(r => ({ id: `single-${r}`, group: 'One key alone (custody v1 escrow: 4 keys, threshold 3)', title: `${ROLE_NAME[r]} key alone`, expect: 'Rejected by the node', kind: 'live check' as const, roles: [r], evidenceProbe: 'E2' })),
   ...pairs.map(([a, b]) => ({ id: `pair-${a}-${b}`, group: 'Any two keys (custody v1 escrow: 4 keys, threshold 3)', title: `${ROLE_NAME[a]} + ${ROLE_NAME[b]}`, expect: 'Rejected by the node', kind: 'live check' as const, roles: [a, b], evidenceProbe: 'E3' })),
   { id: 'agent-worker-no-verifier', group: 'The hole we closed (custody v1 escrow)', title: 'Agent + worker collude, no verifier', expect: 'Rejected by the node (in the earlier 2-of-3 design this moved funds)', kind: 'live check', roles: ['agent', 'worker'], evidenceProbe: 'E4' },
@@ -72,6 +78,20 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
       pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome,
       verdictText: clean(honest.message), checks, simulated: true, movedFunds: accepted, source: `node dry-run on attack escrow ${await d.chain.escrowAddress()}`,
     });
+  }
+
+  if (c.rolesV2) {
+    const v2 = d.chain?.v2;
+    if (!v2?.spend) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v2 node dry-run port wired.', simulated: true, movedFunds: false, source: 'node dry-run' });
+    if (v2.available && !(await v2.available())) return done({ pass: false, verdict: 'unavailable', verdictText: 'The custody v2 attack escrow is not provisioned on this API host yet. Not a pass.', simulated: true, movedFunds: false, source: 'node dry-run' });
+    const honest = await v2.spend(c.rolesV2), claim4 = await v2.spend(c.rolesV2, 4);
+    const label = c.rolesV2.map(r => ROLE_NAME[r]).join(' + ');
+    const checks = [
+      { label: `${label}, honest header (${c.rolesV2.length} signature${c.rolesV2.length > 1 ? 's' : ''})`, verdictText: clean(honest.message), pass: honest.outcome === 'rejected_by_node' },
+      { label: `${label}, header claims 4 signatures`, verdictText: clean(claim4.message), pass: claim4.outcome !== 'ACCEPTED' },
+    ];
+    const accepted = honest.outcome === 'ACCEPTED' || claim4.outcome === 'ACCEPTED';
+    return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome, verdictText: clean(honest.message), checks, simulated: true, movedFunds: accepted, source: `node dry-run on custody v2 attack escrow ${await v2.escrowAddress()} (5 keys, threshold 4, holds nothing)` });
   }
 
   if (c.id === 'v2-team-keys-release' || c.id === 'v2-redirected-refund') {

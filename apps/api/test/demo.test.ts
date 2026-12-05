@@ -32,6 +32,7 @@ function rig(over: { limit?: number } = {}) {
     attemptSpend: async (roles: EscrowRole[], claimed?: number) => (roles.length >= 3 ? { outcome: 'ACCEPTED', message: 'accepted' } : { outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (${roles.join('+')}, header ${claimed ?? roles.length})` }),
     v2: {
       escrowAddress: async () => ADDR.escrows[1] ?? ADDR.escrows[0],
+      spend: async (roles: string[], claimed?: number) => ({ outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (${roles.length} of 5 keys, header ${claimed ?? roles.length})` }),
       teamRelease: async (claimed?: number) => ({ outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (3 of 5 keys, header ${claimed ?? 3})` }),
       redirectedRefund: async () => ({ outcome: 'rejected_by_node', message: 'node_rejected INVALID_ARGUMENT: Verification failed (key 1 signature)', viaService: { outcome: 'local_error', message: 'digest mismatch for key 1: the remote signature belongs to a different transaction' } }),
     },
@@ -100,6 +101,13 @@ describe('POST /demo/attack/:case', () => {
       expect(r.json.pass, c.id).toBe(true); expect(r.json.movedFunds).toBe(false); expect(r.json.verdictText).toMatch(/Verification failed/); expect(r.json.checks).toHaveLength(2);
     }
     expect((await call(app, 'POST', '/demo/attack/pair-agent-worker')).json.evidence).toMatchObject({ probe: 'E3', checks: '2/2' });
+  });
+  it('custody v2 grid: every single key and every pair of the 5 keys is a live node check, listed before the v1 cases', async () => {
+    const { app } = rig();
+    const v2 = ATTACK_CASES.filter(c => c.rolesV2);
+    expect(v2).toHaveLength(15); expect(ATTACK_CASES.findIndex(c => c.rolesV2)).toBeLessThan(ATTACK_CASES.findIndex(c => c.roles));
+    expect(v2.every(c => /custody v2 escrow: 5 keys, threshold 4/.test(c.group))).toBe(true);
+    for (const c of v2) { const r = await call(app, 'POST', `/demo/attack/${c.id}`); expect(r.json.pass, c.id).toBe(true); expect(r.json.movedFunds).toBe(false); expect(r.json.source).toMatch(/custody v2 attack escrow/); expect(r.json.checks).toHaveLength(2); }
   });
   it('custody v2 attacks: team keys alone and a redirected pre-signed refund are refused; v1 cases are labelled v1', async () => {
     const { app } = rig();

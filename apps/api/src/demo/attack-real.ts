@@ -99,6 +99,13 @@ export function createRealAttackPortV2(o: { dataDir?: string; recipient: string;
     ensure,
     escrowAddress: async () => (await ensure()).address,
     available: async () => { try { await ensure(); return true; } catch (e) { if (e instanceof AttackUnavailable) { creating = undefined; return false; } throw e; } },
+    spend: (roles: ('agent' | 'worker' | 'verifierA' | 'verifierB' | 'workerB')[], claimed?: number) => one(async () => {
+      const s = await ensure();
+      try {
+        const p = await prepareTransfer({ sender: s.address, recipient: REDIRECT_TARGET, micro: 10_000n, numSignatures: claimed ?? roles.length });
+        return await send(p, roles.map(r => k(s, r)));
+      } catch (err) { return { outcome: 'local_error' as const, message: safeErr(err) }; }
+    }),
     teamRelease: (claimed?: number) => one(async () => {
       const s = await ensure();
       try {
