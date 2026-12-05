@@ -368,7 +368,7 @@ export class Hands {
         try { const { call } = JSON.parse(fresh.paramsJson) as { call: PolicyCallParams }; walletTx = await this.policy.sponsorForWallet(call); } catch { /* the signature path still works */ }
       }
       const needsB = role === 'worker' && isV2(t) && (fresh.kind === 'escrow_deploy' || fresh.kind === 'release');
-      out.push({ actionId: fresh.id, kind: fresh.kind, role, digest: fresh.digest, params: JSON.parse(fresh.paramsJson), rolesNeeded: fresh.rolesNeeded, signed: Object.keys(fresh.sigs), ...(walletTx ? { walletTx } : {}), ...(needsB ? { signatureB: 'required: also sign this digest with your second key (workerB)' } : {}), ...(fresh.kind === 'refund_presign' ? { note: 'Custody v2: pre-sign the only refund the escrow can make without you: the whole wage back to the hirer, escrow nonce 1. Check sender, recipient, amount, nonce and memo before signing.' } : {}) });
+      out.push({ actionId: fresh.id, kind: fresh.kind, role, digest: fresh.digest, params: JSON.parse(fresh.paramsJson), rolesNeeded: fresh.rolesNeeded, signed: Object.keys(fresh.sigs), ...(walletTx ? { walletTx } : {}), ...(needsB ? { signatureB: 'required: also sign this digest with your second key (workerB)' } : {}), ...(fresh.kind === 'refund_presign' ? { note: 'Custody v2: pre-sign the refund the escrow can make without you: the whole wage back to the hirer, escrow nonce 1. Check sender, recipient, amount, nonce and memo before signing.' } : {}) });
     }
     return out;
   }

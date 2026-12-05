@@ -52,7 +52,7 @@ export default function BusinessProof() {
     <div className="mx-auto max-w-2xl space-y-5">
       <PageHead title={<>Prove the business behind agent #{num}</>} lead={<>The owner account of an agent names one business account in its own wallet. That business account shows the legal name of its business identity with Concordium Verify &amp; Access. The QHands verifier checks it with the node, anchors it, and binds it to this agent.</>} />
       <Card>
-        <p className="text-sm"><strong>Testnet note.</strong> On testnet, business identities come from <em>Test IDP (Business)</em>, an identity provider that issues simulated business identities (Global FinReg Testnet is the other business provider). A legal name from Test IDP (Business) is test data typed when the identity was created; it is not checked against a company register.</p>
+        <p className="text-sm"><strong>Testnet note.</strong> On testnet, Concordium provides Test IDP (Business) for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg (identity provider index 3). A legal name from Test IDP (Business) is test data typed when the identity was created; it is not checked against a company register.</p>
       </Card>
       <Card>
         <h2 className="headline text-[21px]">1. The owner designates the business account</h2>

@@ -4,7 +4,7 @@ const errors: string[] = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('console', m => { if (m.type() === 'error' && !/tile\.openstreetmap|Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e))); });
 test.afterEach(() => { expect(errors).toEqual([]); });
 
-const R14 = 'The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage.';
+const R14 = 'The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage.';
 
 test('hosted /: tagline, three cards, exact money wording, no PQ in the hero', async ({ page }) => {
   await page.goto('/');

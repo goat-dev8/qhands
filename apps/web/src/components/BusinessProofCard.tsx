@@ -28,7 +28,7 @@ export function BusinessProofBlock({ token, compact }: { token: string; compact?
       {p && (
         <div className="mt-1 space-y-1 text-sm">
           <p><Tag kind={p.expired ? 'fail' : 'pass'}>{p.expired ? 'expired' : 'legal name proven'}</Tag> <strong>{p.legalName}</strong>{p.legalCountry ? <> ({p.legalCountry})</> : null}: business account <span className="hash">{short(p.businessAccount, 8, 6)}</span>, designated by the owner account <span className="hash">{short(p.owner, 8, 6)}</span> in its own wallet.</p>
-          {p.simulatedIdentity && <p className="text-xs"><Tag kind="neutral">testnet · simulated business identity</Tag> Issued by Test IDP (Business), a testnet identity provider for simulated business identities: the legal name is test data, not checked against a company register.</p>}
+          {p.simulatedIdentity && <p className="text-xs"><Tag kind="neutral">testnet · simulated business identity</Tag> Issued by Test IDP (Business). On testnet, Concordium provides Test IDP (Business) for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg (identity provider index 3). The legal name is test data, not checked against a company register.</p>}
           {!compact && <p className="text-muted">{p.what}</p>}
           {!compact && <p className="text-xs text-muted">Issuer: {p.issuer}</p>}
           <p>Request <TxLink hash={p.vraTx.hash} label="VRA" /> · audit <TxLink hash={p.vaaTx.hash} label="VAA" />{p.bindingTx && <> · binding to token {q.data?.token} <TxLink hash={p.bindingTx.hash} label="QHB1 binding" /></>}</p>

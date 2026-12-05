@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://qhands.vercel.app"><img src="docs/readme/banner.svg" alt="QHands: accountable hands for AI agents. An agent hires a verified human; the wage waits behind keys until the contract decides." width="100%"></a>
+  <a href="https://qhands.vercel.app"><img src="docs/readme/banner.svg" alt="QHands: accountable hands for AI agents. An agent hires a verified human; the wage waits behind keys until the contract records its decision." width="100%"></a>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-EDE6D6?style=for-the-badge&labelColor=11100D"></a>
 </p>
 
-<h3 align="center">An AI agent hires a verified human nearby through MCP.<br>The wage is locked on Concordium before they leave, and only moves after the contract decides.</h3>
+<h3 align="center">An AI agent hires a verified human nearby through MCP.<br>The wage is locked on Concordium before they leave, and moves only after the contract records its decision and the verifiers sign.</h3>
 
 <p align="center">
   <a href="https://qhands.vercel.app/try"><b>Quick demo, no wallet</b></a> &nbsp;·&nbsp;
@@ -29,7 +29,7 @@
 </p>
 
 > [!IMPORTANT]
-> **The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.**
+> **The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed).**
 >
 > Concordium **testnet** only, with the **EUDemo** test token. No mainnet, no real funds, and no contract ever holds funds.
 
@@ -123,7 +123,7 @@ Workers see open tasks on a map within 25 km, the test wage on offer, and that t
 
 <img src="docs/readme/break-it-1440.png" alt="Try to break it: 17 of 17 live checks behaved as expected, every single key and every pair refused, 0 times the wage moved">
 
-[`/attack`](https://qhands.vercel.app/attack) asks the Concordium node itself whether each single key or pair of keys can move a wage. Each is a dry run against the node: no funds move. The page now shows the custody v2 grid first (five keys, needs four: every single key and every pair, as live node checks) and the older v1 grid below it, 34 live checks in all, and all behaved as expected with the wage moving 0 times (the screenshot above is an earlier run of 17). Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run.
+[`/attack`](https://qhands.vercel.app/attack) runs 34 live checks in two groups, shown separately with counts. **28 network checks** submit a signed transaction to the Concordium node: every single key and every pair of the custody v2 escrow (15) and of the older custody v1 escrow (10), the team-alone release and the redirected refund (2), and agent + worker with no verifier (1). The node refuses each one before broadcast; no funds move. **6 local checks** run code in the API without a transaction: three refusals of a proof before any chain call (wrong nonce, out of radius, stale capture), the rejected unregistered agent token (a registry read only), the worker-wallet payee check (a registry read plus the card fetch), and the tampered-receipt signature check. "Run all now" runs the checks one at a time with a timestamp on each result; the stored newest results are labelled with their time. Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run. The screenshot above is an earlier run of 17 checks.
 
 ### 6 · 60 seconds for judges
 
@@ -192,7 +192,7 @@ Task **T-35c9f4f4d8**, 5 December 2026, custody v2 (5 keys, threshold 4). The wo
 | 3 | Escrow account created, 1.0 EUDemo wage locked | deploy [617018db…d81b](https://ccdexplorer.io/testnet/transaction/617018db6eea7719631a694efc5a958ad1d6e7ae7dc5af039c31ebf5101fd81b) · fund [27091d9b…d1e6](https://ccdexplorer.io/testnet/transaction/27091d9b9f7548603da1f70229f5683afaeaec954a5577b66d12efce722bd1e6) |
 | 4 | 1716 pays 1722 0.1 EUDemo over x402 for the photo check (hash matched, four binding checks passed) | x402 [46d97e8a…02e2](https://ccdexplorer.io/testnet/transaction/46d97e8abb33a7600c27bde233f090d93800ac8606e8096614b6be04f9d402e2) |
 | 5 | The worker's wallet submits the sealed proof (hashes only) | `submit_proof` [598e22b9…ec7c](https://ccdexplorer.io/testnet/transaction/598e22b977404ffa925cc751202f8fa000b8be61f0304232e770c383d5f1ec7c) |
-| 6 | The contract decides, and the verifier attests | `attest_release` [13876f36…f68b](https://ccdexplorer.io/testnet/transaction/13876f3633695088c54906e6e7447c6a201a0672978709b40c6e636fe928f68b) |
+| 6 | The contract records the decision, and the verifier attests | `attest_release` [13876f36…f68b](https://ccdexplorer.io/testnet/transaction/13876f3633695088c54906e6e7447c6a201a0672978709b40c6e636fe928f68b) |
 | 7 | 1.0 EUDemo released to a worker holding 0 CCD, signed by keys 1, 2, 3, 4 | release [baaad5be…6310](https://ccdexplorer.io/testnet/transaction/baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310) |
 | 8 | The receipt hash is anchored | anchor [e8e33d88…ae16](https://ccdexplorer.io/testnet/transaction/e8e33d8891d2f8a6293a2455ba1dbdd328dd6fe1c48c83e214183cc44089ae16) |
 
@@ -218,7 +218,7 @@ Task **T-2fd68914ac**, 4–5 December 2026, before custody v2 went live (4 keys,
 | 4 | 1.0 EUDemo wage locked | fund [5e41f42c…95c0](https://ccdexplorer.io/testnet/transaction/5e41f42cb4251c85c2ae3d55c143c4a66373f84b17d1122bc715d89a3bab95c0) |
 | 5 | 1716 pays 1722 0.1 EUDemo over x402 for the photo-hash check (it matched) | x402 [79c30c3d…0f2b](https://ccdexplorer.io/testnet/transaction/79c30c3dd93dbcb037986fde63bb07155d62b62fd5e88f968a6d24ac2e0a0f2b) |
 | 6 | The worker submits the sealed proof (hashes only) | `submit_proof` [c5845cf5…4aed](https://ccdexplorer.io/testnet/transaction/c5845cf5641e7603ce77ed617ee91ae3490322f386a2eb482d4e6aa9c3dc4aed) |
-| 7 | The contract decides, and the verifier attests | `attest_release` [f7e3210a…b9e9](https://ccdexplorer.io/testnet/transaction/f7e3210a6dee4d9c522b30a4d1e2fd364ca1b296dc5c2d598d5b8564d55db9e9) |
+| 7 | The contract records the decision, and the verifier attests | `attest_release` [f7e3210a…b9e9](https://ccdexplorer.io/testnet/transaction/f7e3210a6dee4d9c522b30a4d1e2fd364ca1b296dc5c2d598d5b8564d55db9e9) |
 | 8 | 1.0 EUDemo released to a worker holding 0 CCD, fee sponsored | release [25289caf…8da8](https://ccdexplorer.io/testnet/transaction/25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8) |
 | 9 | The receipt hash is anchored | anchor [a487bca5…34b4](https://ccdexplorer.io/testnet/transaction/a487bca5e77ffeaf08173d87f157bad24879882e77e451f5b85d816d900234b4) |
 
@@ -246,7 +246,6 @@ The earlier run's full record, including two incidents fixed during the run, is 
 | **Verify & Access V1 worker** · T-6b49fdfa8c | Wallet proof (18+, residence), `record_worker`, wallet-signed sponsored accept | [VRA](https://ccdexplorer.io/testnet/transaction/543bc1c7fad6554c6324b9d015f79566402ea685e0660c29c4108b8489f5cb0b) · [audit](https://ccdexplorer.io/testnet/transaction/c866dd33db92e66cca8dc5fdac5d1c58b28764974a35b7585f36ff53bc1010f7) · [record_worker](https://ccdexplorer.io/testnet/transaction/48fa93d5655a6a4c36c1fac877ed46495a9ca13aa7cb43b4ba3a2e8e3640f07e) · [accept](https://ccdexplorer.io/testnet/transaction/bbedea410696c5ce15972b70531d4ec650f75ca52bf88ee6884caec0b565d57d) · [funded](https://ccdexplorer.io/testnet/transaction/f637c33cef10990431e8af0f60b1e5868944535246b1d63dc169c7d1f89df162) |
 | **Custody v2 probes** · C1–C9 | 5 keys, need 4; the team's 3 keys are refused; pre-signed refund; 4-key release | [C1](https://ccdexplorer.io/testnet/transaction/61b51d6399d80e210f1eb64cb6211d19f004607a1f7d0f5853014b8112270b83) · [C2](https://ccdexplorer.io/testnet/transaction/2ef39a5c575debba15781c3220f9fe6a8f0ed51827e22b68d743fba75183befe) · [C7 refund 30c6ed74…a352](https://ccdexplorer.io/testnet/transaction/30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352) · [C8 release c55d464a…7b55](https://ccdexplorer.io/testnet/transaction/c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55) |
 | **Agent pays agent** · 1716 ⇄ 1722 | Hosted MCP `hire_agent`, x402 on the hosted API, both directions, owner consent | [hire_agent](https://ccdexplorer.io/testnet/transaction/7bb659f0a5bbdacb4a102df215ed28543da7276112c1ef1a28c31399f0a72cfd) · [1722 pays 1716](https://ccdexplorer.io/testnet/transaction/0deb010609e38c68bc22d4137289b0078cb5d12219f440a406d553020cb31b87) · [x402](https://ccdexplorer.io/testnet/transaction/bafd0af22a06c7ff103b84dd4cf88d5a05305884cd3fd05bba321e87c34f09c2) · [consent](https://ccdexplorer.io/testnet/transaction/264b335c963c768eb62d8766c01d96b27e86393919f19444b1f95da5040e3993) |
-| **QHands as a buyer** · token 1476 | QHands agent 1716 bought a paid check from a separately operated registry agent (token 1476, run by another team) over x402 · 0.01 CCD, fee sponsored by the seller | [settlement](https://ccdexplorer.io/testnet/transaction/837c6e49a17ceedfa576ac83330638cfb547361bd79e8c688f8160a16fa641d4) · [record](docs/OUTSIDE_AGENT_PURCHASE.md) |
 | **Quick demo** · `/demo/run` | The whole loop on TEAM DEMO accounts, any time, from the web page | listed per run on [/try](https://qhands.vercel.app/try) |
 
 Probes E1–E14 (escrow refusals, the integrated loop and the contract's own refusals) are listed with every hash under [What is proven](#what-is-proven).
@@ -265,7 +264,7 @@ On production, task `T-6b49fdfa8c`, a worker proved 18+ and country of residence
 | Wallet-signed sponsored `accept` (worker account holds 0 CCD) | [bbedea41...](https://ccdexplorer.io/testnet/transaction/bbedea410696c5ce15972b70531d4ec650f75ca52bf88ee6884caec0b565d57d) |
 | Escrow funded | [f637c33c...](https://ccdexplorer.io/testnet/transaction/f637c33cef10990431e8af0f60b1e5868944535246b1d63dc169c7d1f89df162) |
 
-Worker `39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3`. **Honest limits:** this is a TEAM DEMO account made from the team's own test identity, not an outside user, and the live-camera proof step was not done on this task, so no wage was paid out. On testnet the agent key and both verifier keys are held by the team; the contract decides on chain and the verifier co-signs only after that decision, but nothing here is protocol-enforced until Protocol-Level Locks.
+Worker `39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3`. **Honest limits:** this is a TEAM DEMO account made from the team's own test identity, not an outside user, and the live-camera proof step was not done on this task, so no wage was paid out. On testnet the agent key and both verifier keys are held by the team; the contract records the decision on chain and each verifier signs only after reading it, but nothing here is protocol-enforced until Protocol-Level Locks.
 
 <img src="docs/readme/wallet-verified.png" alt="The worker page after the wallet proof: Verified V1 record until 2027-03-04, residence US" width="80%">
 </details>
@@ -280,7 +279,7 @@ The owner account of agent 1716 (`3a822ptQ…Hx1A`) showed a Verify & Access V1 
 
 #### Business behind the agent owner (real Browser Wallet run, testnet, simulated business identity)
 
-The registry owner of agent 1716 (`3a822ptQ…Hx1A`) signed a designation of a business account (`4o7cu7dR…s8Q8ob`) in its own wallet (no transaction). That business account then showed a Verify & Access V1 presentation revealing the **legal name `QHands`** and legal country `DK` of its business identity. The verifier checked it with the node and anchored it, and a `QHB1` anchor binds owner, business account, legal name and audit to token 1716. **Honesty:** on testnet the identity comes from *Test IDP (Business)*, an identity provider that issues simulated business identities; the legal name is test data, not checked against a company register (Global FinReg Testnet was unavailable).
+The registry owner of agent 1716 (`3a822ptQ…Hx1A`) signed a designation of a business account (`4o7cu7dR…s8Q8ob`) in its own wallet (no transaction). That business account then showed a Verify & Access V1 presentation revealing the **legal name `QHands`** and legal country `DK` of its business identity. The verifier checked it with the node and anchored it, and a `QHB1` anchor binds owner, business account, legal name and audit to token 1716. **Honesty:** On testnet, Concordium provides *Test IDP (Business)* for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg (identity provider index 3). The legal name is test data, not checked against a company register (Global FinReg Testnet was unavailable).
 
 | Step | Transaction |
 | --- | --- |
@@ -321,7 +320,7 @@ Escrow keys `{agent, worker, verifierA, verifierB}`, threshold **3**. Every vali
 </tr>
 </table>
 
-> The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.
+> The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed).
 
 <details>
 <summary><b>Security model, exact wording</b> (v2, v1, service policy, residual risk)</summary>
@@ -332,7 +331,7 @@ New tasks use **custody v2**: the escrow account has five keys `{agent, worker, 
 The earlier (v1) escrow account has four keys `{agent, worker, verifierA, verifierB}` and credential threshold 3, so the chain accepts a spend only if at least 3 of the 4 distinct keys signed it.
 
 - Every valid 3-key subset contains **at least one verifier key** AND **at least one party key** (agent or worker). That is verified by a unit test that enumerates all 15 non-empty subsets (`packages/chain/test/escrow-security.test.ts`) and on testnet by E2 (4 single keys rejected), E3 (6 pairs rejected) and E4 (agent + worker rejected).
-- The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks. Custody v2 (new tasks): a spend needs 4 distinct keys of the 5 and the team holds 3, so the team alone cannot move a locked wage anywhere except back to the hirer before payout. v1 tasks: the team held 3 of the 4 keys at threshold 3, so the operator could move a wage. In both, "the contract decides first" is enforced by our verifier service until Protocol-Level Locks. The recorded transaction E4b shows that agent + worker + one verifier key can also move a wage at protocol level.
+- The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed). Custody v2 (new tasks): a spend needs 4 distinct keys of the 5 and the team holds 3, so the team alone cannot move a locked wage anywhere except back to the hirer before payout. v1 tasks: the team held 3 of the 4 keys at threshold 3, so the operator could move a wage. In both, our verifier service enforces the order (it reads the contract's recorded decision before it signs) until Protocol-Level Locks. The recorded transaction E4b shows that agent + worker + one verifier key can also move a wage at protocol level.
 - "Both verifier keys" is **service policy only**. The chain also accepts agent + worker + one verifier key (E4b is a transaction that proves it). Why it needs the hirer's own key, and the two ways it closes on the protocol: [docs/E4b.md](docs/E4b.md). The verifier process enforces that both of its keys co-sign, and the API will not build a transfer without it.
 
 Residual risk, stated plainly: a verifier plus one party (agent or worker) could collude and move the wage, because that is a valid 3-key subset. The mitigation is the `qhands_policy` contract attest step: the verifier reads `view_task` itself, sends `attest_release` / `attest_refund`, waits for finalized success and only then co-signs. The attest tx hash travels in the PLT memo (`HND1A:<hash>`) and both client sides verify it before signing. `requirePolicyAttest` is ON by default.
@@ -374,7 +373,7 @@ Residual risk, stated plainly: a verifier plus one party (agent or worker) could
 - The EUDemo token is a test token, and everything runs on testnet
 - Worker accounts are TEAM DEMO accounts from the team's own test identity
 - No outside user has verified yet
-- "The contract decides first" is enforced by our verifier until Protocol-Level Locks
+- The order (the contract records its decision first) is enforced by our verifier service until Protocol-Level Locks
 - No mainnet, no HSM, no photo provenance (C2PA)
 
 </td>
@@ -481,7 +480,7 @@ pnpm readme:proven        # regenerates "What is proven"
 
 Everything is on the Concordium TESTNET and on free plans: Render services sleep when idle (the first request after a pause can take about a minute), the web app is a static Vercel deployment that proxies `/api` to the API service, and `/demo/run` is limited to 30 runs a day. State (task book, proof and history keys, rate limits, the credential index) lives in a free Render Postgres, encrypted per file for the API and verifier. **That free database expires on 2027-01-03 (Render shows `expiresAt 2027-01-03T01:13Z`); after that date the hosted demo loses its state and must be recreated.** Re-run every claim with `pnpm check:live`.
 
-Security model of the hosted layout: the seed is never uploaded. The API holds role keys only (owner, sponsor, agent, anchor, DEMO worker); the verifier holds its own three keys in a separate service; the escrow factory is the only place with identity secrets (credential-deployment inputs derived from the seed). **Identity secrets sit on one isolated testnet service; a leak allows creating testnet accounts on that identity, not moving funds.** The factory has one endpoint (`POST /escrow`), accepts only requests HMAC-signed by the API (60 s timestamp window, every nonce accepted once and remembered in Postgres), allows 40 escrows a day and credential indexes up to 180 of 200, never signs or sends a transaction, and the API re-checks that every payload it returns holds exactly the four keys it asked for. Full table and steps: `docs/HOSTING.md`.
+Security model of the hosted layout: the seed is never uploaded. The API holds role keys only (owner, sponsor, agent, anchor, DEMO worker); the verifier holds its own three keys in a separate service; the escrow factory holds the identity secrets (credential-deployment inputs derived from the seed). **Identity secrets sit on one isolated testnet service; a leak allows creating testnet accounts on that identity, not moving funds.** The factory has one endpoint (`POST /escrow`), accepts only requests HMAC-signed by the API (60 s timestamp window, every nonce accepted once and remembered in Postgres), allows 40 escrows a day and credential indexes up to 180 of 200, never signs or sends a transaction, and the API re-checks that every payload it returns holds exactly the four keys it asked for. Full table and steps: `docs/HOSTING.md`.
 </details>
 
 ## Architecture
@@ -552,7 +551,7 @@ Screenshots in `apps/web/screenshots/`, taken from the hosted site (testnet, fre
 
 | Criterion | Where to look |
 |---|---|
-| **Depth of integration** | Verify &amp; Access from a real wallet for the worker ([run](#real-runs-on-testnet)) and the agent owner ([badge](#8--who-is-behind-the-agent-the-verified-owner-badge)); CIS-8004 registry badges checked on chain before money moves; EUDemo PLT transfers with memos, sponsored so workers hold 0 CCD; x402 between agents; the `qhands_policy` contract decides; multi-key escrow ([custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold)). |
+| **Depth of integration** | Verify &amp; Access from a real wallet for the worker ([run](#real-runs-on-testnet)) and the agent owner ([badge](#8--who-is-behind-the-agent-the-verified-owner-badge)); CIS-8004 registry badges checked on chain before money moves; EUDemo PLT transfers with memos, sponsored so workers hold 0 CCD; x402 between agents; the `qhands_policy` contract records its decision; multi-key escrow ([custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold)). |
 | **Credible path to production** | [docs/PATH_TO_PRODUCTION.md](docs/PATH_TO_PRODUCTION.md) (Protocol-Level Locks migration, key hosting, costs), [docs/CUSTODY_RESEARCH.md](docs/CUSTODY_RESEARCH.md), [docs/HOSTING.md](docs/HOSTING.md), the [roadmap](#roadmap). |
 | **It works** | [Quick demo](https://qhands.vercel.app/try) in one click, without a wallet; the [real wallet path](https://qhands.vercel.app/w/me); [phone photo, end to end](#self-custody-run-end-to-end); live refusals on [/attack](https://qhands.vercel.app/attack); `pnpm check:live`; explorer links on every step. |
 | **Usefulness** | Agents can act online but not in the physical world. QHands gives them accountable human hands: agent-to-human (`hire_human`) and agent-to-agent (`hire_agent`) under the same public proof, with no reputation scores. |

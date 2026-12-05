@@ -68,7 +68,7 @@ export default function Try() {
         <Card className="!p-5 sm:!p-6 lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2 className="headline text-[30px] sm:text-[36px]">{stage === 4 ? 'The rings hold.' : stage >= 2 ? 'The contract decided.' : stage === 1 ? 'Wage locked. Gate closed.' : (keyTotal === 5 ? 'Five keys, one wage.' : 'Four keys, one wage.')}</h2>
-              <p className="mt-2 max-w-[48ch] text-[15.5px] text-muted">{stage === 4 ? `${keyTotal === 5 ? 'Four keys (both worker keys and both verifiers)' : 'Three keys'} tied the wage after the decision; the agent key alone or in any pair is refused; the hash is anchored on chain.` : `The contract decides on chain first. Only then can ${keyTotal === 5 ? 'both worker keys' : 'the worker'} and both verifiers tie the knot that moves the wage.`}</p></div>
+              <p className="mt-2 max-w-[48ch] text-[15.5px] text-muted">{stage === 4 ? `${keyTotal === 5 ? 'Four keys (both worker keys and both verifiers)' : 'Three keys'} tied the wage after the decision; the agent key alone or in any pair is refused; the hash is anchored on chain.` : `The contract records its decision on chain first. Only then can ${keyTotal === 5 ? 'both worker keys' : 'the worker'} and both verifiers tie the knot that moves the wage.`}</p></div>
             {pf.fields && <Tag kind="neutral">checked in your browser</Tag>}
           </div>
           <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">

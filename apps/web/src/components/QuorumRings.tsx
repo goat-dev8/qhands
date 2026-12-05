@@ -35,7 +35,7 @@ export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel, v2 = tru
       {names.map(([n, k], i) => <g key={n}><text x={XS[i]} y={18} textAnchor="middle" className="rt" fill={i === 1 ? 'var(--color-signal)' : i === 0 ? 'var(--color-muted)' : 'var(--color-ink)'}>{n}</text><text x={XS[i]} y={36} textAnchor="middle" className="rt" fill="var(--color-dim)">{k}</text></g>)}
       {/* strands above the gate: they always hang there, brighter once the wage is locked */}
       {XS.map((x, i) => <motion.path key={x} d={`M${x} 50 L${x} ${GATE - 6}`} stroke={col[i]} strokeWidth={sw(i)} strokeLinecap="round" fill="none" initial={false} animate={{ opacity: stage >= 1 ? 1 : 0.35 }} transition={t(i * 0.08, 0.5)} />)}
-      {/* the gate: the contract decides first */}
+      {/* the gate: the contract records its decision first */}
       <rect x={20} y={GATE - 3} width={92} height={6} rx={3} fill="var(--color-ink)" />
       <motion.rect x={124} y={GATE - 3} width={296} height={6} rx={3} fill="var(--color-ink)" initial={false} animate={{ y: stage >= 2 ? GATE - 22 : GATE - 3, opacity: stage >= 2 ? 0.28 : 1 }} transition={t(0, 0.6)} />
       <text x={20} y={GATE - 16} className="rt" fill="var(--color-ink)">{stage >= 2 ? 'qhands_policy decided: approved' : 'qhands_policy: not decided yet'}</text>

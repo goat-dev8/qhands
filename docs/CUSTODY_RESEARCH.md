@@ -2,7 +2,7 @@
 
 Testnet only. No contract ever holds funds. Every claim below is either cited or proven by a testnet transaction in `evidence/custody-v2-2026-12-04T22-22-09-910Z.json`.
 
-**The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks.**
+**The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed).**
 
 Result: new tasks use **custody v2**. The team alone cannot move a locked wage anywhere except back to the hirer before payout.
 
@@ -36,9 +36,9 @@ Before custody v2, the escrow had 4 keys (agent, worker, verifier A, verifier B)
 ## Custody v2 in detail
 - Keys: index 0 agent, 1 worker, 2 verifier A, 3 verifier B, 4 worker B (the worker's second key, generated in the worker's browser). Credential threshold 4, account threshold 1.
 - The team holds 3 keys (0, 2, 3): below the threshold. Every 4-key set contains at least one worker key and at least one verifier key.
-- Release: worker + worker B + verifier A + verifier B (the verifier co-signs only after the contract decides).
+- Release: worker + worker B + verifier A + verifier B (the verifier co-signs only after reading the contract's recorded decision).
 - Refund: agent + verifier A + verifier B + the worker's pre-signature with key 1. At accept the worker checks and signs one fixed transfer: escrow nonce 1, the whole wage, recipient the hirer's agent account, memo `QHR2:<taskId>`, 4 signatures, expiry deadline + 45 days. The escrow is not created until that pre-signature is stored.
-- Residual limit, stated plainly: the team can return the wage to the hirer early, before payout, using that pre-signature. It cannot send the wage anywhere else, change the amount, or use it after a release (nonce 1 is spent). Hirer and worker (both keys) together with one verifier key could still move a wage at protocol level; "the contract decides first" stays verifier policy until Protocol-Level Locks.
+- Residual limit, stated plainly: the team can return the wage to the hirer early, before payout, using that pre-signature. It cannot send the wage anywhere else, change the amount, or use it after a release (nonce 1 is spent). Hirer and worker (both keys) together with one verifier key could still move a wage at protocol level; "the contract records its decision first" stays verifier policy until Protocol-Level Locks.
 - Tasks created before custody v2 keep the 4-key threshold-3 shape and are labelled as such.
 
 ## Live proof (Concordium testnet, 2026-12-04)

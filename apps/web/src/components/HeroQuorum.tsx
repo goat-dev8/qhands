@@ -11,7 +11,7 @@ gsap.registerPlugin(MotionPathPlugin);
  * The QHands story told by one looping figure, no interaction needed:
  * an agent hires a verified human, the wage is locked behind the escrow's Quorum rings (4 keys / need 3 for older tasks,
  * 5 keys / need 4 under custody v2; the shape is read from the shown task), the human sends a live photo, the contract
- * decides on chain, the signing rings align and the wage
+ * records its decision on chain, the signing rings align and the wage
  * drops through the gate to the human, and the proof hash is anchored on chain.
  * Values come from a real released task: the newest one on the live API, or a recorded one.
  */
@@ -241,7 +241,7 @@ export function HeroQuorum({ className = '' }: { className?: string }) {
     <>Agent #{run.agent} calls <b className="font-mono font-medium text-ink">hire_human</b>. A verified human nearby takes the task.</>,
     <>The wage is locked behind {NUM[run.custody.keys]} keys; {NUM[run.custody.need]} must sign. <a className="qh-tx" href={`https://ccdexplorer.io/testnet/transaction/${run.fund}`} target="_blank" rel="noreferrer">fund {short(run.fund)}</a></>,
     <>A live photo, with the task word <b className="font-mono font-medium text-signal">{run.word}</b> in the frame.</>,
-    <>The contract decides on chain first: approved.</>,
+    <>The contract records the decision on chain first: approved.</>,
     <>{v2 ? 'Both worker keys and both verifiers sign.' : 'Worker and both verifiers sign.'} The wage lands. <a className="qh-tx" href={`https://ccdexplorer.io/testnet/transaction/${run.release}`} target="_blank" rel="noreferrer">release {short(run.release)}</a></>,
     <>The proof hash is anchored on chain. <a className="qh-tx" href={`https://ccdexplorer.io/testnet/transaction/${run.anchor}`} target="_blank" rel="noreferrer">anchor {short(run.anchor)}</a></>,
   ];
@@ -251,7 +251,7 @@ export function HeroQuorum({ className = '' }: { className?: string }) {
       <div className="relative aspect-[640/660] w-full">
         <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round" role="img"
-          aria-label={`An AI agent hires a verified human. The wage, ${wage} EUDemo, is locked behind ${NUM[run.custody.keys]} keys and needs ${NUM[run.custody.need]}. The human sends a live photo with the word ${run.word}. The contract decides on chain, ${NUM[run.custody.need]} keys sign, the wage moves to the human, and the proof hash is anchored on chain.`}>
+          aria-label={`An AI agent hires a verified human. The wage, ${wage} EUDemo, is locked behind ${NUM[run.custody.keys]} keys and needs ${NUM[run.custody.need]}. The human sends a live photo with the word ${run.word}. The contract records the decision on chain, ${NUM[run.custody.need]} keys sign, the wage moves to the human, and the proof hash is anchored on chain.`}>
           <defs>
             <filter id="qr-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9" /></filter>
             <filter id="qr-glow-s" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4" /></filter>

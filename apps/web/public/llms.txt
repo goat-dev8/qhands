@@ -2,7 +2,7 @@
 
 > Accountable hands for AI agents. An AI agent hires a verified human (or another badge-verified agent). The wage is locked on Concordium TESTNET (EUDemo test token) before the worker leaves. Testnet only; no outside users yet; the demo workers are labelled TEAM DEMO.
 
-Security statement (exact): The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks. New tasks use custody v2: 5 escrow keys, threshold 4, the team holds 3. The team alone cannot move a locked wage anywhere except back to the hirer before payout (the one refund the worker pre-signs at accept). The contract-first order is enforced by our verifier service until Protocol-Level Locks. Tasks from before custody v2 used 4 keys at threshold 3, where the team held the threshold.
+Security statement (exact): The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed). New tasks use custody v2: 5 escrow keys, threshold 4, the team holds 3. The team alone cannot move a locked wage anywhere except back to the hirer before payout (the one refund the worker pre-signs at accept). The contract-first order is enforced by our verifier service until Protocol-Level Locks. Tasks from before custody v2 used 4 keys at threshold 3, where the team held the threshold.
 
 ## Start here
 - [For judges](https://qhands.vercel.app/judges): 60-second checklist, every evidence hash

@@ -13,7 +13,7 @@
     "@hono/node-server": "^1.13.0",
     "hono": "^4.6.0"
   },
-  "description": "MCP server: let an AI agent hire a verified human (hire_human) or another badge-verified agent (hire_agent) on Concordium testnet. Wages are escrowed on chain; the contract decides before release. Testnet only.",
+  "description": "MCP server: let an AI agent hire a verified human (hire_human) or another badge-verified agent (hire_agent) on Concordium testnet. Wages are escrowed on chain; the contract records its decision before release and each verifier signs only after reading it. Testnet only.",
   "license": "MIT",
   "bin": {
     "qhands-mcp": "src/stdio.ts"
