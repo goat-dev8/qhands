@@ -9,7 +9,7 @@ import { getCreds, getWorkerAccount, putCreds } from '../lib/worker';
 import { loadOrCreateWorkerKey, loadOrCreateWorkerKeyB, sealPhoto, signDigest, captureDigest } from '../lib/crypto';
 import { verifyBeforeSign, verifyWalletTx, type Pending } from '../lib/verifySign';
 import { sendSponsoredWithWallet, walletPresent } from '../lib/wallet';
-import { mayHaveLanded, pickUpWalletTx } from '../lib/walletTx';
+import { mayHaveLanded, pickUpWalletTx, withWalletTimeout, WalletTimeout } from '../lib/walletTx';
 import { TaskState, nextAction } from '../components/TaskState';
 import { Capture, type Captured } from '../components/Capture';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
@@ -40,7 +40,7 @@ export default function WorkerTask() {
 
   // signing loop: only for the two requests a worker ever signs, and only after verifying each one
   const sealedHash = useRef<string | null>(null);
-  const busySign = useRef(false); const seen = useRef(new Set<string>());
+  const busySign = useRef(false); const seen = useRef(new Set<string>()); const walletHoldUntil = useRef(0);
   useEffect(() => {
     if (!t || !creds || !['accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(t.status) || refusal) return;
     const key = loadOrCreateWorkerKey(id, localStorage, true); const v2 = t.custody?.version === 2; const keyB = v2 ? loadOrCreateWorkerKeyB(id, localStorage, true) : null;
@@ -54,6 +54,7 @@ export default function WorkerTask() {
           if (!v.ok) { setRefusal(`I refused to sign "${p.kind}": ${v.reason}`); return; }
           if (v.note) setNote(v.note); else setNote(`Verified before signing (${v.deep === 'recomputed' ? 'digest recomputed in your browser' : 'fields checked'}).`);
           const walletTx = (p as Pending & { walletTx?: string }).walletTx;
+          if (walletTx && Date.now() < walletHoldUntil.current) continue; // the wallet did not answer a moment ago: wait before asking again
           if (walletTx && await walletPresent()) {
             // your own account sends this contract call: the Concordium Wallet asks you to sign it; the fee is sponsored
             const w = await verifyWalletTx(walletTx, p.digest);
@@ -65,12 +66,17 @@ export default function WorkerTask() {
             const landed = await pickUpWalletTx(id, postTx);
             if (landed) { setNote(`Your transaction was already on chain; recorded: https://ccdexplorer.io/testnet/transaction/${landed}`); qc.invalidateQueries({ queryKey: ['task', id] }); continue; }
             try {
-              const txHash = await sendSponsoredWithWallet(creds.workerAccount, walletTx);
+              const txHash = await withWalletTimeout(sendSponsoredWithWallet(creds.workerAccount, walletTx), 60_000);
               setNote('Sent from your wallet. Waiting for the contract to decide on chain…');
               await api(`/tasks/${id}/wallet-sent`, undefined, { method: 'POST', headers: { 'x-worker-key': creds.workerKey }, body: { actionId: p.actionId, txHash } });
               setNote(`The contract accepted your transaction: https://ccdexplorer.io/testnet/transaction/${txHash}`);
             } catch (e) {
               const msg = (e as Error)?.message ?? String(e);
+              if (e instanceof WalletTimeout) { // no popup: forget this attempt and ask again in 20 s (a late answer is picked up from the chain first)
+                seen.current.delete(tag); walletHoldUntil.current = Date.now() + 20_000;
+                setNote(`${msg}. Unlock the Concordium Wallet, select account ${creds.workerAccount.slice(0, 8)}…, and click the wallet icon once; I will ask it again in 20 s.`);
+                continue;
+              }
               const found = mayHaveLanded(msg) ? await pickUpWalletTx(id, postTx, { tries: 6, waitMs: 5000 }) : null;
               setNote(found ? `The wallet said "${msg}", but your transaction is on chain and is now recorded: https://ccdexplorer.io/testnet/transaction/${found}` : `Wallet step not completed: ${msg}. Reload the page to try again.`);
             }

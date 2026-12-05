@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mayHaveLanded, pickUpWalletTx } from '../src/lib/walletTx';
+import { mayHaveLanded, pickUpWalletTx, withWalletTimeout, WalletTimeout } from '../src/lib/walletTx';
 
 describe('wallet tx pick-up', () => {
   it('treats Duplicate nonce and timeouts as "may have landed", a decline as not', () => {
@@ -15,5 +15,10 @@ describe('wallet tx pick-up', () => {
     expect(calls).toEqual(['/tasks/T-1/wallet-tx', '/tasks/T-1/wallet-tx', '/tasks/T-1/wallet-tx']);
     expect(await pickUpWalletTx('T-1', async () => ({ status: 422, body: { error: 'wallet_tx_mismatch' } }), { tries: 5, sleep: async () => {} })).toBeNull();
     expect(await pickUpWalletTx('T-1', async () => ({ status: 404, body: {} }), { tries: 2, sleep: async () => {} })).toBeNull();
+  });
+  it('a wallet that never answers times out; a prompt answer passes through', async () => {
+    await expect(withWalletTimeout(new Promise<string>(() => {}), 20)).rejects.toBeInstanceOf(WalletTimeout);
+    expect(await withWalletTimeout(Promise.resolve('tx'), 1000)).toBe('tx');
+    await expect(withWalletTimeout(Promise.reject(new Error('User rejected')), 1000)).rejects.toThrow('User rejected');
   });
 });

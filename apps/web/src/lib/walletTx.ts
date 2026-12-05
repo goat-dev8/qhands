@@ -17,3 +17,12 @@ export async function pickUpWalletTx(taskId: string, post: Post, o: { tries?: nu
   }
   return null;
 }
+
+/** A wallet that never answers (extension asleep, popup lost) must not freeze the page: give up after `ms` and let the caller ask again. */
+export class WalletTimeout extends Error { constructor(ms: number) { super(`The wallet did not answer within ${Math.round(ms / 1000)} s (no popup appeared)`); this.name = 'WalletTimeout'; } }
+export function withWalletTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const h = setTimeout(() => reject(new WalletTimeout(ms)), ms);
+    p.then(v => { clearTimeout(h); resolve(v); }, e => { clearTimeout(h); reject(e); });
+  });
+}
