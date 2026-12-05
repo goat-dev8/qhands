@@ -17,7 +17,7 @@ try {
   const svc: any = await (await fetch(`${API}/x402/agent/.well-known/qhands-agent.json`)).json();
   const card = buildRichCard({
     token: '1716', ownerAccount: a.value.ownerAccount, agentWallet: a.value.agentWallet ?? a.value.ownerAccount,
-    name: 'QHands', description: 'QHands lets an AI agent hire a verified human for a real-world task, or hire another verified agent for a digital one. The human\'s wage is held by a 4-key threshold-3 escrow plus an on-chain policy contract: the contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Agent-to-agent hires pay over x402 with a task memo. Concordium testnet only.',
+    name: 'QHands', description: "QHands lets an AI agent hire a verified human for a real-world task, or hire another verified agent for a digital one. The human's wage is held in a multi-key escrow (new tasks: 5 keys, threshold 4) next to an on-chain policy contract. The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed). Agent-to-agent hires pay over x402 with a task memo. Concordium testnet only.",
     services: [
       { name: 'MCP', version: '2025-06-18', endpoint: `${API}/mcp`, description: 'QHands tools over streamable HTTP' },
       { name: 'web', endpoint: 'https://qhands.vercel.app' },

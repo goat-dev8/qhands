@@ -36,4 +36,11 @@ describe('honest enforcement wording', () => {
     const copy = readFileSync(resolve(SRC, 'lib', 'copy.ts'), 'utf8');
     expect(copy).toContain('The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage.');
   });
+  it('the current public agent cards use the approved wording', () => {
+    for (const f of ['public/.well-known/agent-card.json', 'public/agents/1716/agent-card-v3.json']) {
+      const card = readFileSync(resolve(process.cwd(), f), 'utf8');
+      expect(FORBIDDEN.some(re => re.test(card))).toBe(false);
+      expect(card).toContain('The contract records the decision on chain.');
+    }
+  });
 });
