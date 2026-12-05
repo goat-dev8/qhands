@@ -1,0 +1,100 @@
+{
+  "what": "Self-custody custody v2 run: the worker account (the team's V&A-recorded account 39HkWKUN\u2026, 0 CCD, fees sponsored) accepted in the Concordium Browser Wallet of the team box browser; that browser generated both worker escrow keys (index 1 and index 4) and only their public keys reached QHands. The photo step was handed to the owner's phone through the one-time capture link. The team holds 3 of 5 keys, below the threshold of 4.",
+  "network": "concordium-testnet",
+  "taskId": "T-35c9f4f4d8",
+  "worker": "39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3",
+  "escrow": "4Ft71ee2GzsShUhZwdq6oDn9LCVXq7xSjGKtYj6U4Yt1XJhG6p",
+  "custody": {
+    "version": 2,
+    "keys": [
+      "agent",
+      "worker",
+      "verifierA",
+      "verifierB",
+      "workerB"
+    ],
+    "credentialThreshold": 4,
+    "teamKeys": 3,
+    "release": "worker + workerB + verifierA + verifierB",
+    "refund": "agent + verifierA + verifierB + the worker's pre-signed refund (exact wage, back to the hirer only)",
+    "limit": "The team alone cannot move a locked wage anywhere except back to the hirer before payout."
+  },
+  "escrowKeysOnChain": {
+    "threshold": 4,
+    "keys": {
+      "0": "80bf3bf85ba3718c1e040b61804635ad39e80736215ba03a1c73e0eb7a4f3a06",
+      "1": "5934ee2ef751b0350ba5050cb4825a43d637c736657e97e4cae5b2a0181d6621",
+      "2": "7d7b24a7bbce598c4a82f37c2ff9316985c11c258a7dc804fca2ed622b6472ed",
+      "3": "3e6e96803b91bfe8863ce71d3876545091597a3d5874798f2fd4777dc8a28845",
+      "4": "20fa0899a072e7248163a9a444028dc58d059f41daa0254562ddc09e31a61ce4"
+    },
+    "roles": {
+      "0": "agent",
+      "1": "worker key 1 (worker browser)",
+      "2": "verifier A",
+      "3": "verifier B",
+      "4": "worker key B (worker browser)"
+    }
+  },
+  "handOver": {
+    "digest": "1b8c0901500bba623a2d399d2297ab2469597eee23d8263b4c74b9068c36ce6b",
+    "signature": "dc6851399bf807ff9bc4cd6ce247d50113c4b111548a85673487d1e4b90aba21587984076cda5b2041cbf4a0f535a68fd830b31563d50c31c72524bb47fce90b",
+    "verifiesWithEscrowKey1": true
+  },
+  "txs": {
+    "deploy": "617018db6eea7719631a694efc5a958ad1d6e7ae7dc5af039c31ebf5101fd81b",
+    "fund": "27091d9b9f7548603da1f70229f5683afaeaec954a5577b66d12efce722bd1e6",
+    "release": "baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310",
+    "refund": null,
+    "anchor": "e8e33d8891d2f8a6293a2455ba1dbdd328dd6fe1c48c83e214183cc44089ae16"
+  },
+  "policyTxs": {
+    "post": {
+      "hash": "8ddae64063a521432ac6838e9265e8cea393e0536723d28b4e19846cfaee4c0e",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/8ddae64063a521432ac6838e9265e8cea393e0536723d28b4e19846cfaee4c0e"
+    },
+    "accept": {
+      "hash": "22d6f6200bba09bb1e9ee2306adc8ba3e13372ea888de386a2beda1e195d4986",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/22d6f6200bba09bb1e9ee2306adc8ba3e13372ea888de386a2beda1e195d4986"
+    },
+    "submitProof": {
+      "hash": "598e22b977404ffa925cc751202f8fa000b8be61f0304232e770c383d5f1ec7c",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/598e22b977404ffa925cc751202f8fa000b8be61f0304232e770c383d5f1ec7c"
+    },
+    "attest": {
+      "hash": "13876f3633695088c54906e6e7447c6a201a0672978709b40c6e636fe928f68b",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/13876f3633695088c54906e6e7447c6a201a0672978709b40c6e636fe928f68b"
+    },
+    "workerRecord": null
+  },
+  "acceptTx": "22d6f6200bba09bb1e9ee2306adc8ba3e13372ea888de386a2beda1e195d4986",
+  "photo": {
+    "plaintextSha256": "8ee2583792d4200a236d303190d1c43942881eaf649b3e38ba14fe0fa5a020f7",
+    "takenAt": "2026-12-05T00:21:40.426Z"
+  },
+  "photoCheck1722": "46d97e8abb33a7600c27bde233f090d93800ac8606e8096614b6be04f9d402e2",
+  "releaseSignerSet": {
+    "blockHash": "4e7b88edf31584ef39103da0c8377a52ac7fd17edd4a83c73319388eca85ab85",
+    "senderKeyIndexes": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "sponsorKeyIndexes": [
+      0
+    ]
+  },
+  "checks": {
+    "custodyV2": true,
+    "escrowFiveKeysThresholdFour": true,
+    "workerKeysDistinct": true,
+    "handOverSignedByWorkerKey1": true,
+    "released": true,
+    "releaseSignedByKeys1234": true,
+    "paidToWorker": true
+  },
+  "allPass": true,
+  "recordedAt": "2026-12-05T00:24:38.883Z",
+  "digest": "a4e02fb45bfedeaf81d23356024ef014a07479420e4b0ec073faa6f48790db22"
+}

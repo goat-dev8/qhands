@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mayHaveLanded, pickUpWalletTx, withWalletTimeout, WalletTimeout } from '../src/lib/walletTx';
+import { mayHaveLanded, pickUpWalletTx, withWalletTimeout, WalletTimeout, photoCheckWords, promptAlreadyOpen, proofHashFor } from '../src/lib/walletTx';
 
 describe('wallet tx pick-up', () => {
   it('treats Duplicate nonce and timeouts as "may have landed", a decline as not', () => {
@@ -20,5 +20,23 @@ describe('wallet tx pick-up', () => {
     await expect(withWalletTimeout(new Promise<string>(() => {}), 20)).rejects.toBeInstanceOf(WalletTimeout);
     expect(await withWalletTimeout(Promise.resolve('tx'), 1000)).toBe('tx');
     await expect(withWalletTimeout(Promise.reject(new Error('User rejected')), 1000)).rejects.toThrow('User rejected');
+  });
+  it('names the four-part binding on the phone card, else only the hash; a mismatch is always a mismatch', () => {
+    const ok = [1, 2, 3, 4].map(() => ({ ok: true }));
+    expect(photoCheckWords({ match: true, binding: ok }, 'the hash matched')).toMatch(/capture link, the nonce word, the time window and the image/);
+    expect(photoCheckWords({ match: true }, 'the hash matched')).toBe('the hash matched');
+    expect(photoCheckWords({ match: true, binding: [...ok.slice(0, 3), { ok: false }] }, 'hash matches')).toBe('hash matches');
+    expect(photoCheckWords({ match: false, binding: ok }, 'x')).toBe('MISMATCH');
+  });
+  it('recognises the wallet "another prompt is already open" error', () => {
+    expect(promptAlreadyOpen('Another prompt is already open')).toBe(true); expect(promptAlreadyOpen('User rejected the request')).toBe(false);
+  });
+  it('proof hash for a phone-sealed photo: the page value first, else the server record from the upload, never a malformed one', async () => {
+    const h = 'ab'.repeat(32);
+    expect(await proofHashFor(h, async () => { throw new Error('not called'); })).toBe(h);
+    expect(await proofHashFor(null, async () => ({ photo: { plaintextSha256: h } }))).toBe(h);
+    expect(await proofHashFor(null, async () => ({ photo: null }))).toBeNull();
+    expect(await proofHashFor(null, async () => ({ photo: { plaintextSha256: 'zz' } }))).toBeNull();
+    expect(await proofHashFor(null, async () => { throw new Error('offline'); })).toBeNull();
   });
 });

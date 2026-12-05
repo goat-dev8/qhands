@@ -217,6 +217,16 @@ await claim('L15', 'Custody v2 attack escrow (5 keys, threshold 4): the node rej
   return `${a.source.match(/escrow (\S+)/)?.[1]?.slice(0, 8)}...: team-keys release "${String(a.verdictText).slice(0, 60)}"; redirected refund "${String(b.verdictText).slice(0, 60)}"`;
 });
 
+await claim('L16', 'Self-custody custody v2 run T-35c9f4f4d8: the worker held both worker keys in their own browser, 0 CCD, the release is on chain signed by keys 1,2,3,4 and /proof says so', async () => {
+  const h = await get(LIVE.api + '/health'); const sc = h.json?.selfCustodyRun;
+  need(h.status === 200 && sc?.task === 'T-35c9f4f4d8' && sc.paidOut === true && sc.worker0CcdFeesSponsored === true && /^[0-9a-f]{64}$/.test(sc.release ?? ''), '/health does not name the self-custody run T-35c9f4f4d8 (is the API redeployed?)');
+  const rel = await readTransferAny(sc.release); need(rel.ok, 'T-35c9f4f4d8 release is not a successful transfer on chain');
+  const p = await get(LIVE.api + '/proof/T-35c9f4f4d8'); need(p.status === 200 && p.json?.status === 'released', `/proof/T-35c9f4f4d8 answered ${p.status} ${p.json?.status}`);
+  need(JSON.stringify(p.json?.chain?.releaseSignerSet?.senderKeyIndexes) === '[1,2,3,4]', 'release signer set is not keys 1,2,3,4');
+  const c = await get(LIVE.api + '/tasks/T-35c9f4f4d8/capture-info'); need(c.json?.photoCheck?.status === 'paid' && c.json.photoCheck.match === true && (c.json.photoCheck.binding ?? []).length === 4 && c.json.photoCheck.binding.every((b: any) => b.ok), 'the 1722 photo check did not pass the four-part binding');
+  return `release ${sc.release.slice(0, 10)}... by keys 1,2,3,4; 1722 check ${c.json.photoCheck.tx?.hash?.slice(0, 10)}... hash + 4 binding checks ok`;
+});
+
 const w = Math.max(...rows.map(r => r.id.length));
 for (const r of rows) console.log(`${r.verdict.padEnd(7)} ${r.id.padEnd(w)}  ${r.claim}\n${' '.repeat(9 + w)}${r.detail}`);
 const n = (v: Verdict) => rows.filter(r => r.verdict === v).length;

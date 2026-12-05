@@ -9,7 +9,7 @@ import { getCreds, getWorkerAccount, putCreds } from '../lib/worker';
 import { loadOrCreateWorkerKey, loadOrCreateWorkerKeyB, sealPhoto, signDigest, captureDigest } from '../lib/crypto';
 import { verifyBeforeSign, verifyWalletTx, type Pending } from '../lib/verifySign';
 import { sendSponsoredWithWallet, walletPresent } from '../lib/wallet';
-import { mayHaveLanded, pickUpWalletTx, withWalletTimeout, WalletTimeout } from '../lib/walletTx';
+import { mayHaveLanded, pickUpWalletTx, withWalletTimeout, WalletTimeout, promptAlreadyOpen, proofHashFor } from '../lib/walletTx';
 import { TaskState, nextAction } from '../components/TaskState';
 import { Capture, type Captured } from '../components/Capture';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
@@ -50,7 +50,10 @@ export default function WorkerTask() {
         const { pending } = await api(`/tasks/${id}/pending?role=worker`, z.object({ pending: z.array(z.any()) }), { headers: { 'x-worker-key': creds.workerKey } });
         for (const p of pending as Pending[]) {
           const tag = p.actionId + p.digest; if (seen.current.has(tag)) continue;
-          const v = await verifyBeforeSign(p, { myPub: key.pub, myPubB: keyB?.pub ?? null, taskId: id, agentAccount: t.agentAccount, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount, policy: t.policy ?? null, proofSha256: sealedHash.current ?? t.proof?.plaintextSha256 ?? null });
+          // submit_proof: the photo was sealed on a phone, not in this tab: take its hash from what the server recorded at upload (the call must still carry exactly that hash)
+          const proofSha = p.kind === 'policy_submit_proof' ? await proofHashFor(sealedHash.current ?? t.proof?.plaintextSha256, () => api(`/tasks/${id}/capture-info`, undefined) as Promise<any>) : (sealedHash.current ?? t.proof?.plaintextSha256 ?? null);
+          if (p.kind === 'policy_submit_proof' && !proofSha) { setNote('Waiting for the photo hash from the phone upload…'); continue; }
+          const v = await verifyBeforeSign(p, { myPub: key.pub, myPubB: keyB?.pub ?? null, taskId: id, agentAccount: t.agentAccount, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount, policy: t.policy ?? null, proofSha256: proofSha });
           if (!v.ok) { setRefusal(`I refused to sign "${p.kind}": ${v.reason}`); return; }
           if (v.note) setNote(v.note); else setNote(`Verified before signing (${v.deep === 'recomputed' ? 'digest recomputed in your browser' : 'fields checked'}).`);
           const walletTx = (p as Pending & { walletTx?: string }).walletTx;
@@ -72,6 +75,12 @@ export default function WorkerTask() {
               setNote(`The contract accepted your transaction: https://ccdexplorer.io/testnet/transaction/${txHash}`);
             } catch (e) {
               const msg = (e as Error)?.message ?? String(e);
+              if (promptAlreadyOpen(msg)) { // an earlier wallet request is still open: finish it there; if it already landed, record it from the chain
+                seen.current.delete(tag); walletHoldUntil.current = Date.now() + 15_000;
+                const landedNow = await pickUpWalletTx(id, postTx, { tries: 3, waitMs: 4000 });
+                setNote(landedNow ? `Your transaction is on chain and recorded: https://ccdexplorer.io/testnet/transaction/${landedNow}` : 'The Concordium Wallet already has a request open. Click the wallet icon, finish (approve or reject) the open prompt there, and this page continues by itself; no reload needed.');
+                qc.invalidateQueries({ queryKey: ['task', id] }); continue;
+              }
               if (e instanceof WalletTimeout) { // no popup: forget this attempt and ask again in 20 s (a late answer is picked up from the chain first)
                 seen.current.delete(tag); walletHoldUntil.current = Date.now() + 20_000;
                 setNote(`${msg}. Unlock the Concordium Wallet, select account ${creds.workerAccount.slice(0, 8)}…, and click the wallet icon once; I will ask it again in 20 s.`);

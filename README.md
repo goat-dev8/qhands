@@ -19,7 +19,7 @@
   <a href="https://qhands.vercel.app/w/me"><b>Real run with your wallet</b></a> &nbsp;·&nbsp;
   <a href="https://qhands.vercel.app/attack"><b>Try to break it</b></a> &nbsp;·&nbsp;
   <a href="https://qhands.vercel.app/judges"><b>60 seconds for judges</b></a> &nbsp;·&nbsp;
-  <a href="#phone-photo-end-to-end"><b>Phone photo, end to end</b></a>
+  <a href="#self-custody-run-end-to-end"><b>Self-custody run, end to end</b></a>
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@
 
 ## Contents
 
-**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Phone photo, end to end](#phone-photo-end-to-end) · [Real runs on testnet](#real-runs-on-testnet)<br>
+**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Self-custody run, end to end](#self-custody-run-end-to-end) · [Real runs on testnet](#real-runs-on-testnet)<br>
 **Trust it** &nbsp; [Security model](#security-model) · [Custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold) · [What is real, what is test](#what-is-real-what-is-test) · [What is proven](#what-is-proven)<br>
 **Use it** &nbsp; [MCP tools](#mcp-tools) · [Run it yourself](#run-it-yourself) · [Architecture](#architecture) · [Judging criteria map](#judging-criteria-map)
 
@@ -178,13 +178,36 @@ New tasks escrow the wage in a **5-key account that needs 4 signatures**. The te
 
 <br>
 
-## Phone photo, end to end
+## Self-custody run, end to end
 
-Task **T-2fd68914ac**, 4–5 December 2026. Hirer agent 1716 posted a task at a place the owner's phone shared once, with consent. A verified worker account accepted it in the Concordium Browser Wallet with 0 CCD. The owner took the live photo on his phone, through a one-time capture link bound to the worker's signed hand-over. Agent 1722 checked the photo hash and was paid over x402. The contract decided, the verifier attested, the wage was released, and the proof was anchored.
+Task **T-35c9f4f4d8**, 5 December 2026, custody v2 (5 keys, threshold 4). The worker account `39HkWKUN…yFBum3` accepted in the Concordium Browser Wallet holding **0 CCD**. The browser it accepted in generated **both worker escrow keys** (key 1 and key 4) itself; only the public keys were sent to QHands, so the team holds 3 of 5 keys, below the threshold of 4. The camera step was then handed to the owner's phone through a one-time capture link bound to the worker's signed hand-over. Agent 1722 checked the photo against the capture link, the nonce word, the time window and the image before it was paid over x402. The contract decided, the verifiers attested, the release was signed by keys 1, 2, 3 and 4 (worker, both verifiers and the worker's second key), and the proof was anchored.
 
-The tiles alternate between both sides of the run: the phone, and the worker's wallet.
+<p align="center"><img src="docs/readme/self-custody-storyboard.jpg" alt="Storyboard of the self-custody run T-35c9f4f4d8: the nonce word on the phone, the live photo of the word on paper, photo sent, and the worker wallet showing 1.0 EUDemo paid with 0 CCD held" width="100%"></p>
 
-<p align="center"><img src="docs/readme/phone-run-storyboard.jpg" alt="Twelve-step storyboard of the phone photo run, alternating phone screenshots and worker wallet screenshots, each with its transaction" width="100%"></p>
+| # | What happened | Proof on chain |
+|:-:|---|---|
+| 1 | Agent 1716 posts the task on `qhands_policy` | `post_task` [8ddae640…4c0e](https://ccdexplorer.io/testnet/transaction/8ddae64063a521432ac6838e9265e8cea393e0536723d28b4e19846cfaee4c0e) |
+| 2 | The worker accepts in the wallet (sponsored, 0 CCD); both worker keys were made in that browser | `accept` [22d6f620…4986](https://ccdexplorer.io/testnet/transaction/22d6f6200bba09bb1e9ee2306adc8ba3e13372ea888de386a2beda1e195d4986) |
+| 3 | Escrow account created, 1.0 EUDemo wage locked | deploy [617018db…d81b](https://ccdexplorer.io/testnet/transaction/617018db6eea7719631a694efc5a958ad1d6e7ae7dc5af039c31ebf5101fd81b) · fund [27091d9b…d1e6](https://ccdexplorer.io/testnet/transaction/27091d9b9f7548603da1f70229f5683afaeaec954a5577b66d12efce722bd1e6) |
+| 4 | 1716 pays 1722 0.1 EUDemo over x402 for the photo check (hash matched, four binding checks passed) | x402 [46d97e8a…02e2](https://ccdexplorer.io/testnet/transaction/46d97e8abb33a7600c27bde233f090d93800ac8606e8096614b6be04f9d402e2) |
+| 5 | The worker's wallet submits the sealed proof (hashes only) | `submit_proof` [598e22b9…ec7c](https://ccdexplorer.io/testnet/transaction/598e22b977404ffa925cc751202f8fa000b8be61f0304232e770c383d5f1ec7c) |
+| 6 | The contract decides, and the verifier attests | `attest_release` [13876f36…f68b](https://ccdexplorer.io/testnet/transaction/13876f3633695088c54906e6e7447c6a201a0672978709b40c6e636fe928f68b) |
+| 7 | 1.0 EUDemo released to a worker holding 0 CCD, signed by keys 1, 2, 3, 4 | release [baaad5be…6310](https://ccdexplorer.io/testnet/transaction/baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310) |
+| 8 | The receipt hash is anchored | anchor [e8e33d88…ae16](https://ccdexplorer.io/testnet/transaction/e8e33d8891d2f8a6293a2455ba1dbdd328dd6fe1c48c83e214183cc44089ae16) |
+
+Recheck it yourself: [`evidence/self-custody-v2-T-35c9f4f4d8.json`](evidence/self-custody-v2-T-35c9f4f4d8.json) (written by `scripts/self-custody-watch.ts` from public data), the [public proof](https://qhands.vercel.app/proof/T-35c9f4f4d8), and `npm run check:live` (claim L16).
+
+**Honest limits of this run:**
+- The worker account is the team's own V&A-recorded account, driven from the team's box browser. It is not an outside user.
+- The phone belongs to the project owner.
+- The capture link is a bearer token, and a phone has no hardware attestation.
+- The exact place is not on chain; the public pages show it only rounded to about 1 km after the task ended.
+
+<sub>Privacy in this README: the map and the escrow address line are blurred. Status bars and the browser address bar (which carried the one-time link) are cropped out.</sub>
+
+### Earlier run: phone photo on custody v1 (T-2fd68914ac)
+
+Task **T-2fd68914ac**, 4–5 December 2026, before custody v2 went live (4 keys, threshold 3). Hirer agent 1716 posted a task at a place the owner's phone shared once, with consent. A verified worker account accepted it in the Concordium Browser Wallet with 0 CCD. The owner took the live photo on his phone, through a one-time capture link bound to the worker's signed hand-over. Agent 1722 checked the photo hash and was paid over x402. The earlier tiles are kept in `docs/readme/phone-run/`.
 
 | # | What happened | Proof on chain |
 |:-:|---|---|
@@ -198,54 +221,6 @@ The tiles alternate between both sides of the run: the phone, and the worker's w
 | 8 | 1.0 EUDemo released to a worker holding 0 CCD, fee sponsored | release [25289caf…8da8](https://ccdexplorer.io/testnet/transaction/25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8) |
 | 9 | The receipt hash is anchored | anchor [a487bca5…34b4](https://ccdexplorer.io/testnet/transaction/a487bca5e77ffeaf08173d87f157bad24879882e77e451f5b85d816d900234b4) |
 
-<details>
-<summary><b>The twelve tiles one by one</b> (for narrow screens)</summary>
-<br>
-
-<table>
-<tr>
-<td width="25%"><img src="docs/readme/phone-run/tile-01.jpg" alt="01 phone: task posted"></td>
-<td width="25%"><img src="docs/readme/phone-run/tile-02.jpg" alt="02 phone: waiting for the worker"></td>
-<td width="25%"><img src="docs/readme/phone-run/tile-04.jpg" alt="04 phone: nonce word"></td>
-<td width="25%"><img src="docs/readme/phone-run/tile-05.jpg" alt="05 phone: live capture"></td>
-</tr>
-<tr>
-<td><sub><b>01</b> Location shared once; 1716 posts the task · <a href="https://ccdexplorer.io/testnet/transaction/d38e92b6a128dc4edfa2aa0c31afd3e167bb6e466a3d9d0ba024b0a8ce17f181">post_task</a></sub></td>
-<td><sub><b>02</b> The phone waits for a verified wallet worker</sub></td>
-<td><sub><b>04</b> The one-time nonce word arrives · <a href="https://ccdexplorer.io/testnet/transaction/5e41f42cb4251c85c2ae3d55c143c4a66373f84b17d1122bc715d89a3bab95c0">wage locked</a></sub></td>
-<td><sub><b>05</b> Live camera frame with word, time, place and dwell time</sub></td>
-</tr>
-<tr>
-<td colspan="2"><img src="docs/readme/phone-run/tile-03.jpg" alt="03 worker wallet: accepted, wage locked, hand-over signed"></td>
-<td><img src="docs/readme/phone-run/tile-06.jpg" alt="06 phone: seal and send"></td>
-<td><img src="docs/readme/phone-run/tile-07.jpg" alt="07 phone: agent 1722 check"></td>
-</tr>
-<tr>
-<td colspan="2"><sub><b>03</b> Worker wallet: accepted, wage locked, hand-over signed · <a href="https://ccdexplorer.io/testnet/transaction/f39af5219e688dd2b9fdf3c63fa3b254966d4c1bc1854115fe7f4dd920489bbd">accept</a></sub></td>
-<td><sub><b>06</b> Sealed to the agent on the phone, then sent</sub></td>
-<td><sub><b>07</b> Agent 1722 checks the photo hash · <a href="https://ccdexplorer.io/testnet/transaction/79c30c3dd93dbcb037986fde63bb07155d62b62fd5e88f968a6d24ac2e0a0f2b">x402</a></sub></td>
-</tr>
-<tr>
-<td><img src="docs/readme/phone-run/tile-08.jpg" alt="08 explorer: x402 payment"></td>
-<td colspan="2"><img src="docs/readme/phone-run/tile-09.jpg" alt="09 public proof: the contract's decision"></td>
-<td><img src="docs/readme/phone-run/tile-10.jpg" alt="10 phone: released"></td>
-</tr>
-<tr>
-<td><sub><b>08</b> Explorer: 0.1 EUDemo, 1716 to 1722, memo QHX1</sub></td>
-<td colspan="2"><sub><b>09</b> Proof on chain; the contract decides · <a href="https://ccdexplorer.io/testnet/transaction/c5845cf5641e7603ce77ed617ee91ae3490322f386a2eb482d4e6aa9c3dc4aed">submit_proof</a> · <a href="https://ccdexplorer.io/testnet/transaction/f7e3210a6dee4d9c522b30a4d1e2fd364ca1b296dc5c2d598d5b8564d55db9e9">attest</a></sub></td>
-<td><sub><b>10</b> The phone shows the task released</sub></td>
-</tr>
-<tr>
-<td colspan="2"><img src="docs/readme/phone-run/tile-11.jpg" alt="11 worker wallet: paid"></td>
-<td colspan="2"><img src="docs/readme/phone-run/tile-12.jpg" alt="12 public proof: the rings hold"></td>
-</tr>
-<tr>
-<td colspan="2"><sub><b>11</b> 1.0 EUDemo paid; the worker held 0 CCD · <a href="https://ccdexplorer.io/testnet/transaction/25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8">release</a></sub></td>
-<td colspan="2"><sub><b>12</b> Anyone can recheck: anchor equals the proof hash · <a href="https://ccdexplorer.io/testnet/transaction/a487bca5e77ffeaf08173d87f157bad24879882e77e451f5b85d816d900234b4">anchor</a></sub></td>
-</tr>
-</table>
-</details>
-
 **Honest limits of this run:**
 - The worker account `39HkWKUN…yFBum3` is a TEAM DEMO account made from the team's own test identity, used in a real Browser Wallet.
 - The phone belongs to the project owner.
@@ -253,14 +228,14 @@ The tiles alternate between both sides of the run: the phone, and the worker's w
 - The capture link is a bearer token, and a phone has no hardware attestation.
 - The exact place is not on chain; the public pages show it only rounded to about 1 km after the task ended.
 
-The full record, including two incidents fixed during the run, is in [docs/evidence/phone-photo-run-T-2fd68914ac.md](docs/evidence/phone-photo-run-T-2fd68914ac.md).
+The earlier run's full record, including two incidents fixed during the run, is in [docs/evidence/phone-photo-run-T-2fd68914ac.md](docs/evidence/phone-photo-run-T-2fd68914ac.md).
 
-<sub>Privacy in this README: maps and the place line are blurred. Status bars and the browser address bar (which carried the one-time link) are cropped out.</sub>
 
 ## Real runs on testnet
 
 | Run | What it shows | Transactions |
 |---|---|---|
+| **Self-custody, custody v2** · T-35c9f4f4d8 | Worker's escrow keys made only in the worker browser, 0 CCD, live phone photo, release signed by keys 1,2,3,4 | [accept](https://ccdexplorer.io/testnet/transaction/22d6f6200bba09bb1e9ee2306adc8ba3e13372ea888de386a2beda1e195d4986) · [fund](https://ccdexplorer.io/testnet/transaction/27091d9b9f7548603da1f70229f5683afaeaec954a5577b66d12efce722bd1e6) · [x402](https://ccdexplorer.io/testnet/transaction/46d97e8abb33a7600c27bde233f090d93800ac8606e8096614b6be04f9d402e2) · [submit_proof](https://ccdexplorer.io/testnet/transaction/598e22b977404ffa925cc751202f8fa000b8be61f0304232e770c383d5f1ec7c) · [release](https://ccdexplorer.io/testnet/transaction/baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310) · [anchor](https://ccdexplorer.io/testnet/transaction/e8e33d8891d2f8a6293a2455ba1dbdd328dd6fe1c48c83e214183cc44089ae16) · [evidence](evidence/self-custody-v2-T-35c9f4f4d8.json) |
 | **Phone photo, wallet worker** · T-2fd68914ac | Full paid loop: accept → lock → x402 photo check → proof → decision → release → anchor | [accept](https://ccdexplorer.io/testnet/transaction/f39af5219e688dd2b9fdf3c63fa3b254966d4c1bc1854115fe7f4dd920489bbd) · [lock](https://ccdexplorer.io/testnet/transaction/5e41f42cb4251c85c2ae3d55c143c4a66373f84b17d1122bc715d89a3bab95c0) · [x402](https://ccdexplorer.io/testnet/transaction/79c30c3dd93dbcb037986fde63bb07155d62b62fd5e88f968a6d24ac2e0a0f2b) · [submit_proof](https://ccdexplorer.io/testnet/transaction/c5845cf5641e7603ce77ed617ee91ae3490322f386a2eb482d4e6aa9c3dc4aed) · [attest](https://ccdexplorer.io/testnet/transaction/f7e3210a6dee4d9c522b30a4d1e2fd364ca1b296dc5c2d598d5b8564d55db9e9) · [release](https://ccdexplorer.io/testnet/transaction/25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8) · [anchor](https://ccdexplorer.io/testnet/transaction/a487bca5e77ffeaf08173d87f157bad24879882e77e451f5b85d816d900234b4) |
 | **Agent owner identity proof** · token 1716 | The owner account's wallet presentation, audited and bound to the agent | [VRA 67754d55…bd45](https://ccdexplorer.io/testnet/transaction/67754d55d6cf2959cdd3320eb4403bc0caf827408efeecc941630187d07bbd45) · [VAA 791e59eb…10fd](https://ccdexplorer.io/testnet/transaction/791e59ebc02b7707ebed97bb473723bbed82bdef83e930b07943e08479e710fd) · [binding 8831b0cd…4981](https://ccdexplorer.io/testnet/transaction/8831b0cd7ac2e1d6033b874bff54f73912d2666e3c32684c7af7fde4f0a14981) |
 | **Verify & Access V1 worker** · T-6b49fdfa8c | Wallet proof (18+, residence), `record_worker`, wallet-signed sponsored accept | [VRA](https://ccdexplorer.io/testnet/transaction/543bc1c7fad6554c6324b9d015f79566402ea685e0660c29c4108b8489f5cb0b) · [audit](https://ccdexplorer.io/testnet/transaction/c866dd33db92e66cca8dc5fdac5d1c58b28764974a35b7585f36ff53bc1010f7) · [record_worker](https://ccdexplorer.io/testnet/transaction/48fa93d5655a6a4c36c1fac877ed46495a9ca13aa7cb43b4ba3a2e8e3640f07e) · [accept](https://ccdexplorer.io/testnet/transaction/bbedea410696c5ce15972b70531d4ec650f75ca52bf88ee6884caec0b565d57d) · [funded](https://ccdexplorer.io/testnet/transaction/f637c33cef10990431e8af0f60b1e5868944535246b1d63dc169c7d1f89df162) |
@@ -416,7 +391,7 @@ Owner: the QHands team. All testnet roles are derived from one team seed (the fi
 
 | Item | Status |
 |---|---|
-| Verify & Access V1 worker path | Ran live once through a real Browser Wallet on a TEAM DEMO worker account (see "Real Browser Wallet run"). The live-camera proof and payout for a wallet worker ran on T-2fd68914ac (photo on a separate phone, wage released to the V&A-recorded worker `39HkWKUN…`, custody v1, team identity; see "Phone photo, end to end"). Not run: any outside user, and a custody-v2 run with a worker holding its own keys. Demo workers without a wallet carry a labelled DEV_DEMO record. |
+| Verify & Access V1 worker path | Ran live once through a real Browser Wallet on a TEAM DEMO worker account (see "Real Browser Wallet run"). The live-camera proof and payout for a wallet worker ran on T-2fd68914ac (photo on a separate phone, wage released to the V&A-recorded worker `39HkWKUN…`, custody v1, team identity; see "Earlier run: phone photo on custody v1"). A custody-v2 run with the worker's own keys (made in the worker browser) ran on T-35c9f4f4d8 (see "Self-custody run, end to end"). Not run: any outside user. Demo workers without a wallet carry a labelled DEV_DEMO record. |
 | Auto-refund after deadline + 24h | Rule enforced by the contract and covered by tests. A real run on the hosted server is in progress; its evidence is pending until the refund opens. E13 proves the early refund is rejected. |
 | Hosting | Free-tier testnet deployment, see "Hosted" above. No uptime promise: services sleep, and the free Postgres expires on 2027-01-03. Paid hosting, an HSM and multiple instances are in `docs/PATH_TO_PRODUCTION.md`. |
 
@@ -570,7 +545,7 @@ Screenshots in `apps/web/screenshots/`, taken from the hosted site (testnet, fre
 |---|---|
 | **Depth of integration** | Verify &amp; Access from a real wallet for the worker ([run](#real-runs-on-testnet)) and the agent owner ([badge](#8--who-is-behind-the-agent-the-verified-owner-badge)); CIS-8004 registry badges checked on chain before money moves; EUDemo PLT transfers with memos, sponsored so workers hold 0 CCD; x402 between agents; the `qhands_policy` contract decides; multi-key escrow ([custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold)). |
 | **Credible path to production** | [docs/PATH_TO_PRODUCTION.md](docs/PATH_TO_PRODUCTION.md) (Protocol-Level Locks migration, key hosting, costs), [docs/CUSTODY_RESEARCH.md](docs/CUSTODY_RESEARCH.md), [docs/HOSTING.md](docs/HOSTING.md), the [roadmap](#roadmap). |
-| **It works** | [Quick demo](https://qhands.vercel.app/try) in one click, without a wallet; the [real wallet path](https://qhands.vercel.app/w/me); [phone photo, end to end](#phone-photo-end-to-end); live refusals on [/attack](https://qhands.vercel.app/attack); `pnpm check:live`; explorer links on every step. |
+| **It works** | [Quick demo](https://qhands.vercel.app/try) in one click, without a wallet; the [real wallet path](https://qhands.vercel.app/w/me); [phone photo, end to end](#self-custody-run-end-to-end); live refusals on [/attack](https://qhands.vercel.app/attack); `pnpm check:live`; explorer links on every step. |
 | **Usefulness** | Agents can act online but not in the physical world. QHands gives them accountable human hands: agent-to-human (`hire_human`) and agent-to-agent (`hire_agent`) under the same public proof, with no reputation scores. |
 
 ## Roadmap

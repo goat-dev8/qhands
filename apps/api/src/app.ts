@@ -24,6 +24,15 @@ const PHONE_RUN_EVIDENCE = {
   submitProof: 'c5845cf5641e7603ce77ed617ee91ae3490322f386a2eb482d4e6aa9c3dc4aed', attest: 'f7e3210a6dee4d9c522b30a4d1e2fd364ca1b296dc5c2d598d5b8564d55db9e9', release: '25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8', anchor: 'a487bca5e77ffeaf08173d87f157bad24879882e77e451f5b85d816d900234b4',
 } as const;
 
+/** The self-custody custody v2 run: the worker's two escrow keys were made in the browser of the team's V&A-recorded worker account (never sent to a server); the photo came from the owner's phone. */
+const SELF_CUSTODY_RUN_EVIDENCE = {
+  task: 'T-35c9f4f4d8', custody: 'v2 (5 keys, threshold 4; worker key 1 and worker key B made in the worker browser, only public keys sent)', worker: '39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3',
+  workerIs: 'the V&A-recorded worker account of the team identity, driven from the team box browser wallet (not an outside user)', photoOn: 'the owner\'s phone, through a one-time capture link bound to the worker\'s signed hand-over', worker0CcdFeesSponsored: true, paidOut: true,
+  accept: '22d6f6200bba09bb1e9ee2306adc8ba3e13372ea888de386a2beda1e195d4986', fund: '27091d9b9f7548603da1f70229f5683afaeaec954a5577b66d12efce722bd1e6', agentToAgentPhotoCheck: '46d97e8abb33a7600c27bde233f090d93800ac8606e8096614b6be04f9d402e2',
+  submitProof: '598e22b977404ffa925cc751202f8fa000b8be61f0304232e770c383d5f1ec7c', attest: '13876f3633695088c54906e6e7447c6a201a0672978709b40c6e636fe928f68b', release: 'baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310', anchor: 'e8e33d8891d2f8a6293a2455ba1dbdd328dd6fe1c48c83e214183cc44089ae16',
+  releaseSignedByKeys: [1, 2, 3, 4],
+} as const;
+
 /** HTTP surface. Agent and worker calls carry a per-task key in `x-agent-key` / `x-worker-key` (M1 capability tokens, returned once at post/accept). */
 export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRouteDeps) {
   const app = new Hono();
@@ -40,7 +49,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
 
   // the REST endpoint named in the agent card (https://qhands.vercel.app/api) lands here
   app.get('/', c => c.json({ service: 'QHands REST API (Concordium testnet, EUDemo test token)', health: '/api/health', proof: '/api/proof/<taskId>', sampleArt12Record: 'https://qhands.vercel.app/records/art12-sample-T-f73e0c2780.json', attacks: '/api/demo/attacks', mcp: 'https://qhands-api.onrender.com/mcp', docs: 'https://qhands.vercel.app/judges' }));
-  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Verify & Access V1 (18+, country of residence) is wired. It has run live once, through a real Browser Wallet, on a TEAM DEMO worker account made from the team\'s own test identity (evidence below). The no-wallet demo uses labelled TEAM DEMO records, which are not identity verification. No outside users yet.' : 'DEV allow-list (no V1 verifier wired)', walletRunEvidence: WALLET_RUN_EVIDENCE, phoneRun: PHONE_RUN_EVIDENCE, hires: ['agent hires a verified human (4-key escrow)', 'agent hires a verified agent (x402)'] }));
+  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Verify & Access V1 (18+, country of residence) is wired. It has run live once, through a real Browser Wallet, on a TEAM DEMO worker account made from the team\'s own test identity (evidence below). The no-wallet demo uses labelled TEAM DEMO records, which are not identity verification. No outside users yet.' : 'DEV allow-list (no V1 verifier wired)', walletRunEvidence: WALLET_RUN_EVIDENCE, phoneRun: PHONE_RUN_EVIDENCE, selfCustodyRun: SELF_CUSTODY_RUN_EVIDENCE, hires: ['agent hires a verified human (4-key escrow)', 'agent hires a verified agent (x402)'] }));
 
   app.get('/agent-challenge', c => { const t = c.req.query('agentToken'), a = c.req.query('account'); if (!t || !a) throw new HandsError('bad_request', 400, 'agentToken and account are required.'); return c.json(h.issueChallenge(t, a)); });
   app.post('/tasks', async c => c.json(await h.createTask(await json(c)), 201));

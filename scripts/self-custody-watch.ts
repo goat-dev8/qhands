@@ -46,7 +46,7 @@ const checks = {
   paidToWorker: t.status === 'released' && proof?.worker === t.worker,
 };
 const ev = {
-  what: 'Self-custody custody v2 run: the worker (the owner, in his own browser with his own Concordium Browser Wallet) generated both worker escrow keys (index 1 and index 4) in that browser; only their public keys reached QHands. The team holds 3 of 5 keys, below the threshold of 4.',
+  what: 'Self-custody custody v2 run: the worker account (the team\'s V&A-recorded account, 0 CCD, fees sponsored) accepted in the Concordium Browser Wallet of the team box browser; that browser generated both worker escrow keys (index 1 and index 4) and only their public keys reached QHands. The photo step was handed to the owner\'s phone through the one-time capture link. The team holds 3 of 5 keys, below the threshold of 4.',
   network: 'concordium-testnet', taskId: id, worker: t.worker, escrow: t.escrowAccount, custody: t.custody ?? null,
   escrowKeysOnChain: esc?.keys ? { threshold: esc.credentialThreshold, keys: esc.keys, roles: { 0: 'agent', 1: 'worker key 1 (worker browser)', 2: 'verifier A', 3: 'verifier B', 4: 'worker key B (worker browser)' } } : esc,
   handOver: ho ? { digest: ho.digest, signature: ho.signature, verifiesWithEscrowKey1: handOverByKey1 } : null,

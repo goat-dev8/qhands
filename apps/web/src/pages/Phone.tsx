@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { photoCheckWords } from '../lib/walletTx';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, plain } from '../lib/api';
@@ -81,14 +82,14 @@ export default function Phone() {
           <h2 className="headline text-[21px]">5. Paid</h2>
           <p className="mt-1 text-sm"><Tag kind="pass">released</Tag> The worker's wallet put the proof on the contract, the verifiers co-signed after the contract decided, {eudemo(t.wageMicro)} EUDemo was released to the worker (0 CCD, fee sponsored) and the receipt was anchored on chain.</p>
           <p className="mt-2 flex flex-wrap gap-3 text-sm">{t.txs?.release && <TxLink hash={t.txs.release.hash} label="release tx" />}{t.txs?.anchor && <TxLink hash={t.txs.anchor.hash} label="anchor tx" />}</p>
-          {s.photoCheck?.tx && <p className="mt-2 text-sm">Agent 1722 photo check: {s.photoCheck.match ? 'the hash matched' : 'MISMATCH'} <TxLink hash={s.photoCheck.tx} label="x402 payment" /></p>}
+          {s.photoCheck?.tx && <p className="mt-2 text-sm">Agent 1722 photo check: {photoCheckWords(s.photoCheck, 'the hash matched')} <TxLink hash={s.photoCheck.tx} label="x402 payment" /></p>}
           <p className="mt-2"><Link className="underline" to={`/proof/${t.id}`}>Open the public proof</Link></p>
         </Card>
       ) : (
         <Card>
           <h2 className="headline text-[21px]">5. Photo sent</h2>
           <p className="mt-1 text-sm">Task status: <Tag kind="neutral">{t.status}</Tag>. Next: the worker's wallet submits the proof to the contract, the verifiers co-sign, the wage is released to the worker and the receipt is anchored.</p>
-          {s.photoCheck?.tx && <p className="mt-2 text-sm">Agent 1722 photo check: {s.photoCheck.match ? 'hash matches' : 'MISMATCH'} <TxLink hash={s.photoCheck.tx} label="x402 payment" /></p>}
+          {s.photoCheck?.tx && <p className="mt-2 text-sm">Agent 1722 photo check: {photoCheckWords(s.photoCheck, 'hash matches')} <TxLink hash={s.photoCheck.tx} label="x402 payment" /></p>}
           <p className="mt-2"><Link className="underline" to={`/proof/${t.id}`}>Open the public proof</Link></p>
         </Card>
       ))}
