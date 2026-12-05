@@ -3,8 +3,9 @@ import { resolve } from 'node:path';
 import * as sdk from '@concordium/web-sdk';
 import {
   CredentialIndexAllocator, ChainError, KEY_INDEX, accountSignerFrom, buildTransfer, createTaskEscrow, ensureDir, getClient, localKeySigner, newEdKey, prepareTransfer, safeErr, sponsorSigner,
-  defaultConfig, KEY_INDEX_V2, fixedSigner, presignedRefundMemo, signDigestHex, transferDigest, type EdKey, type KeySigner, type TransferParams,
+  submitTaskEscrow, defaultConfig, KEY_INDEX_V2, fixedSigner, presignedRefundMemo, signDigestHex, transferDigest, type EdKey, type KeySigner, type TransferParams,
 } from '@qhands/chain';
+import type { FactoryClient } from '../factory-client.js';
 import type { AttackChainPort, AttackChainPortV2, EscrowRole, SpendAttempt } from './attack.js';
 
 interface Saved { address: string; credNumber: number; createTx: string; keys: Record<EscrowRole, EdKey> }
@@ -59,13 +60,23 @@ export const REDIRECT_TARGET = '4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7Uyv
  * Custody v2 node dry-runs against a second attack escrow (5 keys, threshold 4, created once, holds nothing, never allow-listed):
  * the three team keys (agent, verifier A, verifier B) try to release, and the team tries to send the worker-pre-signed refund elsewhere.
  */
-export function createRealAttackPortV2(o: { dataDir?: string; recipient: string }): AttackChainPortV2 & { ensure(): Promise<SavedV2> } {
+export function createRealAttackPortV2(o: { dataDir?: string; recipient: string; factory?: FactoryClient }): AttackChainPortV2 & { ensure(): Promise<SavedV2> } {
   const file = resolve(ensureDir(o.dataDir ?? defaultConfig().dataDir), 'attack-escrow-v2.private.json');
   let saved: SavedV2 | undefined; let creating: Promise<SavedV2> | undefined; let chain = Promise.resolve<unknown>(undefined);
   const ensure = async (): Promise<SavedV2> => {
     if (saved) return saved;
     if (existsSync(file)) return (saved = JSON.parse(readFileSync(file, 'utf8')));
     return (creating ??= (async () => {
+      if (o.factory) { // the hosted path: the identity secrets stay in the escrow factory, which only prepares the credential payload; the five keys sign here and never leave this host
+        const taskId = 'T-attack-v2', agent = newEdKey(), worker = newEdKey(), workerB = newEdKey(), verifierA = newEdKey(), verifierB = newEdKey();
+        const { credNumber } = await o.factory.reserve(taskId);
+        const publicKeys = { agent: agent.publicKey, worker: worker.publicKey, verifierA: verifierA.publicKey, verifierB: verifierB.publicKey, workerB: workerB.publicKey };
+        const prep = await o.factory.prepare({ taskId, credNumber, publicKeys });
+        const sign = async (key: EdKey) => (await sdk.getSignature(Buffer.from(prep.digestHex, 'hex') as any, key.signingKey)).toString('hex');
+        const created = await submitTaskEscrow(prep, { agent: await sign(agent), worker: await sign(worker), verifierA: await sign(verifierA), verifierB: await sign(verifierB), workerB: await sign(workerB) });
+        const s: SavedV2 = { address: created.address, credNumber: created.credNumber, createTx: created.txHash, keys: { agent, worker, workerB, verifierA, verifierB } };
+        writeFileSync(file, JSON.stringify(s), { mode: 0o600 }); return (saved = s);
+      }
       if (!process.env.HANDS_ID_OBJECT && !existsSync(defaultConfig().idObjectPath)) throw new AttackUnavailable('This API host has no custody v2 attack escrow yet and cannot create one (the identity secrets live only in the escrow factory). It is provided as QHANDS_ATTACK_ESCROW_V2_JSON.');
       const agent = newEdKey(), worker = newEdKey(), workerB = newEdKey();
       const e = await createTaskEscrow({ agent, worker, workerB, allocator: new CredentialIndexAllocator() });
