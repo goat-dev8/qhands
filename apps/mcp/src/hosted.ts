@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
 import { resolve } from 'node:path';
-import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr, roleAddress, roleSigner, ConsentLedger, defaultConfig } from '@qhands/chain';
+import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr, roleAddress, roleSigner, signControl, roleSigningKeyHex, ConsentLedger, defaultConfig } from '@qhands/chain';
 import { hireAgent } from '@qhands/worker-agent';
 import { buildServer, AgentSide, HandsHttp, FactoryClient } from '@qhands/api';
 import { createMcpHandler } from './http.js';
@@ -23,7 +23,9 @@ async function main() {
   const account = (await addressForCredNumber(IDENTITY, cred)).address, key = accountKeyHex(IDENTITY, cred);
   // the MCP agent talks to this same process over loopback
   const http = new HandsHttp(`http://127.0.0.1:${port}`);
-  const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, key) });
+  const ownerForControl = await roleAddress('owner'); const ownerKey = roleSigningKeyHex('owner');
+  // the registry owner key proves control of the agent token for post_task (the hosted demo agent acts for its owner); without it POST /tasks answers agent_control_required
+  const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, key), control: { account: ownerForControl, sign: async m => (await signControl(ownerForControl, m, [roleSigner('owner')])) as never, signDigest: d => signDigestHex(d, ownerKey) } });
   // art12_record for every hosted task of this agent (the MCP keeps agent keys only for tasks it posted itself, in memory)
   const art12Own = agent.art12.bind(agent);
   (agent as { art12: typeof agent.art12 }).art12 = async (id: string) => { try { return await art12Own(id); } catch (e) { if (!/unknown task for this agent/.test(String((e as Error).message))) throw e; return built.hands.art12ForAgentToken(id, token) as never; } };

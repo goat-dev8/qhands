@@ -32,6 +32,7 @@ export interface McpDeps {
  */
 const WalletConsentArg = z.object({ issuedAt: z.string().datetime(), signature: z.record(z.string(), z.record(z.string(), z.string())) });
 export function createMcpServer(d: McpDeps) {
+  const walletInflight = new Set<string>();
   const pollMs = d.pollMs ?? 3000;
   const server = new McpServer({ name: 'hands', version: '0.1.0' }, { instructions: 'Hire a human nearby to check something in the physical world (hire_human: the wage is locked on chain before they leave), or hire another badge-verified agent for instant digital work (hire_agent: paid over x402 with a task memo, after both sides check each other\'s Concordium badge). Always show the user the explorer links. This runs on Concordium TESTNET with test tokens.' });
   const drivers = new Map<string, NodeJS.Timeout>();
@@ -67,6 +68,7 @@ export function createMcpServer(d: McpDeps) {
     },
   }, async a => {
     try {
+      let consentToConsume: string | null = null;
       const wageMicro = eudemoToMicro(a.wage_eudemo);
       const deadline = a.deadline_iso ?? new Date(Date.now() + a.deadline_minutes * 60_000).toISOString();
       if (d.consent) {
@@ -76,11 +78,19 @@ export function createMcpServer(d: McpDeps) {
           if (!a.consent_tx && !a.consent_wallet) return consentRequiredResult(q, cap, d.consent.ownerAccount);
           const v = a.consent_tx
             ? await (d.consent.verify ?? verifyConsent)({ txHash: a.consent_tx, question: q, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger })
-            : await (d.consent.verifyWallet ?? verifyWalletConsent)({ question: q, issuedAt: a.consent_wallet!.issuedAt, signature: a.consent_wallet!.signature as never, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger });
+            // wallet consent is used up only when the hire succeeded: a failed hire (any error) leaves it usable inside its hour; a concurrent second use is refused while the first is in flight
+            : await (d.consent.verifyWallet ?? verifyWalletConsent)({ question: q, issuedAt: a.consent_wallet!.issuedAt, signature: a.consent_wallet!.signature as never, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger, consume: false });
           if (!v.ok) return text(`Cannot hire: owner consent refused (${v.code}). ${v.reason}`, { error: 'consent_' + v.code }, true);
+          if ('signatureId' in v) {
+            if (walletInflight.has(v.signatureId)) return text('Cannot hire: owner consent refused (replayed). this wallet consent is already being used for a hire', { error: 'consent_replayed' }, true);
+            walletInflight.add(v.signatureId); consentToConsume = v.signatureId;
+          }
         }
       }
-      const r = await d.agent.hire({ question: a.question, place: { ...a.place }, radiusM: a.radius_m, wageMicro, deadline, ...clientDecl(a.model) });
+      let r: Awaited<ReturnType<typeof d.agent.hire>>;
+      try { r = await d.agent.hire({ question: a.question, place: { ...a.place }, radiusM: a.radius_m, wageMicro, deadline, ...clientDecl(a.model) }); }
+      finally { if (consentToConsume) walletInflight.delete(consentToConsume); }
+      if (consentToConsume) d.consent!.ledger.consume(consentToConsume);
       drive(r.task.id);
       return text(describeTask(r.task as TaskLike, [`Agent badge: ${r.badge.state} (${r.badge.reason})`, `Use task_status with taskId "${r.task.id}" to follow it.`]), { taskId: r.task.id, status: r.task.status });
     } catch (e) { return text(errText(e), undefined, true); }
