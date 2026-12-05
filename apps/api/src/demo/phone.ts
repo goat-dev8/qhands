@@ -5,7 +5,7 @@ import { verifyKeySig, EXPLORER_TX } from '@qhands/chain';
 import { HandsError } from '../errors.js';
 import type { Hands } from '../service.js';
 import type { DemoService } from './demo.js';
-import { checkPhotoContent, knownSamples, tesseractOcr, type Ocr } from '../photoContent.js';
+import { checkPhotoContent, knownSamples, tesseractOcr, readersFromEnv, type Ocr, type TextReader } from '../photoContent.js';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ export function verifyPhotoBinding(o: { bytes: Buffer; sha256: string; sessionPh
   return out;
 }
 
-export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService, opts?: { ocr?: Ocr }) {
+export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService, opts?: { ocr?: Ocr; readers?: TextReader[] }) {
   h.book.db.exec('CREATE TABLE IF NOT EXISTS phone_sessions (sid TEXT PRIMARY KEY, secret_hash TEXT NOT NULL, created_at TEXT NOT NULL, lat REAL, lon REAL, accuracy REAL, shared_at TEXT, task_id TEXT, assigned_worker TEXT, grant_sig TEXT, grant_accept_tx TEXT, grant_at TEXT, capture_token TEXT, used_at TEXT, check_json TEXT, photo_sha TEXT)');
   const db = h.book.db; const PER_DAY = Number(process.env.QHANDS_PHONE_SESSIONS_DAY ?? 10);
   const row = (sid: string) => db.prepare('SELECT * FROM phone_sessions WHERE sid = ?').get(sid) as Row | undefined;
@@ -169,7 +169,7 @@ export function mountPhoneRoutes(app: Hono, h: Hands, demo?: DemoService, opts?:
     for (const [k, v] of photos) if (Date.now() - v.at > 15 * 60_000) photos.delete(k);
     const binding = verifyPhotoBinding({ bytes, sha256: hash, sessionPhotoSha: r.photo_sha ?? null, task: h.taskRow(r.task_id) });
     // content checks (OCR of the nonce word, perceptual-hash duplicates across tasks, provenance) run only when the cheap binding checks passed; any failure refuses the payment
-    if (binding.every(x => x.ok)) binding.push(...await checkPhotoContent({ db, taskId: r.task_id, bytes, sha256: hash, nonceWord: h.taskRow(r.task_id).nonceWord, ocr: ocrFn, samples: sampleHashes(), now: h.now().toISOString() }));
+    if (binding.every(x => x.ok)) binding.push(...await checkPhotoContent({ db, taskId: r.task_id, bytes, sha256: hash, nonceWord: h.taskRow(r.task_id).nonceWord, ocr: ocrFn, readers: opts?.readers ?? readersFromEnv(process.env, ocrFn), samples: sampleHashes(), now: h.now().toISOString() }));
     if (!binding.every(x => x.ok)) {
       // the latest check is what the phone and the proof page show; an earlier paid check stays in its own record (its x402 payment happened)
       const prev = r.check_json ? JSON.parse(r.check_json) : null;

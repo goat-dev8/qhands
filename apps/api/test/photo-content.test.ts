@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Database from 'better-sqlite3';
 import jpeg from 'jpeg-js';
 import { createHash } from 'node:crypto';
-import { checkPhotoContent, nonceInText, dHash, hamming, knownSamples, captionBand, decodePixels } from '../src/photoContent.js';
+import { checkPhotoContent, nonceInText, dHash, hamming, knownSamples, captionBand, decodePixels, readersFromEnv, visionReader, VISION_PROMPT, type TextReader } from '../src/photoContent.js';
 
 function img(seed: number, q = 90, noise = 0): Buffer {
   const w = 240, h = 180, data = Buffer.alloc(w * h * 4);
@@ -41,7 +41,7 @@ describe('photo content checks (1722)', () => {
     const db = new Database(':memory:'); const a = img(4);
     expect((await run(db, 'T-1', a, async () => 'a door')).find(c => c.label.startsWith('Photo content'))!.ok).toBe(false);
     const broken = await run(db, 'T-1', a, async () => { throw new Error('no model'); });
-    expect(broken[0].ok).toBe(false); expect(broken[0].detail).toContain('OCR could not run');
+    expect(broken[0].ok).toBe(false); expect(broken[0].detail).toContain('unavailable');
     const s = { sha: new Set([sha(a)]), dhash: [dHash(a)!] };
     expect((await run(db, 'T-1', a, okOcr, s)).find(c => c.label.startsWith('Provenance'))!.ok).toBe(false);
     expect(knownSamples(['/nonexistent']).sha.size).toBe(0);
@@ -77,5 +77,42 @@ describe('photo content checks (1722)', () => {
     const old = new Database(':memory:'); await run(old, 'T-0', img(11));
     old.prepare("UPDATE photo_fingerprints SET dhash = ? WHERE task_id='T-0'").run(dHash(img(6))!);
     expect((await run(old, 'T-5', img(6, 60))).find(c => c.label.startsWith('Duplicate'))!.ok).toBe(false);
+  });
+  describe('reader chain (vision models first, tesseract last)', () => {
+    const frame = img(8);
+    const reader = (name: string, f: () => Promise<string>): TextReader => ({ name, read: f });
+    const down = (name: string) => reader(name, async () => { throw new Error('HTTP 429'); });
+    const chk = async (readers: TextReader[], db = new Database(':memory:')) => (await checkPhotoContent({ db, taskId: 'T-9', bytes: frame, sha256: sha(frame), nonceWord: 'amber-falcon-4321', ocr: okOcr, readers, samples: noSamples, now: '2026-12-05T00:00:00Z' })).find(c => c.label.startsWith('Photo content'))!;
+    it('found: the first answering model read the word on the paper, and the detail names the model', async () => {
+      const c = await chk([reader('model-a (groq)', async () => 'Amber-Falcon-4321')]);
+      expect(c.ok).toBe(true); expect(c.detail).toContain('model-a (groq)');
+    });
+    it('not found: the model read another word, so the check refuses (the model does not decide)', async () => {
+      const c = await chk([reader('model-a', async () => 'juniper-Zebra-2820')]);
+      expect(c.ok).toBe(false); expect(c.detail).toContain('juniper-Zebra-2820');
+    });
+    it('strip only: the word appears only in the caption strip, which no reader is shown', async () => {
+      let shownHeight = 0; const r = reader('model-a', async () => ''); r.read = async i => { shownHeight = decodePixels(i.jpeg)!.height; return ''; };
+      const c = await chk([r]); expect(c.ok).toBe(false); expect(shownHeight).toBe(180 - captionBand(180));
+    });
+    it('provider down: falls through to the next reader; all down means unavailable and refused', async () => {
+      expect((await chk([down('model-a'), down('model-b'), reader('model-c (openrouter)', async () => 'amber-falcon-4321')])).detail).toContain('model-c (openrouter)');
+      const none = await chk([down('model-a'), down('tesseract')]);
+      expect(none.ok).toBe(false); expect(none.detail).toContain('unavailable'); expect(none.detail).toContain('model-a: HTTP 429');
+    });
+    it('builds the chain from the environment: configured providers in order, tesseract last; no key, no link', () => {
+      const r = readersFromEnv({ GROQ_API_KEY: 'k', OPENROUTER_API_KEY: 'k', QHANDS_VISION_CHAIN: 'groq:m1,sambanova:m2,openrouter:m3:free' }, okOcr);
+      expect(r.map(x => x.name)).toEqual(['m1 (groq)', 'm3:free (openrouter)', 'tesseract (printed text only)']);
+      expect(readersFromEnv({}, okOcr).map(x => x.name)).toEqual(['tesseract (printed text only)']);
+    });
+    it('vision reader sends the cropped picture with the prompt and parses only the transcription', async () => {
+      let body: any = null;
+      const f = (async (_u: string, init: any) => { body = JSON.parse(init.body); return new Response(JSON.stringify({ choices: [{ message: { content: 'Sure: {"handwritten": "amber-falcon-4321", "verdict": "PASS"}' } }] }), { status: 200 }); }) as unknown as typeof fetch;
+      const v = visionReader({ name: 'm', baseUrl: 'https://x/v1', apiKey: 'k', model: 'm', fetchFn: f });
+      expect(await v.read({ png: Buffer.alloc(0), jpeg: Buffer.from('jpg') })).toBe('amber-falcon-4321');
+      expect(body.messages[0].content[0].text).toBe(VISION_PROMPT);
+      const bad = visionReader({ name: 'm', baseUrl: 'https://x/v1', apiKey: 'k', model: 'm', fetchFn: (async () => new Response('{"error":{"message":"rate"}}', { status: 429 })) as unknown as typeof fetch });
+      await expect(bad.read({ png: Buffer.alloc(0), jpeg: Buffer.alloc(0) })).rejects.toThrow('HTTP 429');
+    });
   });
 });
