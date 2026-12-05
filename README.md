@@ -122,7 +122,7 @@ Workers see open tasks on a map within 25 km, the test wage on offer, and that t
 
 <img src="docs/readme/break-it-1440.png" alt="Try to break it: 17 of 17 live checks behaved as expected, every single key and every pair refused, 0 times the wage moved">
 
-[`/attack`](https://qhands.vercel.app/attack) asks the Concordium node itself whether each single key or pair of keys can move a wage. Each is a dry run against the node: no funds move. In this run all 17 live checks behaved as expected and the wage moved 0 times. Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run.
+[`/attack`](https://qhands.vercel.app/attack) asks the Concordium node itself whether each single key or pair of keys can move a wage. Each is a dry run against the node: no funds move. The page now runs 19 live checks, two of them custody v2 node refusals, and all behaved as expected with the wage moving 0 times (the screenshot above is an earlier run of 17). Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run.
 
 ### 6 · 60 seconds for judges
 
@@ -339,7 +339,7 @@ Residual risk, stated plainly: a verifier plus one party (agent or worker) could
 
 - `apps/verifier` is a separate process on its own port. It holds verifier keys A and B per task in `data/verifier-keys.private.json`, encrypted at rest with AES-256-GCM (see "Verifier key-encryption key" under Not done yet: environment variable on the hosted service, derived from the team seed only for local runs). The API task book (SQLite) holds no verifier private key; this is checked in E8 by searching both files for the decrypted key bytes.
 - The API talks to the verifier over HTTP; every request carries an HMAC over method, path, timestamp and body (`VERIFIER_HMAC_SECRET`, 60 s window, single use).
-- The verifier does not take the API's word for anything it can read itself. Before co-signing a release or refund it reads the escrow from the chain (4 keys, threshold 3, its own keys at indexes 2 and 3, EUDemo balance at least the wage), recomputes the transfer digest, checks that the transfer is exactly "whole wage, escrow to the declared recipient", verifies the worker (release) or agent (refund) signature against the key the **chain** holds for that index, checks that the stated reason fits the facts (a release needs a proof; auto-release needs deadline plus grace; a no-show refund needs a passed deadline and no proof), and never signs both directions for one escrow. What it still takes from the API: the task facts (reason, proof hashes, deadline). That residual trust is what the policy attest step is for.
+- The verifier does not take the API's word for anything it can read itself. Before co-signing a release or refund it reads the escrow from the chain (custody v2: 5 keys, threshold 4, its own keys at indexes 2 and 3; tasks from before v2: 4 keys, threshold 3, EUDemo balance at least the wage), recomputes the transfer digest, checks that the transfer is exactly "whole wage, escrow to the declared recipient", verifies the worker (release) or agent (refund) signature against the key the **chain** holds for that index, checks that the stated reason fits the facts (a release needs a proof; auto-release needs deadline plus grace; a no-show refund needs a passed deadline and no proof), and never signs both directions for one escrow. What it still takes from the API: the task facts (reason, proof hashes, deadline). That residual trust is what the policy attest step is for.
 - Run it: `VERIFIER_KEK=<64 hex> VERIFIER_HMAC_SECRET=<secret> pnpm tsx apps/verifier/src/server.ts`, then start the API with the same `VERIFIER_HMAC_SECRET` and `VERIFIER_URL`.
 </details>
 
@@ -391,7 +391,7 @@ Owner: the QHands team. All testnet roles are derived from one team seed (the fi
 
 | Item | Status |
 |---|---|
-| Verify & Access V1 worker path | Ran live once through a real Browser Wallet on a TEAM DEMO worker account (see "Real Browser Wallet run"). The live-camera proof and payout for a wallet worker ran on T-2fd68914ac (photo on a separate phone, wage released to the V&A-recorded worker `39HkWKUN…`, custody v1, team identity; see "Earlier run: phone photo on custody v1"). A custody-v2 run with the worker's own keys (made in the worker browser) ran on T-35c9f4f4d8 (see "Self-custody run, end to end"). Not run: any outside user. Demo workers without a wallet carry a labelled DEV_DEMO record. |
+| Verify & Access V1 worker path | Ran live through a real Browser Wallet three times, each anchored on chain (request and audit): the worker on a TEAM DEMO account (see "Real Browser Wallet run"), the agent owner of 1716, and the business legal name behind it (simulated test issuer). The live-camera proof and payout for a wallet worker ran on T-2fd68914ac (photo on a separate phone, wage released to the V&A-recorded worker `39HkWKUN…`, custody v1, team identity; see "Earlier run: phone photo on custody v1"). A custody-v2 run with the worker's own keys (made in the worker browser) ran on T-35c9f4f4d8 (see "Self-custody run, end to end"). Not run: any outside user. Demo workers without a wallet carry a labelled DEV_DEMO record. |
 | Auto-refund after deadline + 24h | Rule enforced by the contract and covered by tests. A real run on the hosted server is in progress; its evidence is pending until the refund opens. E13 proves the early refund is rejected. |
 | Hosting | Free-tier testnet deployment, see "Hosted" above. No uptime promise: services sleep, and the free Postgres expires on 2027-01-03. Paid hosting, an HSM and multiple instances are in `docs/PATH_TO_PRODUCTION.md`. |
 
@@ -399,7 +399,7 @@ Early prototype runs on a separate developer account are not part of this submis
 
 ### Not done yet
 
-- Worker verification for the no-wallet demo is a labelled TEAM DEMO record. The V1 path ran once with a real wallet on a team account; no outside worker has verified.
+- Worker verification for the no-wallet demo is a labelled TEAM DEMO record. The V1 path ran three times with a real wallet on team accounts (worker, owner, business), all anchored; no outside worker has verified.
 - Verifier key-encryption key, stated once: on the hosted deployment it is the secret environment variable `VERIFIER_KEK` of the `qhands-verifier` service (a Render secret, never in the repo), and the AES-256-GCM encrypted per-task key file is stored in Postgres; anyone holding both the variable and the file, which means the operator, can decrypt it. There is no HSM. When run locally and `VERIFIER_KEK` is not set, the code derives the key from the team seed.
 - Used agent-control challenges are kept in memory only.
 - Each escrow also holds 100 EUDemo credited by the testnet faucet when it is allow-listed (testnet artifact).

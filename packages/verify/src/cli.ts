@@ -51,6 +51,6 @@ if (cmd === 'day' && args[1]) {
 } else if (cmd === 'escrow' && args[1]) {
   const { verifyEscrowStructure } = await import('@qhands/chain');
   const need = (n: string) => flag(n) ?? (usage() as never);
-  const r = await verifyEscrowStructure(args[1], { agent: need('--agent'), worker: need('--worker'), verifierA: need('--verifier-a'), verifierB: need('--verifier-b') });
-  report([{ name: 'account threshold 1, credential threshold 3, 4 keys, key at each index equals the expected key', ok: r.matchesDesign, detail: `credential threshold ${r.credentialThreshold}, keys ${r.keyIndexes.join(',')}` }], 'ESCROW STRUCTURE VERIFIED (any valid 3-key set contains a verifier key)');
+  const r = await verifyEscrowStructure(args[1], { agent: need('--agent'), worker: need('--worker'), verifierA: need('--verifier-a'), verifierB: need('--verifier-b'), ...(flag('--worker-b') ? { workerB: flag('--worker-b') as string } : {}) });
+  report([{ name: `account threshold 1, credential threshold ${flag('--worker-b') ? '4, 5' : '3, 4'} keys, key at each index equals the expected key`, ok: r.matchesDesign, detail: `credential threshold ${r.credentialThreshold}, keys ${r.keyIndexes.join(',')}` }], 'ESCROW STRUCTURE VERIFIED (any valid 3-key set contains a verifier key)');
 } else usage();

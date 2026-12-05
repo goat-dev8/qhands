@@ -831,7 +831,7 @@ export class Hands {
       pq: { signedHire: !!t.pqKeyHash, agentMlDsaKeyHash: t.pqKeyHash, serviceMlDsaKeyHash: pinned, note: 'Q1 hire signature and Q2 Q-Seals are Ed25519 + ML-DSA-65 hybrids; the daily history root (Q3) is SLH-DSA.' },
       policy: this.policy ? { contract: this.inst(t), policyTaskId: t.policyTaskId, txs: { post: t.policyPostTx, workerRecord: t.workerRecordTx, accept: t.policyAcceptTx, submitProof: t.policySubmitTx, attest: t.attestTx }, memo: t.attestTx ? attestMemo(t.attestTx) : null } : null,
       sealed: 'The photo is encrypted to the agent. Only its hashes are public.',
-      limits: ['Testnet only. EUDemo is a test wage token.', 'Worker identity: Concordium Verify & Access V1 (18+, country of residence) ran live once through a Browser Wallet on a team test account (see /judges). The TEAM DEMO accounts of the no-wallet demo are labelled and are not identity verification. No outside users yet.', 'Accounts are Ed25519 and not quantum-safe; only the proof signature and the sealed proof are post-quantum hybrid.'],
+      limits: ['Testnet only. EUDemo is a test wage token.', 'Worker identity: Concordium Verify & Access V1 (18+, country of residence) has run live three times through a Browser Wallet on team test accounts, each anchored on chain: worker, owner and business (see /judges). The TEAM DEMO accounts of the no-wallet demo are labelled and are not identity verification. No outside users yet.', 'Accounts are Ed25519 and not quantum-safe; only the proof signature and the sealed proof are post-quantum hybrid.'],
     };
     if (live) {
       const chain: Record<string, unknown> = {};

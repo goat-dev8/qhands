@@ -191,11 +191,13 @@ await claim('L13', 'Agent-to-agent payments over x402 settled on chain with a QH
   return out.join(', ');
 });
 
-await claim('L14', 'The hosted API tells the truth about worker verification: /health names the one real Browser Wallet run with its hashes, /proof carries the worker, /agents opens by badge address', async () => {
+await claim('L14', 'The hosted API tells the truth about worker verification: /health names the first real Browser Wallet run and the three anchored V&A proofs with their hashes, /proof carries the worker, /agents opens by badge address', async () => {
   const h = await get(LIVE.api + '/health'); const ev = h.json?.walletRunEvidence;
   need(h.status === 200 && ev?.task === 'T-6b49fdfa8c' && ev.cameraProofDone === false && /^[0-9a-f]{64}$/.test(ev.v1RequestAnchor ?? '') && /^[0-9a-f]{64}$/.test(ev.recordWorker ?? ''), '/health lacks walletRunEvidence (is the API redeployed?)');
   need(!/Workers verify with Concordium/.test(JSON.stringify(h.json)), '/health still states worker verification as a plain present fact');
   const pr = h.json?.phoneRun; need(pr?.task === 'T-2fd68914ac' && pr.cameraProofDone === true && pr.paidOut === true && /^[0-9a-f]{64}$/.test(pr.release ?? ''), '/health does not name the wallet-worker camera proof and payout run T-2fd68914ac');
+  const va = h.json?.verifyAccessProofs; need(['worker', 'owner', 'business'].every(k => /^[0-9a-f]{64}$/.test(va?.[k]?.vra ?? '') && /^[0-9a-f]{64}$/.test(va?.[k]?.vaa ?? '')), '/health lacks the three anchored V&A proofs');
+  for (const k of ['worker', 'owner', 'business']) for (const x of [va[k].vra, va[k].vaa]) need((await readAnchorAny(x, '')).found === true, `${k} V&A anchor ${x.slice(0, 8)} not readable on chain`);
   const rel = await readTransferAny(pr.release); need(rel.ok, 'T-2fd68914ac release is not a successful transfer on chain');
   const p = await get(LIVE.api + '/proof/T-6b49fdfa8c'); need(p.status === 200 && p.json?.worker === ev.worker, '/proof/T-6b49fdfa8c has no worker field equal to the evidence worker');
   need(!/Workers verify with Concordium Verify & Access V1 \(18\+, country of residence\)\. The TEAM/.test(JSON.stringify(p.json?.limits)), '/proof limits still carry the old present-tense claim');

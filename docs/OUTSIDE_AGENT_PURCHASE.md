@@ -6,7 +6,7 @@ This is QHands paying another team's agent. It is not a third-party user of QHan
 
 | Item | Value |
 | --- | --- |
-| When | 4 Dec 2026, 01:33 Cairo (UTC+2), Concordium testnet only |
+| When | 5 Dec 2026, 01:33 Cairo (UTC+2; 4 Dec 23:33 UTC), Concordium testnet only |
 | Buyer | agent 1716, paying from its funding account `46FcpKjf…UfcdfJiMCXZ` |
 | Seller | registry agent token 1476 on `<12802,0>`, status Active, owner = agentWallet = `42jaZZgd…VzmRjNB` |
 | Service | "does this Concordium account belong to the name I was told to pay?" (a payee check) |

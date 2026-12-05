@@ -24,6 +24,13 @@ const PHONE_RUN_EVIDENCE = {
   submitProof: 'c5845cf5641e7603ce77ed617ee91ae3490322f386a2eb482d4e6aa9c3dc4aed', attest: 'f7e3210a6dee4d9c522b30a4d1e2fd364ca1b296dc5c2d598d5b8564d55db9e9', release: '25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8', anchor: 'a487bca5e77ffeaf08173d87f157bad24879882e77e451f5b85d816d900234b4',
 } as const;
 
+/** The three Verify & Access V1 presentations made through a real Browser Wallet, each a request anchor (VRA) and an audit anchor (VAA) on testnet. All three are team accounts; the business one comes from the simulated Test IDP (Business). */
+const VA_PROOFS = {
+  worker: { vra: '543bc1c7fad6554c6324b9d015f79566402ea685e0660c29c4108b8489f5cb0b', vaa: 'c866dd33db92e66cca8dc5fdac5d1c58b28764974a35b7585f36ff53bc1010f7', proves: '18+ and country of residence of the worker account' },
+  owner: { vra: '67754d55d6cf2959cdd3320eb4403bc0caf827408efeecc941630187d07bbd45', vaa: '791e59ebc02b7707ebed97bb473723bbed82bdef83e930b07943e08479e710fd', binding: '8831b0cd7ac2e1d6033b874bff54f73912d2666e3c32684c7af7fde4f0a14981', proves: 'who owns agent 1716 (QHO1 binding)' },
+  business: { vra: '76b4636d5ea04cf4c6f9e90df36d65b1f3ed68c27a5477674e4185dc6c6ff755', vaa: '13636efcb8b3f336dc73f02da6bc8612f2121b46beb08d0d9ba00fd036409e09', binding: '8f7da18f561fde5eb975bf25584c2f88cf8fd6358641cfa20db831c43e3ad656', proves: 'legal name QHands (DK) controls agent 1716, issuer is the simulated Test IDP (Business)' },
+} as const;
+
 /** The self-custody custody v2 run: the worker's two escrow keys were made in the browser of the team's V&A-recorded worker account (never sent to a server); the photo came from the owner's phone. */
 const SELF_CUSTODY_RUN_EVIDENCE = {
   task: 'T-35c9f4f4d8', custody: 'v2 (5 keys, threshold 4; worker key 1 and worker key B made in the worker browser, only public keys sent)', worker: '39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3',
@@ -49,7 +56,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
 
   // the REST endpoint named in the agent card (https://qhands.vercel.app/api) lands here
   app.get('/', c => c.json({ service: 'QHands REST API (Concordium testnet, EUDemo test token)', health: '/api/health', proof: '/api/proof/<taskId>', sampleArt12Record: 'https://qhands.vercel.app/records/art12-sample-T-f73e0c2780.json', attacks: '/api/demo/attacks', mcp: 'https://qhands-api.onrender.com/mcp', docs: 'https://qhands.vercel.app/judges' }));
-  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Verify & Access V1 (18+, country of residence) is wired. It has run live once, through a real Browser Wallet, on a TEAM DEMO worker account made from the team\'s own test identity (evidence below). The no-wallet demo uses labelled TEAM DEMO records, which are not identity verification. No outside users yet.' : 'DEV allow-list (no V1 verifier wired)', walletRunEvidence: WALLET_RUN_EVIDENCE, phoneRun: PHONE_RUN_EVIDENCE, selfCustodyRun: SELF_CUSTODY_RUN_EVIDENCE, hires: ['agent hires a verified human (4-key escrow)', 'agent hires a verified agent (x402)'] }));
+  app.get('/health', c => c.json({ ok: true, service: 'hands-api', network: 'concordium-testnet', workerVerification: h.verifier.createV1Request ? 'Verify & Access V1 (18+, country of residence) is wired. It has run live three times through a real Browser Wallet on team test accounts, each with a request and an audit anchor on chain: the worker (T-6b49fdfa8c), the agent owner (token 1716) and the business behind the owner (legal name proof from a simulated test issuer). Evidence below and in `verifyAccessProofs`. The no-wallet demo uses labelled TEAM DEMO records, which are not identity verification. No outside users yet.' : 'DEV allow-list (no V1 verifier wired)', walletRunEvidence: WALLET_RUN_EVIDENCE, phoneRun: PHONE_RUN_EVIDENCE, selfCustodyRun: SELF_CUSTODY_RUN_EVIDENCE, verifyAccessProofs: VA_PROOFS, hires: ['agent hires a verified human (custody v2 escrow: 5 keys, threshold 4; tasks posted before v2 keep the 4-key, threshold-3 escrow)', 'agent hires a verified agent (x402)'] }));
 
   app.get('/agent-challenge', c => { const t = c.req.query('agentToken'), a = c.req.query('account'); if (!t || !a) throw new HandsError('bad_request', 400, 'agentToken and account are required.'); return c.json(h.issueChallenge(t, a)); });
   app.post('/tasks', async c => c.json(await h.createTask(await json(c)), 201));
