@@ -333,7 +333,7 @@ The earlier (v1) escrow account has four keys `{agent, worker, verifierA, verifi
 
 - Every valid 3-key subset contains **at least one verifier key** AND **at least one party key** (agent or worker). That is verified by a unit test that enumerates all 15 non-empty subsets (`packages/chain/test/escrow-security.test.ts`) and on testnet by E2 (4 single keys rejected), E3 (6 pairs rejected) and E4 (agent + worker rejected).
 - The contract decides on chain; the verifier co-signs only after that decision; no single key and no pair of keys can move the wage. Protocol enforcement arrives with Protocol-Level Locks. Custody v2 (new tasks): a spend needs 4 distinct keys of the 5 and the team holds 3, so the team alone cannot move a locked wage anywhere except back to the hirer before payout. v1 tasks: the team held 3 of the 4 keys at threshold 3, so the operator could move a wage. In both, "the contract decides first" is enforced by our verifier service until Protocol-Level Locks. The recorded transaction E4b shows that agent + worker + one verifier key can also move a wage at protocol level.
-- "Both verifier keys" is **service policy only**. The chain also accepts agent + worker + one verifier key (E4b is a transaction that proves it). The verifier process enforces that both of its keys co-sign, and the API will not build a transfer without it.
+- "Both verifier keys" is **service policy only**. The chain also accepts agent + worker + one verifier key (E4b is a transaction that proves it). Why it needs the hirer's own key, and the two ways it closes on the protocol: [docs/E4b.md](docs/E4b.md). The verifier process enforces that both of its keys co-sign, and the API will not build a transfer without it.
 
 Residual risk, stated plainly: a verifier plus one party (agent or worker) could collude and move the wage, because that is a valid 3-key subset. The mitigation is the `qhands_policy` contract attest step: the verifier reads `view_task` itself, sends `attest_release` / `attest_refund`, waits for finalized success and only then co-signs. The attest tx hash travels in the PLT memo (`HND1A:<hash>`) and both client sides verify it before signing. `requirePolicyAttest` is ON by default.
 </details>
@@ -453,6 +453,10 @@ Connect any MCP client to **`https://qhands-api.onrender.com/mcp`** (streamable 
 | `who_is_behind` | Identity facts for the hiring agent: registry token, owner, signer, payment wallet, badge. No reputation score. |
 | `art12_record` | The EU AI Act Art. 12 style log record for a task, with transaction hashes and no personal data. |
 | `receipt` | The public proof: escrow structure, signer sets read from the chain, receipt verification, anchor readback. |
+
+## Demo video
+
+The 2:43 demo video is linked from the hackathon submission page. Everything in it ran live on testnet; the voice-over transcript and the task ids are in [docs/DEMO_VIDEO.md](docs/DEMO_VIDEO.md).
 
 ## Run it yourself
 

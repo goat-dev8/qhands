@@ -25,6 +25,12 @@ export default function Attack() {
   const done = live.filter(c => states[c.id]?.status === 'done');
   const passed = done.filter(c => (states[c.id] as { result: { pass: boolean } }).result.pass).length;
   const moved = Object.values(states).filter(s => s.status === 'done' && s.result.movedFunds).length;
+  // until you run them yourself, show the newest result stored by the API for every check (with its time)
+  const sv = server.data && server.data.run > 0 ? server.data : null;
+  const mine = done.length > 0;
+  const scoreVal = mine ? `${passed}/${done.length}` : sv ? `${sv.passed}/${sv.run}` : '0/0';
+  const scoreSub = mine ? 'behaved as expected in your run' : sv ? `refused as expected, newest stored run ${utcShort(sv.newestAt!)}` : 'no stored run yet';
+  const movedVal = mine ? moved : sv ? sv.movedFunds : 0;
   const big = 'text-[34px] sm:text-[44px]';
   return (
     <div>
@@ -32,8 +38,8 @@ export default function Attack() {
         aside={q.data && <Source title="Live checks run against the node or the API code on request" />} />
       <div className="mt-5"><StatRow n={3}>
         <div><Flap acc value={live.length || 0} className={big} label={`${live.length} live checks`} /><p className="mt-2 text-[14.5px] text-muted">live checks against the node</p></div>
-        <div><Flap value={`${passed}/${done.length}`} className={big} label={`${passed} of ${done.length} behaved as expected`} /><p className="mt-2 text-[14.5px] text-muted">behaved as expected so far</p></div>
-        <div><Flap value={moved} className={big} label={`${moved} checks moved funds`} /><p className="mt-2 text-[14.5px] text-muted">times the wage moved</p></div>
+        <div><Flap value={scoreVal} className={big} label={scoreSub} testId="attack-score-flap" /><p className="mt-2 text-[14.5px] text-muted">{scoreSub}</p></div>
+        <div><Flap value={movedVal} className={big} label={`${movedVal} checks moved funds`} /><p className="mt-2 text-[14.5px] text-muted">times the wage moved</p></div>
       </StatRow></div>
       <div className="mt-5 flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="flex flex-col gap-5">
@@ -48,7 +54,7 @@ export default function Attack() {
         </div>
         <Card className="order-first flex flex-col gap-4 !p-5 sm:!p-6 lg:order-none">
           <h2 className="headline text-[28px] sm:text-[32px]">No key alone. No pair.</h2>
-          <p className="text-[15.5px] text-muted">The first grid is the escrow every new task gets (five keys, needs four); the second is the older shape (four keys, needs three) that earlier tasks keep. {ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
+          <p className="text-[15.5px] text-muted">The first grid is the escrow every new task gets (five keys, needs four); the second is the older shape (four keys, needs three) that earlier tasks keep. {ENFORCEMENT} {ENFORCEMENT_NOTE} <a className="underline decoration-signal underline-offset-4" href="https://github.com/goat-dev8/qhands/blob/main/docs/E4b.md" target="_blank" rel="noreferrer">The one set that needs only one verifier (E4b) needs the hirer's own key: read why, and how it closes →</a></p>
           <div className="flex flex-wrap items-center gap-3">
             <Btn tone="primary" onClick={runAll} busy={all || q.isLoading} disabled={!q.data}>{q.isLoading ? 'Waking the API (free host, up to a minute)…' : `Run all ${live.length || ''} live checks`}</Btn>
             <span className="num text-sm text-muted" data-testid="attack-score">{done.length > 0 ? <><strong className="text-ink">{passed}</strong> of {done.length} behaved as expected</> : 'not run yet'}</span>

@@ -57,11 +57,20 @@ export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel, v2 = tru
         {[0, 1, 2].map(i => <g key={i}><circle cx={C[i][0]} cy={C[i][1]} r={R} fill="none" stroke="var(--color-paper)" strokeWidth={12} /><motion.circle cx={C[i][0]} cy={C[i][1]} r={R} fill="none" stroke={RING_CLS[i]} strokeWidth={i === 0 ? 5 : 4} {...draw(stage >= 3, 0.4 + i * 0.15, 0.8)} /></g>)}
         {[[0, 100, 160], [1, 220, 280]].map(([i, a, b]) => <g key={i}><path d={arcD(i, a, b)} fill="none" stroke="var(--color-paper)" strokeWidth={12} /><path d={arcD(i, a, b)} fill="none" stroke={RING_CLS[i]} strokeWidth={i === 0 ? 5 : 4} /></g>)}
       </motion.g>
-      <motion.g {...fade(stage >= 3, 0.9)}>
-        <text x={CX + R + 26} y={CY + 62} fill="var(--color-ink)" style={{ font: '800 30px var(--font-display)', letterSpacing: '-0.02em' }}>{wageLabel ?? '1.0'}</text>
-        <text x={CX + R + 26} y={CY + 84} className="rt" fill="var(--color-muted)">EUDemo released</text>
-        <text x={CX + R + 26} y={CY + 102} className="rt" fill="var(--color-muted)">{v2 ? 'keys 1 + 2 + 3 + 4' : 'keys 1 + 2 + 3'}</text>
-      </motion.g>
+      {/* the release text exists in the page only after a real release (never hidden-but-present for unfinished tasks) */}
+      {stage >= 3 ? (
+        <motion.g {...fade(true, 0.9)}>
+          <text x={CX + R + 26} y={CY + 62} fill="var(--color-ink)" style={{ font: '800 30px var(--font-display)', letterSpacing: '-0.02em' }}>{wageLabel ?? '1.0'}</text>
+          <text x={CX + R + 26} y={CY + 84} className="rt" fill="var(--color-muted)">EUDemo released</text>
+          <text x={CX + R + 26} y={CY + 102} className="rt" fill="var(--color-muted)">{v2 ? 'keys 1 + 2 + 3 + 4' : 'keys 1 + 2 + 3'}</text>
+        </motion.g>
+      ) : stage >= 1 ? (
+        <g data-testid="rings-not-released">
+          <text x={CX + R + 26} y={CY + 62} fill="var(--color-ink)" style={{ font: '800 22px var(--font-display)', letterSpacing: '-0.02em' }}>{wageLabel ?? ''} locked</text>
+          <text x={CX + R + 26} y={CY + 84} className="rt" fill="var(--color-muted)">not released yet</text>
+          <text x={CX + R + 26} y={CY + 102} className="rt" fill="var(--color-muted)">{stage >= 2 ? 'waiting for the co-signatures' : 'the contract has not approved'}</text>
+        </g>
+      ) : null}
       {/* anchor drops onto the chain */}
       <motion.path d={`M${CX} ${CY + R + D - 4} L${CX} 500`} stroke="var(--color-ok)" strokeWidth={2.5} strokeDasharray="2 7" strokeLinecap="round" fill="none" {...draw(stage >= 4, 0, 0.6)} />
       <motion.g initial={false} animate={{ opacity: stage >= 4 ? 1 : 0, y: stage >= 4 || reduce ? 0 : -40 }} transition={t(stage >= 4 ? 0.45 : 0, 0.6)}>

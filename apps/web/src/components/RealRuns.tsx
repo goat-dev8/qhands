@@ -1,8 +1,22 @@
 import { Link } from 'react-router-dom';
 import { Card, SectionTitle, Tag, TxLink } from './ui';
 
-/** The two newest real runs on production (testnet), with what each one is and is not. Hashes are testnet transactions. */
+/** The newest real runs on production (testnet), with what each one is and is not. Hashes are testnet transactions. */
 export const REAL_RUNS = [
+  {
+    task: 'T-b09912dddb', title: 'Above the owner\'s cap, owner-signed consent, live phone photo, photo-content checks by agent 1722, paid 2 EUDemo',
+    what: 'The hire paid 2.0 EUDemo, above agent 1716\'s 1.0 EUDemo cap, so the owner signed this exact hire in the Concordium Wallet first. The worker took the photo live on a phone with the one-time word written on paper. Before paying, agent 1716 bought the photo check from agent 1722 over x402: a vision model transcribed the handwriting and the server matched it to the issued word (pass), no earlier task used a near-identical picture, and no editing marker. Released with keys 1, 2, 3 and 4 and anchored.',
+    honest: 'Team accounts on both sides (agent 1716, team worker) and the owner\'s phone. The first check of this task used an older reader that also saw the caption strip; the re-check linked here is the vision read of the paper. Not an outside user.',
+    tag: 'custody v2 · consent above cap · x402 photo check',
+    txs: [['fund', '9f66c83e7103df3d0bbdff893ee147abf98e3b7169b8d69f7072ac39f9c2db7e'], ['photo check paid to 1722 (x402)', 'bf5d5467d3bfe84f96c1f470939578669ea40878545eb3d97829deb2ab65f95e'], ['release', 'c5b7c9570c549b31ec317a232befad2b59d175fdd651e51eb3e5fba94a70106a'], ['anchor', '40e5cb79bc787ff4d169d607274b267d46b4f50f9d98527adf6ca58738452cdd']] as [string, string][],
+  },
+  {
+    task: 'T-916f815e96', title: 'A photo that should fail: refused, 1722 not paid, wage still locked',
+    what: 'A second task issued a new one-time word, but the paper in the photo still showed the old one. The photo-content check read the paper, found the wrong word and refused: agent 1722 was not paid and the wage was not released. The 1.0 EUDemo stays locked in the escrow until the deadline path returns it.',
+    honest: 'A refusal has no payment transaction by design; the fund transaction shows the wage locked, and this proof page shows no release. Team accounts. An earlier reader had passed this photo by reading the caption strip: that hole is fixed and this refusal is the re-check.',
+    tag: 'refused · not paid · wage locked',
+    txs: [['fund (wage locked)', '0ca16ce24af6fc8b521dd4073e9d71313d02e6b081c6fb24e82b15e87bbb648f']] as [string, string][],
+  },
   {
     task: 'T-35c9f4f4d8', title: 'Self-custody v2: worker keys only in the worker browser, live phone photo, paid',
     what: 'The verified worker account made both of its escrow keys in its own browser (only public keys left it), accepted with the Concordium Browser Wallet holding 0 CCD, handed the camera step to a phone, and was paid 1.0 EUDemo. The release was signed by keys 1, 2, 3 and 4: worker, both verifiers and the worker\'s second key. Agent 1722 checked the photo against the capture link, the nonce word, the time window and the image before it was paid.',
@@ -37,7 +51,7 @@ export function RealRuns({ compact = false }: { compact?: boolean }) {
   );
   return (
     <Card className="!border-signal/60">
-      <SectionTitle aside={<Tag kind="pass">Real runs · testnet</Tag>}>Start here: three real runs</SectionTitle>
+      <SectionTitle aside={<Tag kind="pass">Real runs · testnet</Tag>}>Start here: {REAL_RUNS.length} real runs</SectionTitle>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {REAL_RUNS.map(r => (
           <div key={r.task} className="rounded-xl border border-line p-3 text-sm">
@@ -49,6 +63,20 @@ export function RealRuns({ compact = false }: { compact?: boolean }) {
           </div>
         ))}
       </div>
+    </Card>
+  );
+}
+
+/** On a proof page: what this real run is and is not, with its transactions, when the task is one of the runs above. */
+export function RealRunNote({ taskId }: { taskId: string }) {
+  const r = REAL_RUNS.find(x => x.task === taskId);
+  if (!r) return null;
+  return (
+    <Card className="!border-signal/60" data-testid="real-run-note">
+      <SectionTitle aside={<Tag kind="pass">Real run · testnet</Tag>}>{r.title}</SectionTitle>
+      <p className="text-sm">{r.what}</p>
+      <ul className="mt-2 space-y-1 text-sm">{r.txs.map(([l, h]) => <li key={h}>{l} <TxLink hash={h} label={`${h.slice(0, 10)}…`} /></li>)}</ul>
+      <p className="mt-2 text-sm text-muted"><strong>What this is not.</strong> {r.honest}</p>
     </Card>
   );
 }

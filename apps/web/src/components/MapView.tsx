@@ -26,7 +26,7 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
         (ml as unknown as { setWorkerUrl?: (u: string) => void }).setWorkerUrl?.(workerUrl);
         const m = new ml.Map({
           container: el.current, center: [center.lon, center.lat], zoom: 13, attributionControl: { compact: true },
-          style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', 'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors © CARTO' } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#14120E' } }, { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.4, 'raster-brightness-max': 0.95, 'raster-contrast': 0.1 } }] },
+          style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#14120E' } }, { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.5, 'raster-brightness-max': 0.8 } }] },
         });
         m.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
         map.current = m;
@@ -62,6 +62,16 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
     })();
   }, [pins, me, onPick, ready]);
   useEffect(() => { map.current?.easeTo({ center: [center.lon, center.lat], duration: 400 }); }, [center.lat, center.lon]);
+  // fit the view to the task pins (and you) so every open task is on screen
+  const fitKey = pins.map(p => p.id).join(',');
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const pts = [...pins.map(p => [p.lon, p.lat] as [number, number]), ...(me ? [[me.lon, me.lat] as [number, number]] : [])];
+    if (pts.length === 0) return;
+    if (pts.length === 1) { m.easeTo({ center: pts[0], zoom: 14, duration: 400 }); return; }
+    const lons = pts.map(p => p[0]), lats = pts.map(p => p[1]);
+    m.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 60, maxZoom: 15, duration: 400 });
+  }, [fitKey, ready, me?.lat, me?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   if (failed) return <div role="status" className="flex h-64 items-center justify-center rounded-2xl border border-line bg-card p-4 text-center text-sm text-muted">Map unavailable here ({failed}). The task list below works the same.</div>;
   return (
     <div className="relative">

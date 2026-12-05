@@ -8,6 +8,7 @@ import { RingsArt, RingsFacts, type RingsStage } from '../components/QuorumRings
 import { useProofFields } from '../lib/proofFields';
 import { short } from '../lib/format';
 import { WalletRun } from '../components/WalletRun';
+import { RealRunNote } from '../components/RealRuns';
 import { WALLET_RUN } from '../lib/walletRun';
 import { PolicyTxs } from '../components/PolicyTxs';
 import { CaptureInfoCard } from '../components/CaptureInfoCard';
@@ -28,6 +29,7 @@ export default function Proof() {
   return (
     <div className="space-y-5">
       <PageHead title={<>Proof <span className="hash text-[22px] font-medium tracking-normal text-muted sm:text-[28px]">{taskId}</span></>} lead={`Public and checkable by anyone: the contract's decision, the ${v2 ? 'four keys (custody v2)' : 'three keys'} that moved the wage, and the anchor on chain. Signatures are verified in this browser.`} />
+      <RealRunNote taskId={taskId} />
       {q.isLoading && <div className="space-y-3" role="status"><p className="text-sm text-muted">Reading this proof from the API and re-reading its transactions on the Concordium testnet node…</p><Sk className="h-[420px] w-full rounded-2xl" /></div>}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {p && (<>
