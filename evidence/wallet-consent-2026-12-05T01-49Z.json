@@ -1,0 +1,52 @@
+{
+  "what": "Live owner wallet consent for an above-cap hire (cap 1.000000 EUDemo, wage 2.000000 EUDemo), consumed through the hosted MCP hire_human",
+  "network": "concordium-testnet",
+  "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+  "agentToken": "1716",
+  "question": {
+    "v": 1,
+    "kind": "hire_human",
+    "agentToken": "1716",
+    "task": "Is the bakery on Elmegade open now? Photo of its door. @ Bakery Elmegade 55.6931,12.5498 r=300m",
+    "wageMicro": "2000000",
+    "worker": "verified human near the place",
+    "deadline": "2026-12-06T01:45:00.000Z"
+  },
+  "issuedAt": "2026-12-05T01:45:55.568Z",
+  "signedMessage": "QHands owner consent v1\nagent token: 1716\nkind: hire_human\nwage: 2000000 micro EUDemo\nworker: verified human near the place\ndeadline: 2026-12-06T01:45:00.000Z\ntask sha256: 6d4680f8e88d3feab7a35eed88e3e25fd5122a6246f3a9f6d3a03e1fc32d8ad2\nquestion sha256: 78d2948bc836d145198f6a42080fc2ade5fbfe8858c6b0fe1ca9f6e986b8e9c9\nissued: 2026-12-05T01:45:55.568Z\nI approve exactly this hire. Valid for one hire within one hour.",
+  "signature": {
+    "0": {
+      "0": "4c8cca1a4a53aa7b4f35bb6c95eb3111a17215e5692938700583e421013670254b8be7913bafc0b634b1ff649a902bd6ba2f6ed6e9333182685342e1e542a809"
+    }
+  },
+  "verifiedAgainst": "the signing keys the chain holds for the owner account (verifyControlOnChain)",
+  "attempts": [
+    {
+      "at": "before 2026-12-05T01:49Z (same hour)",
+      "mcpResult": "agent_control_required",
+      "note": "First attempt reached the ledger and recorded the consent but the hire failed before a task existed (the hosted agent had no control proof for POST /tasks). The consent was therefore spent without a hire. Fixed in commit 481cfbd: the hosted agent proves control with the owner key and a wallet consent is used up only after the hire succeeded. The same still-unspent signature (inside its hour) was then used."
+    },
+    {
+      "at": "2026-12-05T01:49:28Z",
+      "mcpResult": "hire ok",
+      "taskId": "T-fd1bd44c44",
+      "status": "posted"
+    },
+    {
+      "at": "2026-12-05T01:49Z, seconds after the hire",
+      "mcpResult": "refused: owner consent refused (replayed). this wallet consent was already used for a hire"
+    },
+    {
+      "at": "2026-12-05T01:49Z",
+      "mcpResult": "refused: consent_required (same above-cap hire, no consent)"
+    }
+  ],
+  "task": {
+    "id": "T-fd1bd44c44",
+    "status": "posted",
+    "escrowAccount": "38FviPhdSyEVKHbajuKGBUs3Tx2oZ45uX5JeX2b43uFJgrDkAF",
+    "custodyVersion": 2,
+    "link": "https://qhands-api.onrender.com/tasks/T-fd1bd44c44"
+  },
+  "txHashes": "none yet: a posted task has no on-chain transaction until a worker accepts (the escrow is deployed and funded on accept). The consent itself is a wallet signature, not a transaction."
+}

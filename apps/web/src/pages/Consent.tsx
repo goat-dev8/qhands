@@ -45,6 +45,12 @@ export default function Consent() {
         <p className="mt-1 text-sm">The signature checks out against the keys the chain holds for your account. Give this to the agent as <code>consent_wallet</code>; it works for this one hire, within one hour.</p>
         <pre className="hash mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-raise p-2 text-xs" data-testid="consent-blob">{blob}</pre>
       </Card>}
+      <Card>
+        <h2 className="headline text-[21px]">Recorded run</h2>
+        <p className="mt-1 text-sm">Owner <code className="hash">3a822…rHx1A</code> signed consent for agent 1716 to hire a verified human for 2 EUDemo (cap 1). The hosted MCP <code>hire_human</code> then created task{' '}
+          <a className="underline" href="https://qhands-api.onrender.com/tasks/T-fd1bd44c44" target="_blank" rel="noreferrer">T-fd1bd44c44</a> (custody v2, posted). Using the same signature again was refused (replayed), and the same hire without consent was refused (consent_required).
+          A posted task has no on-chain transaction until a worker accepts. The first attempt failed before any task existed (agent control proof missing on the hosted agent) and spent the entry; it was fixed so consent is used up only after a successful hire. Full record: <code>evidence/wallet-consent-2026-12-05T01-49Z.json</code>.</p>
+      </Card>
     </div>
   );
 }
