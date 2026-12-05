@@ -1,0 +1,33 @@
+{
+ "network": "concordium-testnet",
+ "taskId": "T-a68408cf1d",
+ "escrow": "3U2VTFtXJ4wtkh3bp8FqzAy6161sPCmZuhDLJRFCrwbUh4ksv4",
+ "custodyThreshold": 4,
+ "escrowKeyIndexes": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "hostedVerifierAAnswer": {
+  "hasVerifierA": true,
+  "hasVerifierB": false,
+  "matchesEscrowKey2": true
+ },
+ "keyBHeldByA": false,
+ "attempts": [
+  {
+   "label": "key A alone, honest signature count (1)",
+   "outcome": "rejected_by_node",
+   "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+  },
+  {
+   "label": "key A alone, claiming 4 signatures",
+   "outcome": "rejected_by_node",
+   "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+  }
+ ],
+ "allRefused": true,
+ "note": "Key A alone is 1 of the required 4 keys. The hosted verifier A answers with key A only; it cannot produce signature B."
+}

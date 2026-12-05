@@ -48,6 +48,7 @@ Before v15 both verifier keys (A and B) lived in one service. That meant the nor
 
 | | Verifier A (`qhands-verifier`) | Verifier B (`qhands-verifier-b`) |
 |---|---|---|
+| Host | Render (free) | Vercel (free Hobby): separate provider, separate secrets |
 | Escrow key | A only (key index 2) | B only (key index 3) |
 | HMAC secret with the API | `VERIFIER_HMAC_SECRET` | `VERIFIER_B_HMAC_SECRET`, a different value (the API refuses to start if they are equal) |
 | Database / key file | Postgres, encrypted key file, own KEK | none (each task key is re-derived from its root key) |
@@ -61,4 +62,8 @@ The API asks both services separately and joins the two signatures; if either on
 
 **It is still not closed.** One verifier key plus the hirer and the worker is still four keys, and the node accepts them without any contract decision. This stays open until the escrow shape changes (the two proposals above) or Protocol-Level Locks hold the wage.
 
-Hosting status (5 Dec 2026): the service, its tests and the `check:live` claim L18 exist; the hosted `qhands-verifier-b` could not be created because the Render workspace is at its 25-resource limit, so the hosted verifier A still holds both keys until it is. See `KEY_MAP.md`.
+Hosting status (5 Dec 2026): live. Verifier B runs on Vercel as serverless functions (`https://qhands-verifier-b.vercel.app/api`), the API (Render) holds its own HMAC secret for it, and hosted verifier A no longer holds key B (`VERIFIER_ROLE=a`). `check:live` claim L18 checks it from outside. The same operator still runs both providers' accounts. See `KEY_MAP.md`.
+
+### Replay protection without a database
+
+Verifier B has no database, so its replay defence is: (1) the HMAC covers method, path, a timestamp and the body hash, and a request older or newer than 60 s is refused; (2) each function instance remembers the signatures it has seen for 120 s and refuses a repeat. A serverless platform can route a replay to a fresh instance with an empty cache, so (2) is best effort. This is why a replay is harmless: a co-sign request can only be answered with a signature over the digest of the exact transfer in the request, and that transfer is checked against the chain (the escrow, the amount, the recipient, the worker signature, the attest transaction and the memo). Ed25519 signing is deterministic, so the same request always yields the same signature (a test asserts the second answer is byte-identical to the first). The replayer learns nothing new and can only obtain a signature the service had already given, over a transfer that was already approved; to turn it into a payment one would still need the other four keys of the escrow. The one-direction rule ("never both release and refund") does not live in B's memory either: the contract's task is Released or Refunded, never both, and B reads that state before it signs.
