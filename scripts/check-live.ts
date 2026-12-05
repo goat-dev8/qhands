@@ -229,6 +229,14 @@ await claim('L16', 'Self-custody custody v2 run T-35c9f4f4d8: the worker held bo
   return `release ${sc.release.slice(0, 10)}... by keys 1,2,3,4; 1722 check ${c.json.photoCheck.tx?.hash?.slice(0, 10)}... hash + 4 binding checks ok`;
 });
 
+await claim('L17', 'The paying agent account holds 0 CCD: it pays only in the EUDemo PLT token and every fee is sponsored', async () => {
+  const PAYER = '46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ'; // QHands agent 1716's payment account (the sender of every x402 payment and escrow funding)
+  const r = await get(`${WALLET_PROXY}/v0/accBalance/${PAYER}`); need(r.status === 200 && r.json?.currentBalance, `wallet-proxy answered ${r.status}`);
+  const ccd = BigInt(r.json.currentBalance.accountAmount); need(ccd === 0n, `payer ${PAYER.slice(0, 8)}… holds ${ccd} microCCD, expected 0`);
+  const h = await get(LIVE.api + '/health'); need(h.json?.payerCcdZero?.tx && /^[0-9a-f]{64}$/.test(h.json.payerCcdZero.tx), '/health does not carry the drain transaction');
+  return `${PAYER.slice(0, 8)}… holds 0 CCD (wallet-proxy accBalance); drain tx ${h.json.payerCcdZero.tx.slice(0, 10)}…`;
+});
+
 const w = Math.max(...rows.map(r => r.id.length));
 for (const r of rows) console.log(`${r.verdict.padEnd(7)} ${r.id.padEnd(w)}  ${r.claim}\n${' '.repeat(9 + w)}${r.detail}`);
 const n = (v: Verdict) => rows.filter(r => r.verdict === v).length;
