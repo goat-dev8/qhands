@@ -218,3 +218,35 @@ describe('verifier A alone cannot move a wage', () => {
     await expect(new SplitVerifier(onlyA, onlyA).provision('T-x-3')).rejects.toThrow(/escrow key B/);
   });
 });
+
+describe('replay without a database (Vercel serverless)', () => {
+  it('a replayed co-sign request yields the identical signature over the same transfer: replaying it gains nothing', async () => {
+    const r = await rig(); const id = await r.toSubmitted(); await r.agent.approve(id, { retries: 0 });
+    await r.worker.signPending({ expectRelease: { escrow: (await r.agent.status(id)).escrowAccount, micro: '1500000' } });
+    const good = r.sentToB.at(-1)!;
+    // a fresh function instance has an empty replay cache: the same request signed again (new HMAC timestamp) is accepted and the answer is byte-identical
+    const first = await r.clientB.cosignTransfer(good); const second = await r.clientB.cosignTransfer(good);
+    expect(second.verifierB).toBe(first.verifierB);
+    // and the signature is over the digest of exactly that transfer (checked against key B of the escrow on chain)
+    const { verifyKeySig } = await import('@qhands/chain');
+    expect(verifyKeySig(good.digest, first.verifierB, r.chain.accounts.get(good.params.sender)!.keys[3]!)).toBe(true);
+  });
+
+  it('the Vercel adapter strips /api, keeps the raw body for the HMAC and answers like the plain app', async () => {
+    const { buildVerifierB } = await import('../src/env.js'); const { handler } = await import('../src/vercel.js');
+    const chain = new FakeChain(); const policy = new FakePolicy(chain);
+    process.env.QHANDS_CRED_KEY_9 = ROOT_B; process.env.VERIFIER_B_HMAC_SECRET = SECRET_B; process.env.QHANDS_HOSTED = '1';
+    void buildVerifierB; void policy;
+    const call = async (method: string, url: string, body?: string, headers: Record<string, string> = {}) => {
+      const { Readable } = await import('node:stream'); const req: any = Readable.from(body ? [Buffer.from(body)] : []); req.url = url; req.method = method; req.headers = headers;
+      let status = 0; let out = ''; const res: any = { setHeader() {}, set statusCode(v: number) { status = v; }, get statusCode() { return status; }, end(b: Buffer | string) { out = String(b); } };
+      await handler(req, res); return { status, json: JSON.parse(out) };
+    };
+    const h = await call('GET', '/api/health'); expect(h.status).toBe(200); expect(h.json.service).toBe('qhands-verifier-b');
+    const unsigned = await call('POST', '/api/provision', JSON.stringify({ taskId: 'T-vercel-1' })); expect(unsigned.status).toBe(401);
+    const body = JSON.stringify({ taskId: 'T-vercel-1' });
+    const ok = await call('POST', '/api/provision', body, signRequest(SECRET_B, 'POST', '/provision', body)); expect(ok.status).toBe(200);
+    expect(ok.json.verifierB).toBe(deriveTaskKey(ROOT_B, 'T-vercel-1', 'b').publicKey);
+    const bad = await call('POST', '/api/provision', body, signRequest(SECRET_B, 'POST', '/api/provision', body)); expect(bad.status).toBe(401); // signed over the wrong path
+  });
+});

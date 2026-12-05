@@ -11,7 +11,8 @@ const hex = z.string().regex(/^[0-9a-f]+$/i);
  * It exposes the escrow co-signing surface and nothing else: no policy attest, no worker records, no Verify & Access.
  * Release and refund are co-signed only after B has read the contract's decision itself from finalized chain state.
  */
-export function createVerifierBApp(core: VerifierCore, hmacSecret: string) {
+export type ProbeFn = () => Promise<Record<string, unknown>>;
+export function createVerifierBApp(core: VerifierCore, hmacSecret: string, o: { probe?: ProbeFn } = {}) {
   const app = new Hono();
   hmacGuard(app, hmacSecret, 'VERIFIER_B_HMAC_SECRET');
   app.onError((e, c) => {
@@ -20,7 +21,8 @@ export function createVerifierBApp(core: VerifierCore, hmacSecret: string) {
     return c.json({ error: 'internal', message: safeErr(e) }, 500);
   });
   const body = (c: { get(k: never): unknown }) => JSON.parse(c.get('rawBody' as never) as string);
-  app.get('/health', c => c.json({
+  app.get('/health', async c => c.json({
+    ...(c.req.query('probe') === 'chain' && o.probe ? { chain: await o.probe() } : {}),
     ok: true, service: 'qhands-verifier-b', role: 'verifier B', escrowSigner: 'B only', database: false,
     note: 'Escrow signer B only. Own login, no database, nothing shared with verifier A. Co-signs a release or refund only after reading the policy contract decision and the attest transaction from finalized chain state itself.',
     reads: 'qhands_policy view_task and view_config at the last finalized block; the attest transaction and the PLT transfer memo',

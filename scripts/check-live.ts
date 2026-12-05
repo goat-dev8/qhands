@@ -15,7 +15,7 @@ const LIVE = {
   web: process.env.QHANDS_LIVE_WEB ?? 'https://qhands.vercel.app',
   api: process.env.QHANDS_LIVE_API ?? 'https://qhands-api.onrender.com',
   verifier: process.env.QHANDS_LIVE_VERIFIER ?? 'https://qhands-verifier.onrender.com',
-  verifierB: process.env.QHANDS_LIVE_VERIFIER_B ?? 'https://qhands-verifier-b.onrender.com',
+  verifierB: process.env.QHANDS_LIVE_VERIFIER_B ?? 'https://qhands-verifier-b.vercel.app/api',
   factory: process.env.QHANDS_LIVE_FACTORY ?? 'https://qhands-factory.onrender.com',
 };
 type Verdict = 'PASS' | 'FAIL' | 'UNKNOWN';
