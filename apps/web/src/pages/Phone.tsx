@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { photoCheckWords } from '../lib/walletTx';
+import { phoneSteps } from '../lib/phoneSteps';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, plain } from '../lib/api';
@@ -45,7 +46,7 @@ export default function Phone() {
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {s && (
         <ol className="grid grid-cols-5 gap-1 text-[11.5px] leading-tight" aria-label="Steps">
-          {['Location', 'Task posted', 'Worker accepts', 'Your photo', 'Paid'].map((n, i) => <li key={n} className={`rounded-lg border px-1.5 py-1.5 ${i + 1 < step ? 'border-ok/50 text-ok-text' : i + 1 === step ? 'border-signal text-ink' : 'border-line text-muted'}`}><span className="num block">{i + 1}</span>{n}</li>)}
+          {phoneSteps(s, t).map(p => <li key={p.n} data-state={p.state} className={`rounded-lg border px-1.5 py-1.5 ${p.state === 'done' ? 'border-ok/50 text-ok-text' : p.state === 'refused' ? 'border-bad/50 bg-bad-tint text-bad-text' : p.state === 'current' ? 'border-signal text-ink' : 'border-line text-muted'}`}><span className="num block">{p.n}</span>{p.label}</li>)}
         </ol>
       )}
       {s && !s.locationShared && (
