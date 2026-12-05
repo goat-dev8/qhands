@@ -10,7 +10,8 @@ describe('hosted agent keys survive a restart', () => {
     const cfg = { agentToken: '1716', agentAccount: 'acct', signFunding: async () => 'sig' };
     const a = new AgentSide(new HandsHttp('http://127.0.0.1:1'), { ...cfg, store: fileKeyStore(file) });
     a.adopt('T-1', 'agent-key-1'); a.adopt('T-2', 'agent-key-2');
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    // POSIX permission bits only exist off Windows (NTFS reports 0o666 for every file, which is why this failed on the Windows dev box and passed on Linux)
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(readFileSync(file, 'utf8')).toContain('agent-key-2');
     // "restart": a fresh AgentSide reading the same (restored) file
     const b = new AgentSide(new HandsHttp('http://127.0.0.1:1'), { ...cfg, store: fileKeyStore(file) });

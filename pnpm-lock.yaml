@@ -35,9 +35,15 @@ importers:
       '@qhands/verifier':
         specifier: workspace:*
         version: link:apps/verifier
+      '@qhands/verifier-b':
+        specifier: workspace:*
+        version: link:apps/verifier-b
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.7
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
@@ -148,6 +154,24 @@ importers:
       '@qhands/chain':
         specifier: workspace:*
         version: link:../../packages/chain
+      hono:
+        specifier: ^4.6.0
+        version: 4.13.23
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
+
+  apps/verifier-b:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^1.13.0
+        version: 1.19.19(hono@4.13.23)
+      '@qhands/chain':
+        specifier: workspace:*
+        version: link:../../packages/chain
+      '@qhands/verifier':
+        specifier: workspace:*
+        version: link:../verifier
       hono:
         specifier: ^4.6.0
         version: 4.13.23

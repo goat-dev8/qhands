@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { presignedRefundMemo, signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type BusinessAuditResult, type RecordFromPresentationRequest, type RecordFromPresentationResult, withPolicyInstance } from '@qhands/chain';
+import { presignedRefundMemo, signDigestHex, verifyKeySig, VerifierRefusal, policyParams, approvalDigestHex, attestMemo, verifyAttestTx, type PolicyTx, type PolicyTask, type PolicyWorker, type PolicyRead, type RecordWorkerRequest, type RecordWorkerResult, type AttestRequest, type AttestResult, type CosignDeployRequest, type CosignTransferRequest, type VerifierPort, type VerifierPublicKeys, type VerifierSigs, currentPolicyInstance, type PreparedEscrow, type TransferParams, type CreateV1RequestResult, type BusinessAuditResult, type RecordFromPresentationRequest, type RecordFromPresentationResult, withPolicyInstance } from '@qhands/chain';
 import { issueRequestMac, checkRequestMac, V1_REQUEST_TTL_MS } from './v1-mac.js';
-import { KeyStore } from './keystore.js';
+import { KeyStore, type TaskKeys } from './keystore.js';
 import type { V1Port } from './v1.js';
 /** MAC domain of business-owner requests: never valid on the worker path, and the reverse. */
 const BUSINESS_MAC_PREFIX = 'business|';
@@ -11,7 +11,7 @@ export interface ChainView {
   readEscrowStructure(address: string): Promise<{ credentialThreshold: number; keyIndexes: number[]; keys: Record<number, string> }>;
   eudemoBalanceMicro(address: string): Promise<bigint>;
   transferDigest(p: TransferParams): Promise<string>;
-  verifyEscrowPayload(prep: PreparedEscrow, expected: { verifierA: string; verifierB: string }): { ok: boolean; reason?: string };
+  verifyEscrowPayload(prep: PreparedEscrow, expected: { verifierA?: string; verifierB?: string }): { ok: boolean; reason?: string };
 }
 
 /** The verifier's own connection to qhands_policy: it reads the contract itself and sends record_worker / attest_* from the policy verifier account. */
@@ -51,27 +51,38 @@ const refuse = (code: string, msg: string): never => { throw new VerifierRefusal
 export class VerifierCore implements VerifierPort {
   private requirePolicy: boolean;
   private inFlightV1 = new Set<string>();
-  constructor(private store: KeyStore, private chain: ChainView, private opts: VerifierOptions = {}) { this.requirePolicy = opts.requirePolicyAttest ?? true; }
+  /** Which escrow key(s) this process holds (from its key store): 'a' = verifier A service, 'b' = verifier B service, 'ab' = local development. */
+  private ownA: boolean; private ownB: boolean;
+  constructor(private store: KeyStore, private chain: ChainView, private opts: VerifierOptions = {}) {
+    this.ownA = store.roles !== 'b'; this.ownB = store.roles !== 'a';
+    // verifier B never runs without the contract's decision: the option cannot switch it off
+    this.requirePolicy = store.roles === 'b' ? true : opts.requirePolicyAttest ?? true;
+  }
+  /** The key halves this process signs with: A is escrow key index 2, B is key index 3. */
+  private sign(digest: string, k: TaskKeys): Promise<VerifierSigs> { return signHalves(digest, k, this.ownA, this.ownB); }
   private now = () => (this.opts.now ?? (() => new Date()))();
 
+  /** A single-role service (verifier A or B) answers with ITS half only: the other field is absent on the wire (the API's SplitVerifier joins the two halves). */
   async provision(taskId: string): Promise<VerifierPublicKeys> {
     const k = this.store.getOrCreate(taskId);
-    return { verifierA: k.a.publicKey, verifierB: k.b.publicKey };
+    return { ...(this.ownA ? { verifierA: k.a.publicKey } : {}), ...(this.ownB ? { verifierB: k.b.publicKey } : {}) } as VerifierPublicKeys;
   }
 
   async cosignDeploy(req: CosignDeployRequest): Promise<VerifierSigs> {
     if (!this.store.has(req.taskId)) refuse('unknown_task', 'No verifier keys were provisioned for this task.');
     const k = this.store.getOrCreate(req.taskId);
-    const v = this.chain.verifyEscrowPayload(req.prep, { verifierA: k.a.publicKey, verifierB: k.b.publicKey });
+    const v = this.chain.verifyEscrowPayload(req.prep, { ...(this.ownA ? { verifierA: k.a.publicKey } : {}), ...(this.ownB ? { verifierB: k.b.publicKey } : {}) } );
     if (!v.ok) refuse('bad_escrow_payload', 'Escrow deployment payload rejected: ' + v.reason);
-    if (req.prep.publicKeys.verifierA !== k.a.publicKey || req.prep.publicKeys.verifierB !== k.b.publicKey) refuse('bad_escrow_payload', 'Escrow does not carry this verifier\'s keys at indexes 2 and 3.');
+    if ((this.ownA && req.prep.publicKeys.verifierA !== k.a.publicKey) || (this.ownB && req.prep.publicKeys.verifierB !== k.b.publicKey)) refuse('bad_escrow_payload', 'Escrow does not carry this verifier\'s key at its index (2 for A, 3 for B).');
     if (!verifyKeySig(req.prep.digestHex, req.agentSig, req.prep.publicKeys.agent)) refuse('bad_party_signature', 'Agent signature over the deployment digest does not verify.');
     if (!verifyKeySig(req.prep.digestHex, req.workerSig, req.prep.publicKeys.worker)) refuse('bad_party_signature', 'Worker signature over the deployment digest does not verify.');
     if (req.prep.publicKeys.workerB && (!req.workerSigB || !verifyKeySig(req.prep.digestHex, req.workerSigB, req.prep.publicKeys.workerB))) refuse('bad_party_signature', 'Custody v2: the worker\'s second-key signature over the deployment digest does not verify.');
-    return { verifierA: await signDigestHex(req.prep.digestHex, k.a.signingKey), verifierB: await signDigestHex(req.prep.digestHex, k.b.signingKey) };
+    return this.sign(req.prep.digestHex, k);
   }
 
-  async cosignTransfer(req: CosignTransferRequest): Promise<VerifierSigs> {
+  /** Runs on the task's own policy instance (only the instances in config/deployment.json are accepted). */
+  cosignTransfer(req: CosignTransferRequest): Promise<VerifierSigs> { return withPolicyInstance(req.policyInstance, () => this.cosignTransferOn(req)); }
+  private async cosignTransferOn(req: CosignTransferRequest): Promise<VerifierSigs> {
     if (!this.store.has(req.taskId)) refuse('unknown_task', 'No verifier keys were provisioned for this task.');
     const k = this.store.getOrCreate(req.taskId);
     const { params, facts } = req;
@@ -91,7 +102,7 @@ export class VerifierCore implements VerifierPort {
     if (digest !== req.digest) refuse('bad_digest', 'The digest does not match the transfer parameters.');
 
     // 2. chain truth: the escrow's own keys and balance
-    if (s.keys[2] !== k.a.publicKey || s.keys[3] !== k.b.publicKey) refuse('bad_escrow', 'This escrow does not hold this verifier\'s keys at indexes 2 and 3.');
+    if ((this.ownA && s.keys[2] !== k.a.publicKey) || (this.ownB && s.keys[3] !== k.b.publicKey)) refuse('bad_escrow', 'This escrow does not hold this verifier\'s key at its index (2 for A, 3 for B).');
     if (facts.recipient === params.sender) refuse('bad_transfer', 'Recipient cannot be the escrow itself.');
     const bal = await this.chain.eudemoBalanceMicro(params.sender);
     if (bal < BigInt(params.micro)) refuse('insufficient_escrow', `Escrow holds ${bal} micro EUDemo on chain, less than the wage ${params.micro}.`);
@@ -129,7 +140,7 @@ export class VerifierCore implements VerifierPort {
     if (prior && prior !== req.kind) refuse('already_decided', `This task was already decided as a ${prior}; the opposite direction is refused.`);
 
     this.store.decide(req.taskId, req.kind);
-    return { verifierA: await signDigestHex(digest, k.a.signingKey), verifierB: await signDigestHex(digest, k.b.signingKey) };
+    return this.sign(digest, k);
   }
 
   // ------------------------------------------------------------------ qhands_policy
@@ -247,7 +258,7 @@ export class VerifierCore implements VerifierPort {
     if (!t.ok) refuse('policy_unreadable', `Could not read the policy task: ${t.reject ?? t.error ?? 'unknown'}.`);
     const task = (t as { ok: true; value: PolicyTask }).value;
     const esc = await this.chain.readEscrowStructure(task.escrow).catch(() => null);
-    if (!esc || esc.keys[2] !== k.a.publicKey || esc.keys[3] !== k.b.publicKey) refuse('bad_escrow', 'The policy task\'s escrow is not an escrow guarded by this verifier for this task.');
+    if (!esc || (this.ownA && esc.keys[2] !== k.a.publicKey) || (this.ownB && esc.keys[3] !== k.b.publicKey)) refuse('bad_escrow', 'The policy task\'s escrow is not an escrow guarded by this verifier for this task.');
     const prior = this.store.decision(req.taskId);
     if (prior && prior !== req.kind) refuse('already_decided', `This task was already decided as a ${prior}; the opposite direction is refused.`);
     const now = this.now().getTime();
@@ -286,7 +297,7 @@ export class VerifierCore implements VerifierPort {
     // custody v2 refunds carry the memo fixed when the worker pre-signed; the attest tx is still required and checked below
     if (!presigned && params.memo !== attestMemo(a!.attestTx)) refuse('bad_memo', 'The transfer memo must carry the attest transaction hash.');
     const vAcc = await pc.verifierAddress();
-    const v = await verifyAttestTx(a!.attestTx, { kind: req.kind, policyTaskId: a!.policyTaskId, verifier: vAcc, read: h => pc.readTx(h) });
+    const v = await verifyAttestTx(a!.attestTx, { kind: req.kind, policyTaskId: a!.policyTaskId, verifier: vAcc, ...(req.policyInstance ? { contract: currentPolicyInstance() } : {}), read: h => pc.readTx(h) });
     if (!v.ok) refuse('bad_attest', 'Attest transaction check failed: ' + v.reason);
     const t = await pc.viewTask(a!.policyTaskId);
     if (!t.ok) refuse('policy_unreadable', `Could not read the policy task: ${t.reject ?? t.error ?? 'unknown'}.`);
@@ -299,6 +310,10 @@ export class VerifierCore implements VerifierPort {
     if (req.kind === 'release' && (!task.proofHash || (facts.proofPlaintextSha256 && facts.proofPlaintextSha256.toLowerCase() !== task.proofHash))) refuse('bad_transfer', 'The proof hash differs from the one recorded on chain.');
     void escrowKeys;
   }
+}
+
+async function signHalves(digest: string, k: TaskKeys, a: boolean, b: boolean): Promise<VerifierSigs> {
+  return { ...(a ? { verifierA: await signDigestHex(digest, k.a.signingKey) } : {}), ...(b ? { verifierB: await signDigestHex(digest, k.b.signingKey) } : {}) } as VerifierSigs;
 }
 
 /** Tells the worker which account the wallet used and how to pick the right one. The wallet's request dialog offers every account of the seed; it preselects the first. */

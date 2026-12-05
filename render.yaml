@@ -37,6 +37,8 @@ services:
       - { key: FACTORY_URL, sync: false }
       - { key: FACTORY_HMAC_SECRET, sync: false }
       - { key: VERIFIER_URL, sync: false }
+      - { key: VERIFIER_B_URL, sync: false }
+      - { key: VERIFIER_B_HMAC_SECRET, sync: false }
       - { key: VERIFIER_HMAC_SECRET, sync: false }
       - { key: QHANDS_AGENT_TOKEN, value: "1716" }
       - { key: QHANDS_CRED_KEY_0, sync: false }   # owner
@@ -44,7 +46,21 @@ services:
       - { key: QHANDS_CRED_KEY_4, sync: false }   # agent
       - { key: QHANDS_CRED_KEY_5, sync: false }   # anchor
       - { key: QHANDS_CRED_KEY_6, sync: false }   # DEMO worker
-  # Separate process with its own keys (policy verifier + the two escrow verifier roots). Never shares secrets with the API except the HMAC secret.
+  # Verifier B: escrow key B only (credential 9), its own HMAC secret, no database. Reads the policy decision from finalized chain state before it co-signs.
+  - type: web
+    name: qhands-verifier-b
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm hosted:verifier-b
+    healthCheckPath: /health
+    envVars:
+      - { key: QHANDS_HOSTED, value: "1" }
+      - { key: HOST, value: 0.0.0.0 }
+      - { key: VERIFIER_B_HMAC_SECRET, sync: false }   # not the same value as verifier A's
+      - { key: QHANDS_CRED_KEY_9, sync: false }        # verifier escrow key B
+  # Verifier A: the policy verifier account and escrow key A (VERIFIER_ROLE=a once verifier B exists). Never shares secrets with the API except its own HMAC secret.
   - type: web
     name: qhands-verifier
     runtime: node
@@ -61,4 +77,4 @@ services:
       - { key: VERIFIER_KEK, sync: false }
       - { key: QHANDS_CRED_KEY_3, sync: false }   # policy verifier
       - { key: QHANDS_CRED_KEY_8, sync: false }   # verifier root A
-      - { key: QHANDS_CRED_KEY_9, sync: false }   # verifier root B
+      - { key: QHANDS_CRED_KEY_9, sync: false }   # verifier root B (removed once verifier B is deployed; set VERIFIER_ROLE=a)

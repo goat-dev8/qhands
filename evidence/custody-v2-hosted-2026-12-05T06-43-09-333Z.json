@@ -1,0 +1,309 @@
+{
+ "network": "concordium-testnet",
+ "kind": "custody-v2-hosted-run",
+ "label": "TEAM DEMO accounts on the hosted API; scripted path (no wallet)",
+ "startedAt": "2026-12-05T06:40:33.652Z",
+ "finishedAt": "2026-12-05T06:43:09.333Z",
+ "jobId": "D-461115f7",
+ "jobState": "done",
+ "taskId": "T-a68408cf1d",
+ "custody": {
+  "version": 2,
+  "keys": [
+   "agent",
+   "worker",
+   "verifierA",
+   "verifierB",
+   "workerB"
+  ],
+  "credentialThreshold": 4,
+  "teamKeys": 3,
+  "release": "worker + workerB + verifierA + verifierB",
+  "refund": "agent + verifierA + verifierB + the worker's pre-signed refund (exact wage, back to the hirer only)",
+  "limit": "The team alone cannot move a locked wage anywhere except back to the hirer before payout."
+ },
+ "escrow": "3U2VTFtXJ4wtkh3bp8FqzAy6161sPCmZuhDLJRFCrwbUh4ksv4",
+ "txs": {
+  "deploy": {
+   "hash": "ec69336bb466c201560b6d570d98291ef04f6ee16bb24fb3e3188ba83426a2ff",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/ec69336bb466c201560b6d570d98291ef04f6ee16bb24fb3e3188ba83426a2ff"
+  },
+  "fund": {
+   "hash": "89442b6957d5862d93432556d235489f4bdfcd6bb220dd283e69cda7dfc97e05",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/89442b6957d5862d93432556d235489f4bdfcd6bb220dd283e69cda7dfc97e05"
+  },
+  "release": {
+   "hash": "ce2e62a8a2120d4b9f0cf8685e5ce74f464bf04661c19100d1ea20bdbf93fa46",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/ce2e62a8a2120d4b9f0cf8685e5ce74f464bf04661c19100d1ea20bdbf93fa46"
+  },
+  "refund": null,
+  "anchor": {
+   "hash": "16fccb21d3c8d700e140771f6cf6ef6462f73ace843ff8e23d1536e76cf8961d",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/16fccb21d3c8d700e140771f6cf6ef6462f73ace843ff8e23d1536e76cf8961d"
+  }
+ },
+ "policy": {
+  "post": {
+   "hash": "f7c3fe82d9d26866f4f4ba8eb47dad660fafe11e39c36ef6ca272b2e083770ad",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/f7c3fe82d9d26866f4f4ba8eb47dad660fafe11e39c36ef6ca272b2e083770ad"
+  },
+  "accept": {
+   "hash": "d4abdc6dfd51a1eca9abbca099a189f0227afafa58dcf21087937f1567a80257",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/d4abdc6dfd51a1eca9abbca099a189f0227afafa58dcf21087937f1567a80257"
+  },
+  "submitProof": {
+   "hash": "43518eaafa286b9d1db727b2727dea0e652c252ba67b597fc5a075c16a892583",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/43518eaafa286b9d1db727b2727dea0e652c252ba67b597fc5a075c16a892583"
+  },
+  "attest": {
+   "hash": "52417bc2d9b57b498c1859dd8b09b35939b7caaccda7af0e60c035c382d8d54a",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/52417bc2d9b57b498c1859dd8b09b35939b7caaccda7af0e60c035c382d8d54a"
+  },
+  "workerRecord": null
+ },
+ "releaseSignerSet": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "replay": [
+  {
+   "check": "escrow account on chain (custody v2): credential threshold 4, account threshold 1, 5 keys; the team holds 3",
+   "ok": true,
+   "detail": {
+    "credentialThreshold": 4,
+    "keys": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "check": "escrow holds the agent key and both worker keys announced at accept",
+   "ok": true
+  },
+  {
+   "check": "escrow account paid no CCD (fees are sponsored)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "check": "post_task tx on chain: finalized, success, qhands_policy.post_task sent by the expected account",
+   "ok": true,
+   "detail": {
+    "tx": "f7c3fe82d9d26866f4f4ba8eb47dad660fafe11e39c36ef6ca272b2e083770ad",
+    "ok": true,
+    "reject": null,
+    "sender": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A"
+   }
+  },
+  {
+   "check": "post_task event carries the policy task id",
+   "ok": true,
+   "detail": {
+    "policyTaskId": "26"
+   }
+  },
+  {
+   "check": "accept tx on chain: finalized, success, qhands_policy.accept sent by the expected account",
+   "ok": true,
+   "detail": {
+    "tx": "d4abdc6dfd51a1eca9abbca099a189f0227afafa58dcf21087937f1567a80257",
+    "ok": true,
+    "reject": null,
+    "sender": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn"
+   }
+  },
+  {
+   "check": "submit_proof tx on chain: finalized, success, qhands_policy.submit_proof sent by the expected account",
+   "ok": true,
+   "detail": {
+    "tx": "43518eaafa286b9d1db727b2727dea0e652c252ba67b597fc5a075c16a892583",
+    "ok": true,
+    "reject": null,
+    "sender": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn"
+   }
+  },
+  {
+   "check": "submit_proof parameter carries the plaintext sha256 of the sealed photo",
+   "ok": true,
+   "detail": {
+    "proofHash": "3f9abc992ff5ac4a008144c363df50e2f65dd970292be59b6e0f679b7f7f6ffd"
+   }
+  },
+  {
+   "check": "attest_release tx on chain: finalized, success, qhands_policy.attest_release sent by the expected account",
+   "ok": true,
+   "detail": {
+    "tx": "52417bc2d9b57b498c1859dd8b09b35939b7caaccda7af0e60c035c382d8d54a",
+    "ok": true,
+    "reject": null,
+    "sender": "3xPJi8JnQDEkVmQQSeCQvU7fMypTeYN24hvHVuxZLe44JQjDXP"
+   }
+  },
+  {
+   "check": "attest tx re-verified: success, release, this policy task, sent by the contract verifier",
+   "ok": true,
+   "detail": {
+    "ok": true
+   }
+  },
+  {
+   "check": "contract view_task: escrow, wage and agent token equal the task book",
+   "ok": true,
+   "detail": {
+    "escrow": "3U2VTFtXJ4wtkh3bp8FqzAy6161sPCmZuhDLJRFCrwbUh4ksv4",
+    "wage": "1000000"
+   }
+  },
+  {
+   "check": "contract view_task status is Released",
+   "ok": true,
+   "detail": "Released"
+  },
+  {
+   "check": "funding tx: agent account -> escrow, amount equals the wage",
+   "ok": true,
+   "detail": {
+    "tx": "89442b6957d5862d93432556d235489f4bdfcd6bb220dd283e69cda7dfc97e05",
+    "transfers": [
+     {
+      "from": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+      "to": "3U2VTFtXJ4wtkh3bp8FqzAy6161sPCmZuhDLJRFCrwbUh4ksv4",
+      "amountMicro": "1000000",
+      "tokenId": "EUDemo",
+      "memo": null
+     }
+    ]
+   }
+  },
+  {
+   "check": "release tx: escrow -> worker, amount equals the wage",
+   "ok": true,
+   "detail": {
+    "tx": "ce2e62a8a2120d4b9f0cf8685e5ce74f464bf04661c19100d1ea20bdbf93fa46",
+    "transfers": [
+     {
+      "from": "3U2VTFtXJ4wtkh3bp8FqzAy6161sPCmZuhDLJRFCrwbUh4ksv4",
+      "to": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+      "amountMicro": "1000000",
+      "tokenId": "EUDemo",
+      "memo": "HND1A:52417bc2d9b57b498c1859dd8b09b35939b7caaccda7af0e60c035c382d8d54a"
+     }
+    ]
+   }
+  },
+  {
+   "check": "release transfer memo on chain carries the attest tx hash (HND1A:52417bc2...)",
+   "ok": true,
+   "detail": {
+    "memo": "HND1A:52417bc2d9b57b498c1859dd8b09b35939b7caaccda7af0e60c035c382d8d54a"
+   }
+  },
+  {
+   "check": "release signer set read from chain is exactly keys 1,2,3,4 (both verifiers + both worker keys)",
+   "ok": true,
+   "detail": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "check": "Q-Seals recomputed: 6/6 verify (Ed25519 AND ML-DSA-65, pinned service key)",
+   "ok": true,
+   "detail": [
+    "post",
+    "post",
+    "accept",
+    "proof",
+    "attest",
+    "release"
+   ]
+  },
+  {
+   "check": "receipt hash recomputed from the stored envelope equals the recorded hash",
+   "ok": true
+  },
+  {
+   "check": "receipt verifies: Ed25519 AND ML-DSA-65, with the pinned service key",
+   "ok": true
+  },
+  {
+   "check": "anchor on chain equals \"HND1\" + receipt hash",
+   "ok": true,
+   "detail": {
+    "tx": "16fccb21d3c8d700e140771f6cf6ef6462f73ace843ff8e23d1536e76cf8961d"
+   }
+  }
+ ],
+ "checks": {
+  "custodyV2": true,
+  "released": true,
+  "releaseSignedByKeys1234": true,
+  "replayAllPass": true
+ },
+ "allPass": true,
+ "steps": [
+  {
+   "key": "hire",
+   "status": "done",
+   "detail": "Task T-a68408cf1d: 1.0 EUDemo (test token), agent token #1716, badge valid."
+  },
+  {
+   "key": "who",
+   "status": "done",
+   "detail": "Token #1716, badge valid, card hash matches chain: true, owner 3a822ptQ…, registry age 1 d."
+  },
+  {
+   "key": "accept",
+   "status": "done",
+   "detail": "Worker 4A9hNbbD… (TEAM DEMO, level DEV_DEMO). Nonce word issued: kelp-tern-4290."
+  },
+  {
+   "key": "escrow",
+   "status": "done",
+   "detail": "Escrow 3U2VTFtX…: 5 keys (0 agent, 1 worker, 2 verifier A, 3 verifier B, 4 worker B), credential threshold 4, holds 0 CCD."
+  },
+  {
+   "key": "locked",
+   "status": "done",
+   "detail": "1.0 EUDemo moved from the agent account into the escrow. Fee sponsored."
+  },
+  {
+   "key": "proof",
+   "status": "done",
+   "detail": "Photo encrypted in the worker client to the agent. Only hashes are public: 3f9abc992ff5… / de0dd4598657…. Nonce, radius and dwell checks passed."
+  },
+  {
+   "key": "verify",
+   "status": "done",
+   "detail": "Agent 1716 paid agent 1722 0.1 EUDemo over x402. 1722 fetched the public demo photo, hashed it and signed (Ed25519 + ML-DSA-65) that sha256 3f9abc992ff5… equals the sealed proof photo. This run uses the fixed demo photo; real workers' photos stay sealed."
+  },
+  {
+   "key": "approve",
+   "status": "done",
+   "detail": "The agent decrypted the photo locally (hash equal), then approved. The service asked the worker for the release signature."
+  },
+  {
+   "key": "release",
+   "status": "done",
+   "detail": "Signed by keys 1 worker, 2 verifier A, 3 verifier B and 4 worker B (custody v2, threshold 4). The worker account holds 0 CCD; the fee is sponsored."
+  },
+  {
+   "key": "anchor",
+   "status": "done",
+   "detail": "Receipt sha256 c120a3f166b7… written to the chain. Sent in the same server call as the release (14510 ms for both)."
+  },
+  {
+   "key": "replay",
+   "status": "done",
+   "detail": "20 checks recomputed from chain data, all ok."
+  }
+ ]
+}

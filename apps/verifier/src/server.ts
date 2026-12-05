@@ -1,6 +1,6 @@
 import { resolve, dirname, basename } from 'node:path';
 import { serve } from '@hono/node-server';
-import { REPO_ROOT, roleSigningKeyHex, derivedSecretHex, registerSecret, StateSync, pgSql } from '@qhands/chain';
+import { REPO_ROOT, roleSigningKeyHex, derivedSecretHex, registerSecret, StateSync, pgSql, isHosted } from '@qhands/chain';
 import { KeyStore, parseKek, deriveTaskKey } from './keystore.js';
 import { VerifierCore, type ChainView, type VerifierOptions } from './core.js';
 import { createVerifierApp } from './app.js';
@@ -8,10 +8,10 @@ import { createRealChainView } from './chain-real.js';
 import { createRealPolicyClient } from './policy-real.js';
 import { createRealV1Port } from './v1-real.js';
 
-export async function startVerifier(o: { port?: number; kek: string | Buffer; hmacSecret: string; keyFile?: string; chain?: ChainView; opts?: VerifierOptions; derive?: ConstructorParameters<typeof KeyStore>[2] }) {
+export async function startVerifier(o: { port?: number; kek: string | Buffer; hmacSecret: string; keyFile?: string; chain?: ChainView; opts?: VerifierOptions; derive?: ConstructorParameters<typeof KeyStore>[2]; /** 'a': this process holds escrow key A only (the hosted verifier A). Default 'ab': both keys (local development and tests). */ role?: 'a' | 'ab' }) {
   const kek = typeof o.kek === 'string' ? parseKek(o.kek) : o.kek;
-  const core = new VerifierCore(new KeyStore(kek, o.keyFile, o.derive), o.chain ?? createRealChainView(), o.opts);
-  const app = createVerifierApp(core, o.hmacSecret);
+  const core = new VerifierCore(new KeyStore(kek, o.keyFile, o.derive, { roles: o.role ?? 'ab' }), o.chain ?? createRealChainView(), o.opts);
+  const app = createVerifierApp(core, o.hmacSecret, o.role ?? 'ab');
   const server = serve({ fetch: app.fetch, port: o.port ?? 0, hostname: process.env.HOST ?? '127.0.0.1' });
   if (!server.listening) await new Promise<void>(r => server.once('listening', () => r()));
   const port = (server.address() as { port: number }).port;
@@ -34,9 +34,14 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('apps/verifier/src/server.ts')
       await sync.init(); console.log('verifier state restored from Postgres:', (await sync.restore()).join(',') || '(nothing yet)'); sync.onFlush = n => console.log('verifier state saved to Postgres:', n.join(',')); sync.start(5_000);
       for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { void sync!.stop().finally(() => process.exit(0)); });
     }
-    const rootA = roleSigningKeyHex('verifierKeyA'), rootB = roleSigningKeyHex('verifierKeyB'); registerSecret(rootA); registerSecret(rootB);
+    // VERIFIER_ROLE=a: this service is verifier A and holds escrow key A ONLY (verifier B is the separate service apps/verifier-b).
+    // Default 'ab': one process with both keys (local development, and a hosted deployment before verifier B exists). It says so on /health.
+    const role: 'a' | 'ab' = process.env.VERIFIER_ROLE === 'a' ? 'a' : 'ab';
+    if (role === 'ab' && isHosted()) console.warn('VERIFIER_ROLE is not "a": this hosted verifier holds BOTH escrow keys');
+    const rootA = roleSigningKeyHex('verifierKeyA'); registerSecret(rootA);
+    const rootB = role === 'ab' ? roleSigningKeyHex('verifierKeyB') : null; if (rootB) registerSecret(rootB);
     const v = await startVerifier({
-      port: Number(process.env.PORT ?? process.env.VERIFIER_PORT ?? 8790), kek, hmacSecret: secret, derive: (taskId, w) => deriveTaskKey(w === 'a' ? rootA : rootB, taskId, w),
+      role, port: Number(process.env.PORT ?? process.env.VERIFIER_PORT ?? 8790), kek, hmacSecret: secret, derive: (taskId, w) => deriveTaskKey(w === 'a' ? rootA : rootB!, taskId, w),
       keyFile,
       opts: { requirePolicyAttest: process.env.VERIFIER_REQUIRE_POLICY_ATTEST !== '0', policy: createRealPolicyClient(), v1: createRealV1Port(), allowDevWorkerRecords: process.env.VERIFIER_ALLOW_DEV_RECORDS !== '0' },
     });
