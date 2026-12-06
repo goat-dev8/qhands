@@ -13,6 +13,8 @@ import { WALLET_RUN } from '../lib/walletRun';
 import { PolicyTxs } from '../components/PolicyTxs';
 import { CaptureInfoCard } from '../components/CaptureInfoCard';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
+import { BothDirections } from '../components/BothDirections';
+import { STUCK_LABELS, honestStatus } from '../lib/labels';
 
 export default function Proof() {
   const { taskId = '' } = useParams();
@@ -30,6 +32,9 @@ export default function Proof() {
     <div className="space-y-5">
       <PageHead title={<>Proof <span className="hash text-[22px] font-medium tracking-normal text-muted sm:text-[28px]">{taskId}</span></>} lead={`Public and checkable by anyone: the contract's decision, the ${v2 ? 'four keys (custody v2)' : 'three keys'} that ${stage >= 3 ? 'moved' : 'must sign to move'} the wage, and the anchor on chain. Signatures are verified in this browser.`} />
       <RealRunNote taskId={taskId} />
+      {STUCK_LABELS[taskId] && <div role="note" className="rounded-xl border border-amber-text/40 bg-amber-tint p-3 text-[14.5px] text-amber-text" data-testid="stuck-label">{STUCK_LABELS[taskId]}</div>}
+      {p && p.status !== 'released' && p.status !== 'refunded' && !STUCK_LABELS[taskId] && p.deadline && Date.parse(p.deadline) < Date.now() && <div role="note" className="rounded-xl border border-amber-text/40 bg-amber-tint p-3 text-[14.5px] text-amber-text">{honestStatus({ id: taskId, status: p.status, deadline: p.deadline })}. This task is past its deadline and is not active.</div>}
+      {taskId && <BothDirections taskId={taskId} />}
       {q.isLoading && <div className="space-y-3" role="status"><p className="text-sm text-muted">Reading this proof from the API and re-reading its transactions on the Concordium testnet node…</p><Sk className="h-[420px] w-full rounded-2xl" /></div>}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {p && (<>

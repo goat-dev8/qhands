@@ -17,6 +17,13 @@ const Consent = lazy(() => import('./pages/Consent'));
 const Proof = lazy(() => import('./pages/Proof'));
 const Judges = lazy(() => import('./pages/Judges'));
 const Roadmap = lazy(() => import('./pages/Roadmap'));
+const Verdict = lazy(() => import('./pages/Verdict'));
+const Impostor = lazy(() => import('./pages/Impostor'));
+const Revoke = lazy(() => import('./pages/Revoke'));
+const Verify = lazy(() => import('./pages/Verify'));
+const Audit = lazy(() => import('./pages/Audit'));
+const Integration = lazy(() => import('./pages/Integration'));
+const ProofPicker = lazy(() => import('./pages/ProofPicker'));
 
 export default function App() {
   return (
@@ -34,7 +41,14 @@ export default function App() {
           <Route path="agents/:token/owner" element={<OwnerProof />} />
           <Route path="agents/:token/business" element={<BusinessProof />} />
           <Route path="consent" element={<Consent />} />
+          <Route path="proof" element={<ProofPicker />} />
           <Route path="proof/:taskId" element={<Proof />} />
+          <Route path="verdict" element={<Verdict />} />
+          <Route path="impostor" element={<Impostor />} />
+          <Route path="revoke" element={<Revoke />} />
+          <Route path="verify" element={<Verify />} />
+          <Route path="audit" element={<Audit />} />
+          <Route path="integration" element={<Integration />} />
           <Route path="judges" element={<Judges />} />
           <Route path="roadmap" element={<Roadmap />} />
           <Route path="quantum" element={<Navigate to="/roadmap" replace />} />

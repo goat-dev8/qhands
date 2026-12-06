@@ -8,6 +8,7 @@ import { AttackList, errState, type RunState } from '../components/AttackList';
 import { KeyGrid } from '../components/KeyGrid';
 import { Btn, Card, ErrorBox, Flap, PageHead, Sk, Source, StatRow, Tag } from '../components/ui';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
+import { RevokePanel } from '../components/RevokePanel';
 import { NOT_CHECKED_VERDICTS, runOneAtATime } from '../lib/attackRun';
 
 export default function Attack() {
@@ -101,6 +102,7 @@ export default function Attack() {
             <AttackList cases={recorded} run={run} states={states} />
           </section>
         )}
+        <section aria-label="Revoke demo"><RevokePanel /></section>
       </div>
     </div>
   );

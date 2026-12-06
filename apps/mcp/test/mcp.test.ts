@@ -31,7 +31,7 @@ const args = { question: 'Is the cafe open?', place: { lat: 55.6761, lon: 12.568
 describe('MCP server (in-memory transport, fake chain)', () => {
   it('exposes exactly the five tools with schemas', async () => {
     const t = await rig(); const { tools } = await t.client.listTools();
-    expect(tools.map(x => x.name).sort()).toEqual(['approve', 'art12_record', 'hire_human', 'receipt', 'reject', 'task_status', 'who_is_behind']);
+    expect(tools.map(x => x.name).sort()).toEqual(['approve', 'art12_record', 'hire_human', 'hire_verdict', 'receipt', 'reject', 'task_status', 'who_is_behind']);
     expect(tools.find(x => x.name === 'hire_human')!.inputSchema.required).toEqual(expect.arrayContaining(['question', 'place', 'radius_m', 'wage_eudemo', 'deadline_minutes']));
     await t.stop();
   });
@@ -122,7 +122,7 @@ describe('MCP over streamable HTTP', () => {
     const s2 = await startMcpHttp({ port: 0, agent, http });
     const client = new Client({ name: 'http-test', version: '1.0.0' });
     await client.connect(new StreamableHTTPClientTransport(new URL(s2.url)));
-    expect((await client.listTools()).tools).toHaveLength(7);
+    expect((await client.listTools()).tools).toHaveLength(8);
     const r: any = await client.callTool({ name: 'hire_human', arguments: args });
     expect(r.isError).toBe(true); expect(txt(r)).toMatch(/no valid Concordium badge/);
     await client.close(); await s2.close();

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AgentSide, ApiError, HandsHttp } from '@qhands/api';
 import { ConsentLedger, consentAnchorHex, consentCapMicro, consentRequired, questionHashHex, verifyConsent, verifyWalletConsent, type ConsentQuestion } from '@qhands/chain';
 import { hireAgent, type PayerAgent } from '@qhands/worker-agent';
+import { registerVerdictTool } from './verdict-tool.js';
 import { describeTask, eudemoToMicro, sniffImageMime, type TaskLike } from './format.js';
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
@@ -240,6 +241,8 @@ export function createMcpServer(d: McpDeps) {
       return text(describeTask(t as TaskLike, lines), { taskId: p.taskId, status: p.status, receiptSha256: p.hashes.receiptSha256, anchorMatches: p.chain?.anchor?.matches ?? null });
     } catch (e) { return text(errText(e), undefined, true); }
   });
+
+  registerVerdictTool(server, d.http);
 
   return { server, stopDrivers: () => { for (const t of drivers.values()) clearInterval(t); drivers.clear(); } };
 }

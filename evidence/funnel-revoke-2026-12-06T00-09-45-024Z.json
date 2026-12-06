@@ -1,0 +1,94 @@
+{
+ "network": "concordium-testnet",
+ "kind": "funnel-revoke",
+ "at": "2026-12-06T00:09:45.025Z",
+ "policy": "<13232,0>",
+ "label": "TEAM DEMO accounts, no wage and no escrow involved: the contract decides, nothing moves",
+ "taskId": "28",
+ "worker": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+ "originalRecord": {
+  "vaaTx": "3b926168ba57215f9e1571848727d658fa07704235e2b9bd4fa89b4a89aad8d4",
+  "expiresMs": 1799003339768,
+  "residence": "DK"
+ },
+ "recordAfterRestore": {
+  "vaaTx": "3b926168ba57215f9e1571848727d658fa07704235e2b9bd4fa89b4a89aad8d4",
+  "expiresMs": 1799003339768,
+  "residence": "DK"
+ },
+ "controlAccepted": true,
+ "txs": [
+  {
+   "label": "post_task by agent 1716 owner (country DK)",
+   "hash": "907aa8d6326029513a59e6f5267f195fe6f01fc3ddd30114412b8eefeff5ad22",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/907aa8d6326029513a59e6f5267f195fe6f01fc3ddd30114412b8eefeff5ad22",
+   "ok": true,
+   "reject": null,
+   "method": "post_task"
+  },
+  {
+   "label": "accept by TEAM DEMO worker (record valid)",
+   "hash": "ceb7d9da6306803c8e17a417911e781b5ebc40afc14f698473d42f8a4017c86d",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/ceb7d9da6306803c8e17a417911e781b5ebc40afc14f698473d42f8a4017c86d",
+   "ok": true,
+   "reject": null,
+   "method": "accept"
+  },
+  {
+   "label": "submit_proof by the worker (a labelled test hash, not a photo)",
+   "hash": "c8022af26046c110637f949f28ee861866fd7f90380fa08609535661aa500107",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/c8022af26046c110637f949f28ee861866fd7f90380fa08609535661aa500107",
+   "ok": true,
+   "reject": null,
+   "method": "submit_proof"
+  },
+  {
+   "label": "record_worker: worker record now expires in about 70 s (revocation by expiry)",
+   "hash": "2fa728a66b1560db6ca2ead103bf2efca449c9b0d0f2f2d8e0b380c31975b6d4",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/2fa728a66b1560db6ca2ead103bf2efca449c9b0d0f2f2d8e0b380c31975b6d4",
+   "ok": true,
+   "reject": null,
+   "method": "record_worker"
+  },
+  {
+   "label": "attest_release with the expired record (expected refusal)",
+   "hash": "22142ab04629ade9bf27fb504dec235bfb850afad4944c00e366ef7e2260913a",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/22142ab04629ade9bf27fb504dec235bfb850afad4944c00e366ef7e2260913a",
+   "ok": false,
+   "reject": "WorkerExpired",
+   "method": "attest_release"
+  },
+  {
+   "label": "restore the record (original vaa, expiry and country)",
+   "hash": "2f5629a5d39304c60de44c8c8f462aaa28273cce5614ef8493988dd8ff35289f",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/2f5629a5d39304c60de44c8c8f462aaa28273cce5614ef8493988dd8ff35289f",
+   "ok": true,
+   "reject": null,
+   "method": "record_worker"
+  },
+  {
+   "label": "attest_release again after the record is restored (control: accepted)",
+   "hash": "1f15206eccd5f53dc00bb289d0785fae880b38dd70197b16503005cb4bc0ed7e",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/1f15206eccd5f53dc00bb289d0785fae880b38dd70197b16503005cb4bc0ed7e",
+   "ok": true,
+   "reject": null,
+   "method": "attest_release"
+  }
+ ],
+ "taskReadback": {
+  "ok": true,
+  "value": {
+   "agentToken": "1716",
+   "agentAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "escrow": "3fy4XnqcpVKWmWDjE2bgyDEuhXRWnDmbAvStpkUXXdtfBcoY72",
+   "wage": "10000",
+   "deadlineMs": 1796526471127,
+   "country": "DK",
+   "worker": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+   "status": "Released",
+   "proofHash": "2cecc120f7ba1bcf434c92a43395755ae910575989b799c4a566a5fbf70aac99",
+   "blind": false,
+   "workerToken": null
+  }
+ }
+}
