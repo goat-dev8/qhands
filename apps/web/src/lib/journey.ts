@@ -20,8 +20,8 @@ export function useWorkerJourney() {
   const demo = useQuery({ queryKey: ['demo-status'], retry: 0, queryFn: () => api('/demo/status', DemoStatusSchema) });
   const me = useQuery({ queryKey: ['me', account], enabled: account.length === 50, retry: 0, queryFn: () => api(`/worker/${account}`, MeSchema) });
   const [wallet, setWallet] = useState<WalletInfo | null>(null); const [site, setSite] = useState<SiteState | null>(null);
-  useEffect(() => { void detectWallet().then(setWallet); }, []);
-  useEffect(() => { if (wallet?.present) void walletSiteState().then(setSite); }, [wallet?.present, account]);
+  useEffect(() => { try { void detectWallet().then(setWallet).catch(() => undefined); } catch { /* wallet module unavailable */ } }, []);
+  useEffect(() => { try { if (wallet?.present) void walletSiteState().then(setSite).catch(() => undefined); } catch { /* wallet module unavailable */ } }, [wallet?.present, account]);
   const isDemo = !!account && account === demo.data?.team.workerAccount;
   const connected = isDemo || !!(account && site?.connected && site.accounts.includes(account));
   const level = me.data?.verification.level; const verified = level === 'V1' || level === 'DEV_DEMO';
