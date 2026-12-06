@@ -13,7 +13,7 @@ export interface DemoTeam { agentToken: string; agentAccount: string; workerAcco
 
 export type StepKey = 'hire' | 'who' | 'accept' | 'escrow' | 'locked' | 'proof' | 'verify' | 'approve' | 'release' | 'anchor' | 'replay';
 export const STEP_LABELS: Record<StepKey, string> = {
-  hire: 'Agent hires a human', who: "Check who's behind the agent", accept: 'Worker accepts', escrow: 'Escrow account created (5 keys, threshold 4)',
+  hire: 'Agent hires a human', who: "Check who's behind the agent", accept: 'Worker accepts', escrow: 'Escrow account created (4 keys, threshold 4, no hirer key)',
   locked: 'Wage locked in escrow', proof: 'Live proof sealed to the agent', verify: 'Agent pays agent 1722 over x402 to check the photo hash', approve: 'Agent opens the proof and approves', release: 'Wage released (worker keys 1 + 4, verifier A + B)',
   anchor: 'Signed receipt anchored on chain', replay: 'Replay: every check recomputed from the chain',
 };
@@ -140,7 +140,7 @@ export class DemoService {
       await run('escrow', async s => {
         for (let i = 0; i < 90; i++) {
           await worker.signPending(); await agent.advance(taskId);
-          const t = await view(); if (t.txs.deploy) { s.tx = link(t.txs.deploy.hash); s.detail = t.custody?.version === 2 ? `Escrow ${t.escrowAccount.slice(0, 8)}…: 5 keys (0 agent, 1 worker, 2 verifier A, 3 verifier B, 4 worker B), credential threshold 4, holds 0 CCD.` : `Escrow ${t.escrowAccount.slice(0, 8)}…: 4 keys (0 agent, 1 worker, 2 verifier A, 3 verifier B), credential threshold 3, holds 0 CCD.`; return; }
+          const t = await view(); if (t.txs.deploy) { s.tx = link(t.txs.deploy.hash); s.detail = t.custody?.version === 3 ? `Escrow ${t.escrowAccount.slice(0, 8)}…: 4 keys (0 worker, 1 worker B, 2 verifier A, 3 verifier B), credential threshold 4, no hirer key, holds 0 CCD. The worker (a labelled TEAM DEMO account) pre-signed the no-show refund with both keys.` : t.custody?.version === 2 ? `Escrow ${t.escrowAccount.slice(0, 8)}…: 5 keys (0 agent, 1 worker, 2 verifier A, 3 verifier B, 4 worker B), credential threshold 4, holds 0 CCD.` : `Escrow ${t.escrowAccount.slice(0, 8)}…: 4 keys (0 agent, 1 worker, 2 verifier A, 3 verifier B), credential threshold 3, holds 0 CCD.`; return; }
           await sleep(this.pollMs);
         }
         throw new Error('escrow was not created in time');
@@ -183,7 +183,7 @@ export class DemoService {
         await worker.signPending({ expectRelease: { escrow: (await view()).escrowAccount, micro: '1000000' } });
         releaseMs = Date.now() - a;
         const t = await view(); if (t.status !== 'released') throw new Error('task is ' + t.status + ', not released');
-        s.tx = link(t.txs.release.hash); s.detail = t.custody?.version === 2 ? 'Signed by keys 1 worker, 2 verifier A, 3 verifier B and 4 worker B (custody v2, threshold 4). The worker account holds 0 CCD; the fee is sponsored.' : 'Signed by keys 1 worker, 2 verifier A and 3 verifier B (custody v1, threshold 3). The worker account holds 0 CCD; the fee is sponsored.';
+        s.tx = link(t.txs.release.hash); s.detail = t.custody?.version === 3 ? 'Signed by keys 0 worker, 1 worker B, 2 verifier A and 3 verifier B (custody v3, threshold 4, no hirer key). The worker account holds 0 CCD; the fee is sponsored.' : t.custody?.version === 2 ? 'Signed by keys 1 worker, 2 verifier A, 3 verifier B and 4 worker B (custody v2, threshold 4). The worker account holds 0 CCD; the fee is sponsored.' : 'Signed by keys 1 worker, 2 verifier A and 3 verifier B (custody v1, threshold 3). The worker account holds 0 CCD; the fee is sponsored.';
       });
       await run('anchor', async s => {
         const t = await view(); if (!t.txs.anchor) throw new Error('no anchor tx: ' + (t.anchorError ?? 'unknown'));

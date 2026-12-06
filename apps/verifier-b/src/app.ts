@@ -24,6 +24,7 @@ export function createVerifierBApp(core: VerifierCore, hmacSecret: string, o: { 
   app.get('/health', async c => c.json({
     ...(c.req.query('probe') === 'chain' && o.probe ? { chain: await o.probe() } : {}),
     ok: true, service: 'qhands-verifier-b', role: 'verifier B', escrowSigner: 'B only', database: false,
+    custody: 'Supports custody v3 (4 keys: worker, worker B, verifier A, verifier B; threshold 4; no hirer key), v2 and v1 escrows. Anything else is refused with a named error (bad_escrow, bad_escrow_payload, bad_transfer, bad_party_signature, no_attest, bad_attest). Holds only key B.',
     note: 'Escrow signer B only. Own login, no database, nothing shared with verifier A. Co-signs a release or refund only after reading the policy contract decision and the attest transaction from finalized chain state itself.',
     reads: 'qhands_policy view_task and view_config at the last finalized block; the attest transaction and the PLT transfer memo',
     refusals: ['no_attest', 'bad_attest', 'bad_memo', 'bad_policy_state', 'bad_transfer', 'bad_escrow', 'bad_party_signature', 'insufficient_escrow', 'unauthorized (bad or replayed HMAC)'],

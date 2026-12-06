@@ -47,6 +47,20 @@ export class EvidenceStore {
     const p = id ? s.probes.find(x => x.id === id) : undefined;
     return { file: s.file, probe: p?.id, status: p?.status, checks: p ? `${p.checks.pass}/${p.checks.total}` : undefined, txs: p?.txs ?? [] };
   }
+  /** Custody v3 probes (evidence/custody-v3-<time>.json, newest file): a recorded transaction links the hashes the probe stored. */
+  forCustodyV3(id?: string): { file: string | null; probe?: string; status?: string; checks?: string; txs: EvidenceTx[] } {
+    if (!existsSync(this.dir)) return { file: null, txs: [] };
+    const file = readdirSync(this.dir).filter(f => /^custody-v3-\d{4}-.*\.json$/.test(f)).sort().pop();
+    if (!file) return { file: null, txs: [] };
+    try {
+      const j = JSON.parse(readFileSync(resolve(this.dir, file), 'utf8'));
+      const p = (j.probes ?? []).find((x: any) => x.id === id);
+      if (!p) return { file, txs: [] };
+      const labels: [string, string][] = [['deployTx', 'escrow deploy'], ['fundTx', 'fund'], ['refundTx', 'pre-signed refund'], ['releaseTx', 'release']];
+      const txs: EvidenceTx[] = labels.filter(([k]) => typeof p[k] === 'string' && /^[0-9a-f]{64}$/.test(p[k])).map(([k, label]) => ({ label, hash: p[k], explorer: EXPLORER_TX(p[k]) }));
+      return { file, probe: p.id, status: p.pass ? 'pass' : 'fail', checks: p.pass ? '1/1' : '0/1', txs };
+    } catch { return { file, txs: [] }; }
+  }
   /** The generated README table, so /judges shows exactly what the README says. */
   readmeProven(): string | null {
     if (!this.readmePath || !existsSync(this.readmePath)) return null;

@@ -31,6 +31,12 @@ function rig(over: { limit?: number; attack?: AttackChainPort } = {}) {
   const attack: AttackChainPort = over.attack ?? {
     escrowAddress: async () => ADDR.escrows[0],
     attemptSpend: async (roles: EscrowRole[], claimed?: number) => (roles.length >= 3 ? { outcome: 'ACCEPTED', message: 'accepted' } : { outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (${roles.join('+')}, header ${claimed ?? roles.length})` }),
+    v3: {
+      escrowAddress: async () => ADDR.escrows[2] ?? ADDR.escrows[0],
+      spend: async (roles: string[], claimed?: number) => ({ outcome: 'rejected_by_node', message: 'node_rejected INVALID_ARGUMENT: Verification failed (' + roles.length + ' of 4 keys, header ' + (claimed ?? roles.length) + ')' }),
+      hirerKeyAbsent: async () => ['verifier B slot', 'worker slot', 'verifier A slot', 'index 4'].map(label => ({ label: 'hirer key at ' + label, result: { outcome: 'rejected_by_node' as const, message: 'node_rejected INVALID_ARGUMENT: Verification failed (hirer key is not on the account)' } })),
+      teamAlone: async () => { const r = { outcome: 'rejected_by_node' as const, message: 'node_rejected INVALID_ARGUMENT: Verification failed (3 of 4 keys)' }; return { withoutPresignatures: r, redirectedRaw: r, otherAmountRaw: r, onlyOnePresignature: r, redirectedViaService: { outcome: 'local_error' as const, message: 'digest mismatch for key 0: the remote signature belongs to a different transaction' } }; },
+    },
     v2: {
       escrowAddress: async () => ADDR.escrows[1] ?? ADDR.escrows[0],
       spend: async (roles: string[], claimed?: number) => ({ outcome: 'rejected_by_node', message: `node_rejected INVALID_ARGUMENT: Verification failed (${roles.length} of 5 keys, header ${claimed ?? roles.length})` }),
@@ -151,22 +157,35 @@ describe('POST /demo/attack/:case', () => {
     expect(r.json.kind).toBe('recorded tx'); expect(r.json.evidence.txs[0].explorer).toContain('ccdexplorer.io/testnet/transaction/' + 'd'.repeat(64)); expect(r.json.dryRun).toBe(false);
     expect((await call(app, 'POST', '/demo/attack/nope')).status).toBe(404);
   });
-  it('splits the 34 live checks into 28 network and 6 local, with the recorded ones listed apart; every live result is a dry run with its own time', async () => {
+  it('splits the 51 live checks into 45 network and 6 local, with the recorded ones listed apart; every live result is a dry run with its own time', async () => {
     const { app } = rig();
     const l = (await call(app, 'GET', '/demo/attacks')).json;
-    expect(l.split).toEqual({ network: 28, local: 6, recorded: 4, liveCases: 34 });
-    expect(l.note).toMatch(/34 live checks are dry runs and move no funds: 28 network checks/);
+    expect(l.split).toEqual({ network: 45, local: 6, recorded: 7, liveCases: 51 });
+    expect(l.note).toMatch(/51 live checks are dry runs and move no funds: 45 network checks/);
     const local = ATTACK_CASES.filter(c => c.mechanism === 'local').map(c => c.id).sort();
     expect(local).toEqual(['invalid-agent-badge', 'out-of-radius', 'payee-not-registry-wallet', 'stale-capture', 'tampered-receipt', 'wrong-nonce']);
-    expect(ATTACK_CASES.filter(c => c.mechanism === 'network').every(c => c.roles || c.rolesV2 || c.id === 'v2-team-keys-release' || c.id === 'v2-redirected-refund')).toBe(true);
+    expect(ATTACK_CASES.filter(c => c.mechanism === 'network').every(c => c.roles || c.rolesV2 || c.rolesV3 || c.id.startsWith('v3-') || c.id === 'v2-team-keys-release' || c.id === 'v2-redirected-refund')).toBe(true);
     const r = await call(app, 'POST', '/demo/attack/single-agent');
     expect(r.json).toMatchObject({ mechanism: 'network', dryRun: true, pass: true }); expect(r.json.at).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect((await call(app, 'POST', '/demo/attack/wrong-nonce')).json).toMatchObject({ mechanism: 'local', dryRun: true });
     const rec = await call(app, 'POST', '/demo/attack/release-correct-set');
     expect(rec.json).toMatchObject({ mechanism: 'recorded', dryRun: false });
     const live = (await call(app, 'GET', '/demo/attacks/live')).json;
-    expect(live.byMechanism).toEqual({ network: { cases: 28, run: 1, passed: 1, movedFunds: 0 }, local: { cases: 6, run: 1, passed: 1, movedFunds: 0 } });
+    expect(live.byMechanism).toEqual({ network: { cases: 45, run: 1, passed: 1, movedFunds: 0 }, local: { cases: 6, run: 1, passed: 1, movedFunds: 0 } });
     expect(live.lastFullRunAt).toBeNull();
+  });
+  it('custody v3 attack cases: every 1-, 2- and 3-key subset, the missing hirer key, team alone and the redirected refund are refused; a wrongly accepted spend would be flagged', async () => {
+    const { app } = rig();
+    const ids = ATTACK_CASES.filter(c => c.rolesV3).map(c => c.id);
+    expect(ids).toHaveLength(14);
+    for (const id of [...ids, 'v3-no-hirer-key', 'v3-team-keys-release', 'v3-redirected-refund']) {
+      const r = await call(app, 'POST', '/demo/attack/' + id);
+      expect(r.json, id).toMatchObject({ mechanism: 'network', dryRun: true, pass: true, movedFunds: false });
+    }
+    const triple = await call(app, 'POST', '/demo/attack/v3-worker-workerB-verifierA');
+    expect(triple.json.checks).toHaveLength(2);
+    const rec = await call(app, 'POST', '/demo/attack/v3-refund-lands');
+    expect(rec.json).toMatchObject({ mechanism: 'recorded', dryRun: false });
   });
   it('nodeAnswer: only a node that rejects the transaction is a refusal; a rate limit, a timeout or an unknown error is not', () => {
     expect(nodeAnswer(Object.assign(new Error('Verification failed'), { code: 'INVALID_ARGUMENT' })).outcome).toBe('rejected_by_node');

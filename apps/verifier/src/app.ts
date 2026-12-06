@@ -37,7 +37,7 @@ export function createVerifierApp(core: VerifierCore, hmacSecret: string, role: 
   });
   const body = (c: { get(k: never): unknown }) => JSON.parse(c.get('rawBody' as never) as string);
   app.get('/health', c => c.json(role === 'a'
-    ? { ok: true, service: 'hands-verifier', role: 'verifier A', escrowSigner: 'A only', note: 'Escrow signer B is a separate service (qhands-verifier-b) with its own login.' }
+    ? { ok: true, service: 'hands-verifier', role: 'verifier A', escrowSigner: 'A only', custody: 'Supports custody v3 (4 keys: worker, worker B, verifier A, verifier B; threshold 4; no hirer key), v2 and v1 escrows. Anything else is refused with a named error (bad_escrow, bad_escrow_payload, bad_transfer, bad_party_signature, no_attest, bad_attest, no_agent_key). Holds only key A.', note: 'Escrow signer B is a separate service (qhands-verifier-b) with its own login.' }
     : { ok: true, service: 'hands-verifier', role: 'verifier A and B in one process (local development, or before verifier B is deployed)', escrowSigner: 'A and B' }));
   app.post('/provision', async c => c.json(await core.provision(z.object({ taskId: id }).parse(body(c)).taskId)));
   app.post('/cosign/deploy', async c => c.json(await core.cosignDeploy(z.object({ taskId: id, prep: z.any(), agentSig: hex.length(128).optional(), workerSig: hex.length(128), workerSigB: hex.length(128).optional() }).parse(body(c)) as never)));

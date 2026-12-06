@@ -12,7 +12,7 @@ import { RealRunNote } from '../components/RealRuns';
 import { WALLET_RUN } from '../lib/walletRun';
 import { PolicyTxs } from '../components/PolicyTxs';
 import { CaptureInfoCard } from '../components/CaptureInfoCard';
-import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
+import { ENFORCEMENT, ENFORCEMENT_NOTE, ENFORCEMENT_V2, ENFORCEMENT_NOTE_V2 } from '../lib/copy';
 
 export default function Proof() {
   const { taskId = '' } = useParams();
@@ -25,7 +25,8 @@ export default function Proof() {
   const chain = p?.chain ?? {};
   // custody v2 releases are signed by keys 1,2,3,4 (5-key escrow); older tasks by 1,2,3. Before a release, new tasks are v2.
   const relKeys: number[] | undefined = chain.releaseSignerSet?.senderKeyIndexes ?? p?.signerSets?.release ?? undefined;
-  const v2 = relKeys ? relKeys.includes(4) : (p?.custody?.version ?? 2) === 2;
+  const v3 = relKeys ? relKeys.includes(0) : (p?.custody?.version ?? 3) === 3; // v3 release is signed by keys 0,1,2,3 (4 keys, no hirer key)
+  const v2 = !v3 && (relKeys ? relKeys.includes(4) : (p?.custody?.version ?? 2) === 2);
   return (
     <div className="space-y-5">
       <PageHead title={<>Proof <span className="hash text-[22px] font-medium tracking-normal text-muted sm:text-[28px]">{taskId}</span></>} lead={`Public and checkable by anyone: the contract's decision, the ${v2 ? 'four keys (custody v2)' : 'three keys'} that ${stage >= 3 ? 'moved' : 'must sign to move'} the wage, and the anchor on chain. Signatures are verified in this browser.`} />
@@ -36,11 +37,11 @@ export default function Proof() {
         <Card className="!p-5 sm:!p-6">
           <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="headline text-[30px] sm:text-[36px]">{stage === 4 ? 'The rings hold.' : stage === 3 ? 'Released. Anchor pending.' : stage === 2 ? 'The contract decided.' : stage === 1 ? 'Wage locked. Gate closed.' : 'Waiting for the wage.'}</h2>{fields && <Tag kind="neutral">checked in your browser</Tag>}</div>
           <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
-            <div className="mx-auto w-full max-w-[440px]"><RingsArt v2={v2} stage={stage} wageLabel={fields?.wage ? fields.wage.split(' ')[0] : undefined} anchorLabel={fields?.anchor ?? undefined} decidedLabel={fields?.decided ?? undefined} /></div>
+            <div className="mx-auto w-full max-w-[440px]"><RingsArt v3={v3} v2={v2} stage={stage} wageLabel={fields?.wage ? fields.wage.split(' ')[0] : undefined} anchorLabel={fields?.anchor ?? undefined} decidedLabel={fields?.decided ?? undefined} /></div>
             {fields && <RingsFacts f={fields} />}
           </div>
         </Card>
-        <p className="text-xs text-muted">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
+        <p className="text-xs text-muted">{v3 ? <>{ENFORCEMENT} {ENFORCEMENT_NOTE}</> : <>{ENFORCEMENT_V2} {ENFORCEMENT_NOTE_V2}</>}</p>
         {taskId === WALLET_RUN.taskId && <WalletRun compact />}
         <CaptureInfoCard taskId={taskId} />
         <div className="grid gap-5 lg:grid-cols-2">

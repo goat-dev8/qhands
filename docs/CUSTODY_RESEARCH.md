@@ -2,9 +2,20 @@
 
 Testnet only. No contract ever holds funds. Every claim below is either cited or proven by a testnet transaction in `evidence/custody-v2-2026-12-04T22-22-09-910Z.json`.
 
-**The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed).**
+**The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. For custody v3 tasks (every new task) there is no hirer key on the escrow, so a hirer, worker and one verifier colluding (E4b) cannot be assembled; what remains is the worker and both verifier services colluding, and Protocol-Level Locks are the end state. For custody v1 and v2 tasks E4b is still open (disclosed).**
 
-Result: new tasks use **custody v2**. The team alone cannot move a locked wage anywhere except back to the hirer before payout.
+Result: new tasks use **custody v3** (4 keys, threshold 4, no hirer key; section below). Tasks created before it used custody v2, where the team alone cannot move a locked wage anywhere except back to the hirer before payout.
+
+## Custody v3 (every new task, 6 Dec 2026)
+
+- Keys: index 0 worker, 1 worker B, 2 verifier A, 3 verifier B. Credential threshold 4 of 4, account threshold 1. **The hirer has no key on the escrow.** The indexes are contiguous because the Concordium SDK numbers a credential's signatures by position; the verifiers keep indexes 2 and 3.
+- Release: worker (both keys, live) + verifier A + verifier B, each verifier only after reading the contract's recorded decision.
+- No-show refund: at accept the worker's browser pre-signs, with both worker keys, one fixed transfer (escrow nonce 1, the whole wage, to the hirer's paying account, memo `QHR3:<taskId>`, 4 signatures, expiry deadline + 45 days; the node has no expiry cap and accepted such a transaction). The API stores both pre-signatures. After deadline + 24 h the contract allows `attest_refund`; the hosted sweeper attests and executes the refund with verifier A (Render) and verifier B (Vercel), with no hirer key and no live worker. After a release, nonce 1 is used and the stored refund is refused ("Duplicate nonce").
+- Why this closes E4b for v3: E4b was hirer + both worker keys + one verifier. The hirer has no key on a v3 escrow, so that set cannot exist (probe C4). Every 1-, 2- and 3-key subset is refused by the node (probe C3, 14 subsets, each with an honest and a forged-header variant); the team alone (verifier A + B), even with the two pre-signatures, can only submit the fixed refund to the hirer (probe C5).
+- Hirer approval: with no hirer key on the escrow, verifier A checks the hirer's approval signature against the agent public key announced at hire (carried in the attest request). A policy input, not a custody key.
+- Honest limits: on the hosted demo the worker is a labelled TEAM DEMO account, so the team holds both worker keys there; what remains for v3 is the worker (both keys) and both verifier services colluding, which only Protocol-Level Locks remove. The same operator still runs both verifier services.
+- Live proof: `evidence/custody-v3-2026-12-06T00-13-10-767Z.json` (probes C1 to C8: deploy `5541e076…`, pre-signed refund `14ba08e9…`, release `ab7431b8…`), the hosted release `evidence/custody-v3-hosted-*.json` (task T-5fefb6d5fb), the hosted no-show `evidence/no-show-v3-*.json`. Reproduce the probes with `pnpm tsx scripts/custody-v3-live.ts`.
+- v1 and v2 tasks keep their escrow. The hosted sweeper does not refund v2 tasks alone: it only opens the refund request and the v2 refund needs the hirer's agent signature.
 
 ## The question
 Before custody v2, the escrow had 4 keys (agent, worker, verifier A, verifier B) with threshold 3. The team holds the agent key and both verifier keys, which met the threshold, so the operator could move a wage. Two constraints pull against each other:

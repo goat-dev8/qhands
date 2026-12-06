@@ -10,13 +10,26 @@ export const ROLES: EscrowRole[] = ['agent', 'worker', 'verifierA', 'verifierB']
 /** rejected_by_node: the node refused the transaction; node_unavailable: the node did not answer (timeout, transient error), so nothing was checked */
 export interface SpendAttempt { outcome: 'rejected_by_node' | 'ACCEPTED' | 'node_unavailable' | 'local_error'; message: string; txHash?: string }
 /** Node dry-run: build a transfer out of the attack escrow, sign it with exactly these keys, offer it to the node. A valid set would move 0.01 of a token the account does not hold. */
-export interface AttackChainPort { escrowAddress(): Promise<string>; attemptSpend(roles: EscrowRole[], claimedSignatures?: number): Promise<SpendAttempt>; v2?: AttackChainPortV2 }
+export interface AttackChainPort { escrowAddress(): Promise<string>; attemptSpend(roles: EscrowRole[], claimedSignatures?: number): Promise<SpendAttempt>; v2?: AttackChainPortV2; v3?: AttackChainPortV3 }
 /** Custody v2 node dry-runs on a 5-key, threshold-4 attack escrow. */
 export type EscrowRoleV2 = EscrowRole | 'workerB';
 export const ROLES_V2: EscrowRoleV2[] = ['agent', 'worker', 'verifierA', 'verifierB', 'workerB'];
 export interface AttackChainPortV2 { escrowAddress(): Promise<string>; available?(): Promise<boolean>; /** a dry run signed by exactly these keys (key indexes 0 to 4); a header may claim more signatures than it carries */ spend?(roles: EscrowRoleV2[], claimedSignatures?: number): Promise<SpendAttempt>; teamRelease(claimedSignatures?: number): Promise<SpendAttempt>; redirectedRefund(): Promise<SpendAttempt & { viaService?: SpendAttempt }> }
 
-const ROLE_NAME: Record<EscrowRoleV2, string> = { agent: 'Agent', worker: 'Worker', verifierA: 'Verifier A', verifierB: 'Verifier B', workerB: 'Worker B' };
+/** Custody v3 node dry-runs on a 4-key, threshold-4 attack escrow with NO hirer key. */
+export type EscrowRoleV3 = 'worker' | 'workerB' | 'verifierA' | 'verifierB';
+export const ROLES_V3: EscrowRoleV3[] = ['worker', 'workerB', 'verifierA', 'verifierB'];
+export interface AttackChainPortV3 {
+  escrowAddress(): Promise<string>; available?(): Promise<boolean>;
+  /** a dry run signed by exactly these keys (key indexes 0 to 3); a header may claim more signatures than it carries */
+  spend(roles: EscrowRoleV3[], claimedSignatures?: number): Promise<SpendAttempt>;
+  /** the old E4b set (a hirer key replacing one escrow key, or added as a fifth key): the account has no hirer key, so each variant is refused */
+  hirerKeyAbsent(): Promise<{ label: string; result: SpendAttempt }[]>;
+  /** the team (verifier A + B) with the two worker pre-signatures of the fixed refund: bare, redirected (service path and raw), another amount, only one pre-signature */
+  teamAlone(): Promise<{ withoutPresignatures: SpendAttempt; redirectedViaService: SpendAttempt; redirectedRaw: SpendAttempt; otherAmountRaw: SpendAttempt; onlyOnePresignature: SpendAttempt }>;
+}
+
+const ROLE_NAME: Record<EscrowRoleV3 | EscrowRoleV2, string> = { agent: 'Agent', worker: 'Worker', verifierA: 'Verifier A', verifierB: 'Verifier B', workerB: 'Worker B' };
 
 /**
  * How a case runs, read from the code paths in runAttack below:
@@ -28,12 +41,22 @@ export type Mechanism = 'network' | 'local' | 'recorded';
 const LOCAL_CASES = new Set(['wrong-nonce', 'out-of-radius', 'stale-capture', 'invalid-agent-badge', 'payee-not-registry-wallet', 'tampered-receipt']);
 export const mechanismOf = (c: { id: string; kind: AttackCase['kind'] }): Mechanism => c.kind === 'recorded tx' ? 'recorded' : LOCAL_CASES.has(c.id) ? 'local' : 'network';
 
-export interface AttackCase { id: string; group: string; title: string; expect: string; kind: 'live check' | 'recorded tx'; mechanism: Mechanism; roles?: EscrowRole[]; rolesV2?: EscrowRoleV2[]; note?: string; evidenceProbe?: string }
+export interface AttackCase { id: string; group: string; title: string; expect: string; kind: 'live check' | 'recorded tx'; mechanism: Mechanism; roles?: EscrowRole[]; rolesV2?: EscrowRoleV2[]; rolesV3?: EscrowRoleV3[]; note?: string; evidenceProbe?: string }
 
 const pairs = ROLES.flatMap((a, i) => ROLES.slice(i + 1).map(b => [a, b] as [EscrowRole, EscrowRole]));
 const pairsV2 = ROLES_V2.flatMap((a, i) => ROLES_V2.slice(i + 1).map(b => [a, b] as [EscrowRoleV2, EscrowRoleV2]));
+const subsetsV3 = (() => { const out: EscrowRoleV3[][] = []; for (let m = 1; m < 15; m++) out.push(ROLES_V3.filter((_, i) => m & (1 << i))); return out; })();
+const V3G = 'Any 1, 2 or 3 of the 4 keys (custody v3 escrow: worker, worker B, verifier A, verifier B, threshold 4, no hirer key)';
 const CASES: Omit<AttackCase, 'mechanism'>[] = [
-  // custody v2 first: new tasks use the 5-key escrow with credential threshold 4
+  // custody v3 first: new tasks use the 4-key escrow, threshold 4, with no hirer key
+  ...subsetsV3.map(r => ({ id: `v3-${r.join('-')}`, group: V3G, title: r.length === 1 ? `${ROLE_NAME[r[0]]} key alone` : r.map(x => ROLE_NAME[x]).join(' + '), expect: 'Rejected by the node', kind: 'live check' as const, rolesV3: r, evidenceProbe: 'C3' })),
+  { id: 'v3-no-hirer-key', group: 'Custody v3 escrow (4 keys, threshold 4, no hirer key)', title: 'The old E4b set (hirer key + both worker keys + one verifier key) tries to pay out', expect: 'Rejected by the node: the hirer key is not on the account, so that set cannot exist', kind: 'live check', note: 'Node dry run on a dedicated v3 attack escrow that holds nothing. A hirer stand-in key is put into each possible slot.', evidenceProbe: 'C4' },
+  { id: 'v3-team-keys-release', group: 'Custody v3 escrow (4 keys, threshold 4, no hirer key)', title: 'The team alone (verifier A + verifier B) tries to pay out', expect: 'Rejected by the node: 2 of 4 keys, threshold 4', kind: 'live check', note: 'Node dry run on a dedicated v3 attack escrow that holds nothing.', evidenceProbe: 'C5' },
+  { id: 'v3-redirected-refund', group: 'Custody v3 escrow (4 keys, threshold 4, no hirer key)', title: 'The team sends the two worker-pre-signed refund signatures to its own account, or changes the amount', expect: 'Refused by the QHands signer and rejected by the node: the pre-signatures cover only the refund of the whole wage to the hirer', kind: 'live check', note: 'Node dry run on a dedicated v3 attack escrow that holds nothing.', evidenceProbe: 'C5' },
+  { id: 'v3-refund-lands', group: 'Custody v3 recorded on chain', title: 'The pre-signed no-show refund (2 worker pre-signatures + verifier A + verifier B, no hirer key) is accepted', expect: 'Accepted: the wage went back to the hirer', kind: 'recorded tx', note: 'Recorded finalized transactions from evidence/custody-v3-*.json (probe C6). Linked, not re-run.', evidenceProbe: 'C6' },
+  { id: 'v3-release-set', group: 'Custody v3 recorded on chain', title: 'Worker + worker B + verifier A + verifier B release the wage to the worker', expect: 'Accepted: signer set 0, 1, 2, 3', kind: 'recorded tx', note: 'Recorded finalized transactions from evidence/custody-v3-*.json (probe C7). Linked, not re-run.', evidenceProbe: 'C7' },
+  { id: 'v3-refund-dead-after-release', group: 'Custody v3 recorded on chain', title: 'After a release, the stored pre-signed refund is replayed', expect: 'Rejected by the node: escrow nonce 1 is already used', kind: 'recorded tx', note: 'Recorded in evidence/custody-v3-*.json (probe C8); the node refusal is stored there, so this case links the release it follows.', evidenceProbe: 'C7' },
+  // custody v2: tasks created before v3
   ...ROLES_V2.map(r => ({ id: `v2-single-${r}`, group: 'One key alone (custody v2 escrow: 5 keys, threshold 4)', title: `${ROLE_NAME[r]} key alone`, expect: 'Rejected by the node', kind: 'live check' as const, rolesV2: [r] })),
   ...pairsV2.map(([a, b]) => ({ id: `v2-pair-${a}-${b}`, group: 'Any two keys (custody v2 escrow: 5 keys, threshold 4)', title: `${ROLE_NAME[a]} + ${ROLE_NAME[b]}`, expect: 'Rejected by the node', kind: 'live check' as const, rolesV2: [a, b] })),
   ...ROLES.map(r => ({ id: `single-${r}`, group: 'One key alone (custody v1 escrow: 4 keys, threshold 3)', title: `${ROLE_NAME[r]} key alone`, expect: 'Rejected by the node', kind: 'live check' as const, roles: [r], evidenceProbe: 'E2' })),
@@ -75,13 +98,59 @@ export async function runAttack(id: string, d: AttackDeps): Promise<AttackResult
   if (!c) throw new HandsError('unknown_case', 404, 'No such attack case.');
   const clock = d.now ?? (() => new Date());
   const t0 = Date.now();
-  const ev = d.evidence.forProbe(c.evidenceProbe);
+  const ev = c.id.startsWith('v3-') && c.kind === 'recorded tx' ? d.evidence.forCustodyV3(c.evidenceProbe) : d.evidence.forProbe(c.evidenceProbe);
   const base = { case: c.id, title: c.title, kind: c.kind, mechanism: c.mechanism, evidence: ev, dryRun: c.kind === 'live check' };
   const done = (r: Omit<AttackResult, 'case' | 'title' | 'kind' | 'mechanism' | 'evidence' | 'dryRun' | 'ms' | 'at'>): AttackResult => ({ ...base, ms: Date.now() - t0, at: clock().toISOString(), ...r });
 
   if (c.kind === 'recorded tx') {
     const txs = ev.txs;
     return done({ pass: txs.length > 0, verdict: 'recorded', verdictText: txs.length ? `Recorded on testnet, not re-run: ${txs.map(t => t.hash.slice(0, 10) + '…').join(', ')}.` : 'No recorded transaction found in the evidence file.', movedFunds: false, source: 'evidence file' });
+  }
+
+  if (c.rolesV3) {
+    const v3 = d.chain?.v3;
+    if (!v3) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v3 node dry-run port wired.', movedFunds: false, source: 'node dry-run' });
+    if (v3.available && !(await v3.available())) return done({ pass: false, verdict: 'unavailable', verdictText: 'The custody v3 attack escrow is not provisioned on this API host yet. Not a pass.', movedFunds: false, source: 'node dry-run' });
+    const honest = await v3.spend(c.rolesV3), claim4 = await v3.spend(c.rolesV3, 4);
+    const label = c.rolesV3.map(r => ROLE_NAME[r]).join(' + ');
+    const checks = [
+      { label: `${label}, honest header (${c.rolesV3.length} signature${c.rolesV3.length > 1 ? 's' : ''})`, verdictText: clean(honest.message), pass: honest.outcome === 'rejected_by_node' },
+      { label: `${label}, header claims 4 signatures`, verdictText: clean(claim4.message), pass: claim4.outcome !== 'ACCEPTED' && claim4.outcome !== 'node_unavailable' },
+    ];
+    const accepted = honest.outcome === 'ACCEPTED' || claim4.outcome === 'ACCEPTED';
+    const unavailable = honest.outcome === 'node_unavailable' || claim4.outcome === 'node_unavailable';
+    return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : unavailable ? 'unavailable' : honest.outcome === 'rejected_by_node' ? 'rejected by node' : honest.outcome, verdictText: unavailable ? unanswered(honest.message) : clean(honest.message), checks, movedFunds: accepted, source: `node dry-run on custody v3 attack escrow ${await v3.escrowAddress()} (4 keys, threshold 4, no hirer key, holds nothing)` });
+  }
+
+  if (c.id === 'v3-no-hirer-key' || c.id === 'v3-team-keys-release' || c.id === 'v3-redirected-refund') {
+    const v3 = d.chain?.v3;
+    if (!v3) return done({ pass: false, verdict: 'unavailable', verdictText: 'This API instance has no custody v3 node dry-run port wired.', movedFunds: false, source: 'node dry-run' });
+    if (v3.available && !(await v3.available())) return done({ pass: false, verdict: 'unavailable', verdictText: 'The custody v3 attack escrow is not provisioned on this API host yet. Not a pass.', movedFunds: false, source: 'node dry-run' });
+    const src = `node dry-run on custody v3 attack escrow ${await v3.escrowAddress()} (4 keys, threshold 4, no hirer key, holds nothing)`;
+    const rejected = (r: SpendAttempt) => r.outcome === 'rejected_by_node';
+    const wrap = (checks: { label: string; verdictText: string; pass: boolean }[], all: SpendAttempt[]) => {
+      const accepted = all.some(r => r.outcome === 'ACCEPTED'), unavailable = all.some(r => r.outcome === 'node_unavailable');
+      return done({ pass: checks.every(x => x.pass), verdict: accepted ? 'ACCEPTED (unexpected)' : unavailable ? 'unavailable' : all.every(rejected) ? 'rejected by node' : 'refused', verdictText: unavailable ? unanswered(all.find(r => r.outcome === 'node_unavailable')!.message) : clean(all[0].message), checks, movedFunds: accepted, source: src });
+    };
+    if (c.id === 'v3-no-hirer-key') {
+      const rs = await v3.hirerKeyAbsent();
+      return wrap(rs.map(x => ({ label: x.label, verdictText: clean(x.result.message), pass: rejected(x.result) })), rs.map(x => x.result));
+    }
+    if (c.id === 'v3-team-keys-release') {
+      const honest = await v3.spend(['verifierA', 'verifierB']), claim4 = await v3.spend(['verifierA', 'verifierB'], 4);
+      return wrap([
+        { label: 'verifier A + verifier B, honest header (2 signatures)', verdictText: clean(honest.message), pass: rejected(honest) },
+        { label: 'same two keys, header claims 4 signatures', verdictText: clean(claim4.message), pass: claim4.outcome !== 'ACCEPTED' && claim4.outcome !== 'node_unavailable' },
+      ], [honest, claim4]);
+    }
+    const r = await v3.teamAlone();
+    return wrap([
+      { label: 'through the QHands signer: a worker pre-signature is only released for the refund digest', verdictText: clean(r.redirectedViaService.message), pass: r.redirectedViaService.outcome === 'local_error' && /digest mismatch/.test(r.redirectedViaService.message) },
+      { label: 'both raw pre-signatures pasted onto the redirected transfer, signed by verifier A + verifier B', verdictText: clean(r.redirectedRaw.message), pass: rejected(r.redirectedRaw) },
+      { label: 'both raw pre-signatures pasted onto a transfer of another amount', verdictText: clean(r.otherAmountRaw.message), pass: rejected(r.otherAmountRaw) },
+      { label: 'only one of the two pre-signatures, with verifier A + verifier B (3 keys of 4)', verdictText: clean(r.onlyOnePresignature.message), pass: rejected(r.onlyOnePresignature) },
+      { label: 'verifier A + verifier B without any pre-signature (2 keys of 4)', verdictText: clean(r.withoutPresignatures.message), pass: rejected(r.withoutPresignatures) },
+    ], [r.redirectedRaw, r.otherAmountRaw, r.onlyOnePresignature, r.withoutPresignatures, r.redirectedViaService]);
   }
 
   if (c.roles) {

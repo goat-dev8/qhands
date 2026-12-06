@@ -1,50 +1,63 @@
-# E4b: what it is, who can use it, and how it closes
+# E4b: what it is, who can use it, and how custody v3 closes it
 
-**Short version.** E4b is the one 4-key set on a custody v2 escrow that does not need both verifier keys: the **hirer's own agent key + both worker keys + one verifier key**. It cannot be used by an outsider, by the team alone, or by the worker alone. It needs the hirer's own key, so the party able to use it is the hirer. We disclose it, we prove it with a real transaction, and below are the ways it can close on the protocol and what each one does and does not do.
+**Status (6 Dec 2026).** E4b is **closed for custody v3 tasks** (every task created from the v3 deployment on): the escrow has no hirer key, so the set "hirer + both worker keys + one verifier key" cannot be assembled. E4b is **still open for tasks created under custody v1 and v2**, which keep their old escrow. What remains for v3 tasks is the **worker (both keys) and both verifier services colluding**. Protocol-Level Locks (Concordium, January to March 2027) are the end state: only they remove that last case.
 
-The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed).
+**What E4b was.** On a custody v2 escrow, the one 4-key set that did not need both verifier keys was the hirer's own agent key + both worker keys + one verifier key. It could not be used by an outsider, by the team alone, or by the worker alone; the party able to use it was the hirer. We disclosed it and proved it with a real transaction (testnet [`7af72bfe…`](https://ccdexplorer.io/testnet/transaction/7af72bfe6535f6b08f16808e1919fba4430ebb00e2fab40043529c0f18012401)).
 
-## The keys (custody v2, every new task)
+The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. For custody v3 tasks a hirer, worker and one verifier colluding (E4b) cannot be assembled; for v1 and v2 tasks, until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could still move it without the contract (E4b, disclosed).
+
+## The keys (custody v3, every new task)
 
 | Index | Key | Who holds it |
 |---|---|---|
-| 0 | agent | the hirer's agent (MCP process; in the hosted demo the operator runs it) |
-| 1 | worker | the worker's browser |
-| 2 | verifier A | the QHands verifier service |
-| 3 | verifier B | the separate QHands verifier-B service (own host, own secrets) |
-| 4 | worker B | the worker's browser |
+| 0 | worker | the worker's browser (self-custody) |
+| 1 | worker B | the worker's browser (a second, separate key) |
+| 2 | verifier A | the QHands verifier service (Render) |
+| 3 | verifier B | the separate verifier-B service (Vercel, own host and secrets) |
 
-The account's credential threshold is 4 of 5 distinct keys (Concordium checks this at the protocol level).
+The account's credential threshold is **4 of 4 distinct keys** (Concordium checks this at the protocol level). **The hirer has no key on the escrow.** The indexes are contiguous 0 to 3 on purpose: the Concordium SDK numbers the signatures of a credential by position, so a gap would make the deployment fail. The verifiers keep the indexes 2 and 3 they had in v1 and v2. A task is v3 when its escrow has no `agent` key; on chain it is credential threshold 4 with key indexes 0,1,2,3 (v1: threshold 3, keys 0,1,2,3; v2: threshold 4, keys 0,1,2,3,4).
 
-## Which 4-key sets can move the wage
+## How v3 moves a wage
 
-| Set | Needs | Meaning |
-|---|---|---|
-| {1, 2, 3, 4} | worker + both verifiers | the normal release, after the `qhands_policy` contract recorded its decision |
-| {0, 2, 3, x} | hirer + both verifiers + a worker key | not possible without the worker |
-| {0, 1, 4, 2} or {0, 1, 4, 3} | **hirer + worker + ONE verifier** | **E4b** |
-| {0, 2, 3} + nothing | team alone (agent in the demo, both verifiers) | only 3 keys: **refused by the node** (live on /attack) |
+- **Release** = the worker (both keys, live, in the worker's browser) + verifier A + verifier B. Each verifier signs only after reading the contract's recorded decision; the worker signs a transfer whose digest the browser recomputed itself.
+- **No-show refund** = two stored worker pre-signatures + verifier A + verifier B, after `attest_refund`. At accept the worker's browser pre-signs, with **both** worker keys, one fixed transfer: the whole wage, to the hirer's paying account, as the escrow's first transaction (nonce 1), memo `QHR3:<taskId>`, expiring 45 days after the deadline. The API stores both pre-signatures. The contract allows a no-proof refund only after deadline + 24 h. The hosted API sweeper then attests the refund and executes it with both verifier services: no hirer key, no client or driver process and no live worker is needed. Because a worker key can sign only one transfer at nonce 1, a pre-signed refund is dead once a release has used that nonce (recorded below).
+- The earlier external review objected that a v3 escrow cannot refund because "workerB never pre-signs". That objection is answered: the worker pre-signs the refund with **both** keys at accept, and the refund was completed on testnet by exactly that signer set.
 
-Every single key and every pair is refused by the node: 15 live checks for custody v2 on `/attack` (the older custody v1 escrow has 10 more). Run them yourself. E4b itself is recorded, not re-run: testnet transaction [`7af72bfe…`](https://ccdexplorer.io/testnet/transaction/7af72bfe6535f6b08f16808e1919fba4430ebb00e2fab40043529c0f18012401).
+### Which sets can move the wage on a v3 escrow
 
-## Why it needs the hirer's own key, and why that matters
+| Set | Result |
+|---|---|
+| any 1, 2 or 3 of the 4 keys (14 subsets), honest header or a header claiming 4 signatures | **refused by the node** (live on `/attack`, 14 cases) |
+| the old E4b set: a hirer key + both worker keys + one verifier key | **cannot exist**: no hirer key is on the account, so a hirer signature at any slot is refused (live on `/attack`) |
+| the team alone (verifier A + B) | refused; with the two worker pre-signatures it can only submit the fixed refund to the hirer; redirected, another amount, or one pre-signature only: refused (live on `/attack`) |
+| worker + worker B + A + B | the normal release, after the `qhands_policy` contract recorded its decision |
+| two worker pre-signatures + A + B | the fixed no-show refund to the hirer, after deadline + 24 h |
 
-- The set includes key 0, the **hirer's agent key**. A hirer that signs to pay its own worker early is paying the person it hired, without the photo check.
-- The worker must sign too (keys 1 and 4), so the wage cannot go to a third party without the worker.
-- The set becomes more than "the hirer pays early" only when **someone other than the hirer holds the agent key**. In the hosted demo the operator runs agent 1716's key. In production the agent key stays with the agent's owner (their wallet or HSM), never with QHands.
-- Today the verifier service enforces the order: it reads `view_task` from the `qhands_policy` contract and sends `attest_release` / `attest_refund` before it co-signs, and verifier B reads the same decision again on its own before it co-signs. This is service policy. The chain itself accepts E4b.
+### Live proof (Concordium testnet, real transactions; evidence in `evidence/custody-v3-*.json`, `evidence/custody-v3-hosted-*.json`)
 
-## How it can close on the protocol (proposals, status after external review)
+- Probe matrix on a real v3 escrow (`4h1maQsr3ciXgYkC5vcXGSNucQx3MJ26Gtucue25ASoQeyuD4f`, deploy [`5541e076…`](https://ccdexplorer.io/testnet/transaction/5541e0762edc9bdf9aeee334be1a011b94bd4642ea817658ce5612c963c77468)): all 14 subsets x 2 header variants refused; the E4b set refused; the team alone refused; the fixed pre-signed refund (2 worker pre-signatures + A + B) accepted, [`14ba08e9…`](https://ccdexplorer.io/testnet/transaction/14ba08e9e247be34b4a117d77e2aee0c0a4ed165b0099a76c924bc9b1d2e1808), and the hirer balance rose by the wage.
+- A release signed by keys 0, 1, 2, 3 ([`ab7431b8…`](https://ccdexplorer.io/testnet/transaction/ab7431b80b42010a2e1abc0ab7b44a8eedcee6f222fb2b183e6ddeb75da2f62b)); after it the pre-signed refund is refused by the node with "Duplicate nonce".
+- A hosted release through both services (A on Render, B on Vercel), task T-5fefb6d5fb: release [`6e2c934d…`](https://ccdexplorer.io/testnet/transaction/6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b), signer set [0,1,2,3].
+- A hosted no-show whose refund is completed by the sweeper alone: see `evidence/no-show-v3-*.json` (started 6 Dec 2026, refund due 7 Dec 2026 00:34 UTC plus the sweep interval).
 
-**Status: neither of the two proposals below is a fix as written.** Only Protocol-Level Locks close E4b.
+## What v3 does NOT claim (read this)
 
-1. **Agent-key-free escrow (custody v3). Not a fix as written.** The proposal builds the escrow from {worker, workerB, verifier A, verifier B} at threshold 4 and has the worker pre-sign the no-show refund. External review found that it breaks the no-show refund: workerB never pre-signs, so the refund path cannot be completed by the parties the proposal relies on. A fix would need workerB's pre-signature as well, which is a new design and not a drop-in change.
+- **On the hosted demo the worker is a labelled TEAM DEMO account, so the team holds both worker keys** (the demo has to sign for the worker). A hosted demo run therefore does not show worker-side independence; it shows that the design works on chain. The self-custody run with a real browser holding both worker keys is a separate, labelled team test account. A real worker's keys never leave the worker's browser.
+- **What remains is the worker (both keys) and both verifier services colluding.** The worker holds two keys and each verifier service holds one; the same operator still runs both services today. Protocol-Level Locks are the end state.
+- **The hirer's approval is not a custody key.** With no hirer key on the escrow, verifier A checks the hirer's approval signature against the agent public key announced at hire, passed in the attest request. This is a policy input checked by the service, not something the chain enforces.
+- v1 and v2 tasks are unchanged. For them E4b stays open as described below. The hosted sweeper does **not** refund v2 tasks by itself: it only opens the refund request, and the v2 refund still needs the hirer's agent signature from a process that holds that key.
 
-2. **Two credentials on the escrow account. Not a fix as written.** The proposal splits the account into credential V = {verifier A, verifier B} (2 of 2) and credential P = {agent, worker} (1 of 2), with an account threshold of 2. External review found that it **regresses** team-alone protection: the team holds the agent key and both verifier keys, which satisfies V (A and B) and P (agent alone), so the team could move a locked wage without any worker. Today the team alone is refused.
+## E4b on custody v1 and v2 tasks (unchanged)
 
-3. **Protocol-Level Locks (Concordium, January to March 2027).** The lock itself holds the wage, and only the contract's recorded decision releases it. This is the end state, so the verifier's role becomes a witness, not a gate. **Only Protocol-Level Locks close E4b.**
+On a v2 escrow the keys are 0 agent, 1 worker, 2 verifier A, 3 verifier B, 4 worker B (threshold 4 of 5). The set {0, 1, 4, 2} or {0, 1, 4, 3} (**hirer + worker + ONE verifier**) is E4b. It needs the hirer's own key: a hirer that signs to pay its own worker early is paying the person it hired without the photo check; it becomes more than that only when someone other than the hirer holds the agent key. The verifier service enforces the order (it reads `view_task` and sends `attest_*` before it co-signs, and verifier B reads the same decision again on its own), but the chain itself accepts E4b on those tasks. On v1 tasks (4 keys, threshold 3) the team alone holds the threshold; they keep that shape.
+
+## Other proposals (status after external review)
+
+1. **Two credentials on the escrow account. Not a fix.** Splitting into V = {verifier A, verifier B} (2 of 2) and P = {agent, worker} (1 of 2) with an account threshold of 2 **regresses** team-alone protection: the team holds the agent key and both verifier keys and could move a locked wage with no worker. Not used.
+2. **Protocol-Level Locks (Concordium, January to March 2027).** The lock itself holds the wage, and only the contract's recorded decision releases it. This is the end state, so the verifier's role becomes a witness, not a gate. **Only Protocol-Level Locks close the last remaining case (worker + both verifier services).**
 
 Not used, on purpose: a smart contract that holds the wage. Our rule is that no QHands contract holds funds; the contract records the decision and the escrow account holds the test tokens.
+
 ## v15: verifier B is an independent signer
 
 Before v15 both verifier keys (A and B) lived in one service. That meant the normal "both verifiers agree" check was one process agreeing with itself, and E4b needed only that one service to slip once. Verifier B is now its own service (`apps/verifier-b`):

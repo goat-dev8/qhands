@@ -5,7 +5,7 @@ import { loadOrCreateServiceKeys } from '../service-keys.js';
 import type { Hands } from '../service.js';
 import { DemoService } from './demo.js';
 import { FactoryClient } from '../factory-client.js';
-import { createRealAttackPort, createRealAttackPortV2 } from './attack-real.js';
+import { createRealAttackPort, createRealAttackPortV2, createRealAttackPortV3 } from './attack-real.js';
 import { EvidenceStore } from './evidence.js';
 import type { DemoRouteDeps } from './routes.js';
 import { getAccountState } from '@qhands/chain';
@@ -20,7 +20,7 @@ export async function createDemoDeps(hands: Hands, o: { dataDir?: string } = {})
     // All TEAM DEMO accounts are derived from the team seed (config roles). Nothing is read from the previous owner's files.
     const agentAccount = await roleAddress('agent');
     const workerAccount = await roleAddress('demoWorker1');
-    const attackChain = { ...createRealAttackPort({ dataDir: o.dataDir ?? defaultConfig().dataDir, recipient: agentAccount }), v2: createRealAttackPortV2({ dataDir: o.dataDir ?? defaultConfig().dataDir, recipient: agentAccount, ...(process.env.FACTORY_URL ? { factory: new FactoryClient(process.env.FACTORY_URL, process.env.FACTORY_HMAC_SECRET ?? '') } : {}) }) };
+    const attackChain = { ...createRealAttackPort({ dataDir: o.dataDir ?? defaultConfig().dataDir, recipient: agentAccount }), v2: createRealAttackPortV2({ dataDir: o.dataDir ?? defaultConfig().dataDir, recipient: agentAccount, ...(process.env.FACTORY_URL ? { factory: new FactoryClient(process.env.FACTORY_URL, process.env.FACTORY_HMAC_SECRET ?? '') } : {}) }), v3: createRealAttackPortV3({ dataDir: o.dataDir ?? defaultConfig().dataDir, recipient: agentAccount, ...(process.env.FACTORY_URL ? { factory: new FactoryClient(process.env.FACTORY_URL, process.env.FACTORY_HMAC_SECRET ?? '') } : {}) }) };
     const agentToken = process.env.QHANDS_AGENT_TOKEN ?? deployedAgentToken();
     if (!agentToken) return { ...base, attackChain, demoDisabledReason: "BLOCKED-ON-REGISTRATION: the QHands agent token is not registered yet (waits for the user's yes), so the live demo loop cannot pass the agent gate" };
     if (hands.workers instanceof DevVerifier) hands.workers.add(workerAccount);

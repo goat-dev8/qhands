@@ -28,7 +28,7 @@ export function describeTask(t: TaskLike, extra: string[] = []): string {
     NEXT[t.status] ?? '',
   ];
   if (t.worker) lines.push(`Worker account: ${t.worker}`);
-  if (t.escrowAccount) lines.push(`Escrow account (${t.custody?.version === 2 ? '5 keys, threshold 4' : '4 keys, threshold 3'}): ${t.escrowAccount}`);
+  if (t.escrowAccount) lines.push(`Escrow account (${t.custody?.version === 3 ? '4 keys, threshold 4, no hirer key' : t.custody?.version === 2 ? '5 keys, threshold 4' : '4 keys, threshold 3'}): ${t.escrowAccount}`);
   if (t.nonceWord && ['accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(t.status)) lines.push(`Nonce word the photo must show: ${t.nonceWord}`);
   if (t.rejectReason) lines.push(`Rejection reason: ${t.rejectReason}`);
   const links = Object.entries(t.txs).filter(([, v]) => v).map(([k, v]) => `  - ${LABELS[k] ?? k}: ${v!.explorer}`);
