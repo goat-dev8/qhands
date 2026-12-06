@@ -1,57 +1,142 @@
 # Path to production
 
-QHands runs on Concordium testnet with the EUDemo test token. This is the concrete path to a real service. Items marked (roadmap) depend on Concordium features that are announced but not shipped. Dates for Concordium features are Concordium's announcements, not ours.
+QHands runs on Concordium **testnet** with the EUDemo test token. Nothing here is live on mainnet. Each step says what is done today and what is still needed.
 
-The money rule today and tomorrow: **The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, worker and one verifier colluding could move it without the contract (E4b, disclosed).**
+Dates for Concordium features are **Concordium's announced targets**, not QHands promises. Where a date comes from our own tracking rather than a Concordium publication, the line says so. A line is marked "to confirm" where the mechanism is not yet documented.
 
-1. **Mainnet registry and contract.** Register the agent in the mainnet CIS-8004 registry at `<10082,0>` (the testnet registry used today is `<12802,0>`). Deploy `qhands_policy` to mainnet, set the verifier, and re-point `config/deployment.json`. Re-check the badge flow against the mainnet registry; the same code reads either network.
-2. **Identity: real workers and real agent owners.** Workers and agent owners onboard through an identity provider (IDP), personal and business. Personal workers prove age and country of residence with a wallet presentation (Verify & Access V1). Business agent owners use the business route: on testnet, Concordium provides Test IDP (Business) for company identities (Concordium team guidance, 3 Dec 2026); on mainnet the same flow uses Global FinReg, so a company can stand behind an agent. Needed: IDP-issued credentials on mainnet, a production verifier key set, and a legal review of the residence attribute. Replace the DEV allow-list.
-3. **Sponsor economics, in EUR.** Fees and account creation are sponsored today from a testnet sponsor account. In production each hire needs a fee budget paid in EUR: one escrow account creation, the funding and release transactions, the attest call and the anchor. Plan: price per task in EUR (platform fee on top of the wage), a monitored sponsor balance with a daily cap, and a refund path for unused fee budget. Numbers come from measured mainnet fees at the time, not from testnet.
-4. **Facilitator hosting.** Run the API, verifier and escrow factory on separate production hosts with persistent Postgres (not the free tier), the verifier key-encryption key in an HSM or cloud KMS, identity secrets only on the factory host, monitored sponsor and policy-verifier balances, rate limits on `/tasks`, backups, and a public status page. The key layout is in [KEY_MAP.md](KEY_MAP.md).
-5. **Audit.** Independent review of `qhands_policy` (Rust), the verifier co-signing rules, the factory protocol, the sealed-proof format and the proof / Q-Seal formats before any mainnet value. The verification CLI is published on npm as `qhands-verify` and the GitHub Action as `goat-dev8/qhands-verify-action@v1`, so third parties can re-check history and receipts without trusting us.
-6. **Migration to Protocol-Level Locks (PLL) (roadmap).** Today each task creates a 5-key, threshold-4 account (custody v2; tasks posted before it have 4 keys, threshold 3), about 200 credential slots per identity.
-   - **Simple PLL, mainnet 27 January 2027.** Replace the per-task account with a lock on the agent's balance: the wage (EUDemo today, a regulated EUR e-money token later) is locked in the agent's own account with the recipient set to the worker. This removes the credential-slot limit and the factory.
-   - **Enhanced PLL, March 2027.** Release is gated by the policy contract: the lock is released to the worker only when `qhands_policy.attest_release` returns true and returned to the agent when it returns false. That makes the contract decision protocol-enforced. Until then the rule above is the honest statement.
-   - The policy contract, the attest and the memo carrying the attest transaction hash stay unchanged.
-7. **Real money: a regulated EUR e-money token replaces EUDemo.** The escrow, memo and policy code are token-agnostic (the PLT token id is configuration). Needed: an issuer agreement with a regulated e-money token issuer, allow-list onboarding for workers and agents, and a refund and chargeback policy.
-8. **Regulation: EU Platform Work Directive and DAC7.** QHands matches people to paid tasks, so it is a digital labour platform. Needed: worker status and transparency duties under the Platform Work Directive, DAC7 seller reporting (annual per-worker income summaries built from the anchored proofs), GDPR records (photos are sealed and only hashes are public), and a dispute process with a human reviewer. The Art. 12 style task record (`GET /records/:taskId/art12.json`) is the operator-facing log; it carries no personal data and states the lawful route to the owner (owner account, identity provider, court order via the Privacy Guardians). QHands cannot unmask anyone.
-9. **Post-quantum second witness (roadmap).** Built in `packages/receipt`. Live today: every hire request and every proof receipt is signed with Ed25519 and ML-DSA-65 together (checked in your browser; the ML-DSA key hash is on chain in the agent's registry metadata). Roadmap: anchoring through Concordium's PQC Attestation Layer when it ships (January 2027 on Concordium's roadmap). The chain itself does not check post-quantum signatures: account signatures on Concordium are Ed25519 today, so we never claim anything is quantum-safe on chain.
-10. **Distribution.** The stdio bridge `qhands` is on npm and `io.github.goat-dev8/qhands` is in the official MCP Registry (see PUBLISHING.md); still to do: register production agents in the mainnet registry, and onboard worker communities.
-11. **Agent-to-agent payments (x402) in production.** Today, on the free tier, the QHands facilitator, QHands' own paid service (agent 1716, paid to its payment wallet `4oxgZo…`) and the reference worker-agent 1722 run as three separate apps inside one hosted process, because the free hosting workspace is at its service cap. Each app has its own keys: the facilitator uses the API's sponsor key, 1716 its own attestation keys, and 1722 its own new keys, whose hash is on chain. In production **each agent runs in its own process on its own key host**, and the facilitator runs as a separate service with its own sponsor budget. Every x402 payment carries a `QHX1:<sha256 of the task>` memo that the payer signs and reads back on chain. The facilitator's checks and safeguards are listed in [X402_FACILITATOR.md](X402_FACILITATOR.md).
-12. **Workers sign with their own wallet.** A worker's `accept` and `submit_proof` are contract calls sent from the worker's account. In the hosted flow the API prepares the call, signs it as the fee sponsor, and the worker approves it in the Concordium Browser Wallet (`sendSponsoredTransaction`); the worker pays no CCD. The API then waits for finalization and checks the sender, method, parameters and contract instance on chain before it moves the task on (`POST /tasks/:id/wallet-sent`). The contract still records the decision; the API cannot execute a worker action the worker did not sign. The labelled TEAM DEMO accounts keep a server-signed path for the no-wallet demo.
-13. **Measured costs per task (testnet, read back from the chain on 4 Dec 2026).** One full hire-a-human task (`T-f73e0c2780`: create the escrow, lock the wage, four policy-contract calls, release, anchor) costs **76.622 CCD** in fees, read from the node's block-item summaries of the eight transactions:
+**The money rule today.** The contract records its decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, a worker and one verifier colluding could move the wage without the contract (E4b, disclosed in [docs/E4b.md](E4b.md) and [JUDGES.md](../JUDGES.md)).
 
-    | Transaction | Energy | Fee (CCD) | Paid by |
-    |---|---|---|---|
-    | Escrow account creation [05d4c630…](https://ccdexplorer.io/testnet/transaction/05d4c630b04d6a09b1a94c78fe94c7036ebd8231aee2580e45e177f4f273888e) | 54,400 | 0 | no CCD charged |
-    | Wage lock, EUDemo transfer [c61fc218…](https://ccdexplorer.io/testnet/transaction/c61fc218a328d85c087fe3573a96c3f879cb582affef230d0ac82e9f2f8d693a) | 791 | 6.695538 | sponsor |
-    | `post_task` [7d89ac3b…](https://ccdexplorer.io/testnet/transaction/7d89ac3b9d2ea922f36ff017bd89735428e79e04b11357eb5f43675a32338c84) | 2,004 | 16.963158 | sponsor |
-    | `accept` [2885a4a7…](https://ccdexplorer.io/testnet/transaction/2885a4a7afd5410dd9814c7649bb735a75b000f6b56e2ff027c2746d818205c4) | 1,287 | 10.894004 | sponsor |
-    | `submit_proof` [cf33c273…](https://ccdexplorer.io/testnet/transaction/cf33c2739b899961c9d0979793f70fd9b8082554992d9de60b394cba34d624aa) | 1,398 | 11.833580 | sponsor |
-    | `attest_release` [0bb65929…](https://ccdexplorer.io/testnet/transaction/0bb65929fee2d92e359d424d8d3f875e53ba26c34db8402caf5d4b5966e643de) | 1,867 | 15.803501 | policy verifier account |
-    | Release, EUDemo transfer [15148b0c…](https://ccdexplorer.io/testnet/transaction/15148b0cefeff32c4bfa0a48eee289f5706e0a64c1fdc7358f7f66efd3248996) | 1,072 | 9.074104 | sponsor |
-    | Proof anchor, `RegisterData` [2b630abd…](https://ccdexplorer.io/testnet/transaction/2b630abd6c21d65a36cd9b49cb32bcf50894467bed8ac95448f6769b83f6951e) | 633 | 5.358123 | sponsor |
-    | **Total** | 9,052 (plus the account creation) | **76.622008** | sponsor 60.818507, verifier 15.803501 |
+---
 
-    **In euros, as an estimate.** At **0.00236473 EUR per CCD** (CoinGecko `simple/price`, `concordium`/`eur`, read 4 Dec 2026, about 21:06 UTC; <https://api.coingecko.com/api/v3/simple/price?ids=concordium&vs_currencies=eur>) that is about **EUR 0.18 per task**. Limits of this number: the rate moves; the fee per energy unit is set by the chain (about 8,465 microCCD per energy here) and mainnet can differ from testnet; this is a task with one worker, no retry and no dispute. Other measured fees: CIS-8004 `setAgentURI` 18.9 CCD and `setMetadata` 18.0 CCD (one-off, per agent); an x402 EUDemo transfer costs the payer nothing, the sponsor pays its fee (in the order of 6 to 9 CCD, like the wage transfers above). The production price per hire (point 3) is computed from mainnet fees at launch, with a margin for the rate.
+## 1. Mainnet registry and contract
 
-14. **First users.** **No pilot has been signed yet** and no outside user has run a task; everything below is a plan, not a commitment from anyone. A pilot with one agent builder (MCP client) and one local worker community, with the agent side run from `/judges` instructions, at most one city, and the EUR e-money token as soon as an issuer agreement exists. Success means tasks released without arbiter involvement, refunds on time, and no key held by us that can move a wage.
+- **Registry.** Register each production agent in the mainnet CIS-8004 registry, index `<10082,0>` (the testnet registry is `<12802,0>`). Registration is sponsored, so the agent owner needs no CCD.
+- **CIS-8 (key binding).** Mainnet CIS-8 is `<10081,0>`.
+- **Contract.** Deploy `qhands_policy` to mainnet, set the verifier, and point `config/deployment.json` at the mainnet instance. The code reads either network; the registry and identity indices change with the network. Testnet today: new tasks run on `<13232,0>`.
+- **Badge re-check.** Repeat the badge flow against the mainnet registry before any real money moves.
 
-15. **Stablecoin route (sources checked 4 Dec 2026).** The token id is configuration, so moving from the EUDemo test token to a regulated token changes configuration and onboarding, not the contracts.
-    - **EURQ.** Concordium's Town Hall #6 recap (28 Oct 2026) says EURQ, a MiCA-licensed euro issued by Quantoz Payments (an e-money institution supervised by the Dutch central bank), is on Concordium testnet and targets mainnet in December. Source: <https://www.concordium.com/article/concordium-town-hall-6-recap>. We use it only after it is live on mainnet and an allow-list agreement exists; until then wages are EUDemo, a test token.
-    - **VNX tokens.** Concordium and VNX announced (16 Sep 2025) that VNX will issue VEUR, VCHF and VGBP as Protocol-Level Tokens: <https://www.concordium.com/article/concordium-strengthens-payfi-ecosystem-with-vnx-non-usd-stablecoins>. A VCHF token page exists on the explorer: <https://ccdexplorer.io/mainnet/tokens/VCHF>. QHands does not yet accept VCHF.
-    - **How tokens are controlled.** PLTs are issued by the protocol, not by a smart contract, and can have allow and deny lists and a pause: <https://docs.concordium.com/en/mainnet/docs/plt/index.html>. That is why a worker or agent may have to be allow-listed by the issuer before real money moves (see point 7).
-16. **Agent registration is sponsored on mainnet.** Concordium states that registering an agent in its Agent Registry is free because the registry runs on Sponsored Transactions: <https://www.concordium.com/article/sponsored-transactions-who-pays-the-fee>. QHands' x402 facilitator uses the same protocol feature (sender and fee payer differ) for payments. What a QHands production sponsor must fund is the escrow, funding, release, attest and anchor transactions (point 3), not the registry entry.
-17. **Custody of keys.** Agent custody is three separate controls: the owner account of the identity, the key the agent signs with, and the wallet that receives payments (Concordium, 1 Dec 2026: <https://www.concordium.com/article/ai-agent-custody-architecture>). QHands keeps them as separate keys: the payment wallet is distinct from the attestation signing key, and the verifier holds its own keys on its own service. Honest gap: on the free testnet host the API process also holds the owner, sponsor and agent role keys for the labelled demo; in production they move to separate key hosts (point 4). Options to host keys in production, none of them used by the testnet demo:
-    - **Dfns** (wallet as a service, MPC). Concordium is a Tier-1 network at Dfns, with transfer, broadcast and signature generation: <https://dfns.co/article/concordium-tier-1-support>, <https://docs.dfns.co/networks>.
-    - **Tether WDK module for Concordium** (beta): key derivation, PLT transfers and sponsored PLT transactions: <https://github.com/Concordium/tether-wdk-concordium>. WDK's own docs say its agent skills do not isolate keys from the agent's tools, so signing authorization has to be enforced outside the model: <https://docs.wdk.tether.io/ai/agent-skills/>.
-    - **Concordium Signer.** Listed on Concordium's roadmap for Feb 2027 as "secure signing for agents and apps, built to keep keys away from the agent's harness": <https://www.concordium.com/roadmap>. We plan to move the verifier and agent keys behind it when it ships; nothing depends on it today.
-18. **Grants.** Concordium's grants programme (75M CCD pool) pays registered companies in tranches against milestones and looks at real usage, a working integration and dated milestones: <https://www.concordium.com/grants>. Funding exists only after a written grant agreement. Our application would name three things: the agent registry badge (1716 and 1722), x402 agent-to-agent payments with task memos, and worker-side sponsored contract calls; the milestones are the pilot in point 14 with a date, and the mainnet registry and contract in point 1. We do not assume any award.
+## 2. Protocol-Level Locks (PLL)
 
-Published: the `qhands-verify` CLI on npm (0.1.0) and the `goat-dev8/qhands-verify-action` action (v1.0.0, not yet listed on the Marketplace). `@qhands/mcp` is workspace code only; it is not published and has no registry entry.
+The end state for E4b. Today the contract's decision is enforced by our verifier services, not by the protocol.
 
-14. **Cutting the per-task fee and the credential-slot burn (researched 5 Dec 2026, nothing risky implemented).**
-    - **Where the 76.6 CCD goes** (table in item 13): account creation costs no CCD but uses one of the identity's credential slots (about 160 usable here); the five contract and transfer calls that follow cost 6.7 to 17.0 CCD each (`post_task` is the largest at 16.96, `attest_release` 15.80). Fees are energy times the chain's price, so the only lever per call is fewer or smaller calls.
-    - **Safe levers, ranked.** (a) Production budget: price the task in EUR with this table (about EUR 0.18 on testnet numbers) and keep the daily sponsor cap. (b) Put the proof anchor and the receipt hash in the release memo or batch several tasks' anchors into one `RegisterData` (saves up to 5.4 CCD per task; changes what each task's anchor proves, so it needs a design decision). (c) Shorter `post_task` parameters (the question text is hashed on chain rather than stored in full where the contract allows). Each is a contract or protocol change that needs a re-audit, so none was shipped tonight.
-    - **Credential slots.** One escrow account per task is what keeps threshold-3 custody per wage. Reusing an escrow account would need key updates between tasks and would let a previous worker's key linger, so it was rejected. Real fixes: (1) Protocol-Level Locks remove the per-task account altogether (roadmap); (2) a second identity (a new testnet identity with its own credential budget) for more slots, which needs the owner; (3) until then the public demo is capped at 30 runs a day so the slots last through judging.
+| Milestone | Date | Status |
+|---|---|---|
+| Testnet protocol version 11 (announced for mid-December 2026) | Concordium's announced target | **Not live.** The testnet was still on protocol version 10 when we last checked (6 December 2026). We claim nothing until `protocolVersion == 11` and a lock transaction is live on testnet. |
+| Simple PLL on mainnet | **27 January 2027** (Concordium's announced target) | Planned. |
+| Enhanced PLL on mainnet (the contract returns allow or deny for each lock function) | **March 2027** (our tracking; no written protocol date in our sources) | Planned. |
 
+### 2.1 Field-by-field mapping for Simple PLL
+
+Source: `@concordium/web-sdk` 13.0.0-alpha.3 lock types, and the pinned sponsor example. Rows marked **to confirm** depend on behaviour that the sources do not document. They stay marked until a live test shows the behaviour.
+
+| PLL field or operation | Meaning (from the SDK) | QHands mapping |
+|---|---|---|
+| `recipients`: `any` or an account list | Accounts that may receive funds from the lock | `[worker account, hirer account]`, set when the lock is created at accept. No third-party payout. |
+| `expiry` | Time the lock expires. The chain caps it with `maxLockDuration`. Operations on an expired lock fail. | Task deadline plus 24 hours. **To confirm:** what happens to funds at expiry (auto-release to the owner, or locked until a release). |
+| `grants`: accounts with roles `fund`, `send`, `release`, `cancel` | Capabilities per account | `fund`: hirer. `send`: a 2-of-2 account {verifier A, verifier B}. `release`: refund to the owner. `cancel`: none. Under Simple, any one granted account acts alone, so the `send` holder is the security question. |
+| `tokens` | Tokens that may be funded into the lock | `[EUDemo]` on testnet. |
+| `keepAlive` | Keep the lock after all funds are released | `false` (one lock per task). |
+| `memo`, `metadata` | Free text and typed metadata | Task id and the `qhands_policy` instance, so the watcher and the lock line up. |
+| `LockFund` | Moves the sender's tokens into the lock | Hirer funds the wage. |
+| `LockSend` | Sends locked tokens to an eligible recipient | Release to the worker. |
+| `LockRelease` | Releases locked tokens to the account that owns the lock | Refund to the hirer. |
+| `LockCancel` | Cancels the lock | No use. |
+| What Simple does not do | No contract call | The contract decision stays a policy under Simple. Enhanced is the contract-authenticated version. |
+
+What Simple closes for E4b: with `send` granted only to the 2-of-2 {verifier A, verifier B} account, neither hirer nor worker can pay anything from the lock, so hirer + worker + one verifier cannot move the wage. What it does not close: both verifiers paying the worker without a decision. Only Enhanced closes that, because the contract would authenticate the release.
+
+---
+
+## 3. Identity
+
+- **Workers (personal).** Age 18+ and country of residence, proved from the Concordium Browser Wallet with Verify & Access V1. On mainnet, the same flow needs the mainnet identity provider and a legal review of the residence attribute.
+- **Agent owners and businesses.** The business route is **two facts, stated together**:
+  - On **testnet**, Concordium's team advised on 3 December 2026 to use Test IDP (Business). This is a simulated issuer where any company details can be entered. The identity is self-entered, not checked against a company register.
+  - On **mainnet**, the same flow uses Global FinReg. Mainnet onboarding needs a real company owner. Concordium's announced mainnet onboarding is about 24 hours (as recorded in our notes). The Global FinReg testnet page returned 404 on 3 and 5 December 2026.
+- **Identity provider index.** Global FinReg is index 3 on mainnet and index 4 on testnet, as recorded in our notes. Each network has its own indices.
+- **The allow-list on EUDemo.** Replaced by real identity checks on mainnet.
+
+## 4. Keys
+
+Three kinds of key, each held differently:
+
+| Key | Today (testnet) | Production |
+|---|---|---|
+| Worker keys (custody v2: worker and worker B) | Made in the worker's browser for each accepted task (the self-custody run). For TEAM DEMO workers the team holds them. | The Concordium wallet SDK in the worker's own app, or a key-management service such as Dfns (wallet as a service, MPC; Concordium is listed as a supported network). |
+| Agent key and sponsor key | Held by the API host as Render secrets. | Separate key host, not the API process. |
+| Verifier A and verifier B | Each verifier holds one escrow key. The live `/health` reports them as two services, each with its own host and HMAC secret. `docs/HOSTING.md` still describes one verifier service holding both keys; the two descriptions are being reconciled. Keys are encrypted at rest. | Verifier B held by an independent party (see 5). Keys in an HSM or cloud KMS. |
+
+Options we have looked at and not used: the Tether WDK module for Concordium (beta; its own docs say its agent skills do not isolate keys from the agent's tools, so signing authorisation must be enforced outside the model); Concordium Signer, which Concordium lists on its roadmap for February 2027 as secure signing for agents, with keys kept away from the agent's harness (an announced target).
+
+## 5. Verifiers and hosting
+
+- **Verifier B by an independent party.** Today both verifiers are run by the team, on separate hosts with separate secrets. In production, verifier B is run by a named independent party, for example an audit firm or the hirer's insurer. Not yet arranged.
+- **Hosts.** The API, each verifier and the escrow factory run on separate production hosts, with persistent Postgres (the free tier is not production). Monitored balances for the sponsor and the policy verifier. Rate limits on task creation. Backups and a public status page.
+- **Key layout.** [docs/KEY_MAP.md](KEY_MAP.md).
+- **State.** The free Postgres database expires on 3 January 2027. Hosted state is lost after that date.
+
+## 6. Costs and sponsor economics
+
+- **Measured on testnet.** One full hire (escrow creation, wage lock, four contract calls, release, proof anchor) cost about **76.6 CCD** in fees on 4 December 2026, read from the node's block summaries. Every fee was paid by the sponsor, except the policy verifier's attest transaction (about 15.8 CCD). The per-transaction read is not yet committed under `evidence/`, so treat the total as a note, not a checked figure.
+- **In euros, as an estimate.** At **0.00236473 EUR per CCD** (CoinGecko `simple/price`, `concordium`/`eur`, read on 4 December 2026: <https://api.coingecko.com/api/v3/simple/price?ids=concordium&vs_currencies=eur>), that is about **EUR 0.18 per hire**. This is one worker, no retry and no dispute. The rate moves. Mainnet fees can differ.
+- **Production pricing.** Price each hire in EUR: the wage, a platform fee, and the measured mainnet fees with a buffer for the exchange rate. Keep a monitored sponsor balance with a daily cap, and a refund path for unused fee budget. Numbers come from mainnet fees at launch.
+- **Fee reduction (not built).** Three levers, each a contract or protocol change that needs a re-audit: (a) batch proof anchors for several tasks into one `RegisterData` (saves up to about 5.4 CCD per task, changes what an anchor proves); (b) shorter contract parameters; (c) Protocol-Level Locks, which remove the per-task escrow account.
+
+## 7. Records and retention (EU AI Act Article 12)
+
+- Each task produces an Article 12 style record (`GET /records/:taskId/art12.json`): transaction hashes, state changes and timestamps, with no personal data.
+- Retention: at least **six months**, if the system is in scope. Whether QHands is in scope is for legal review (see 8).
+
+## 8. Legal (not reviewed)
+
+No lawyer has reviewed QHands. The points below are the questions to answer before any real hire.
+
+- **Platform work.** QHands matches people to paid tasks. The EU Platform Work Directive may apply: worker status, transparency duties and a human dispute reviewer.
+- **Tax reporting.** DAC7 requires annual per-worker income summaries. These could be built from the anchored proofs.
+- **Personal data.** GDPR: photos are sealed to the agent; only hashes are public. QHands cannot unmask a person. Lawful requests go to the owner's identity provider or to a court.
+- **AI Act scope.** Whether the system is high-risk, and so whether Article 12 logging and six-month retention apply.
+
+## 9. Audit
+
+- An independent review of `qhands_policy` (Rust), the verifier co-signing rules, the escrow factory protocol, the sealed-proof format and the receipt formats. **Required before any mainnet value.** No auditor has been engaged.
+- Done: the verification CLI is published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify) (0.1.0) and the GitHub Action as [`goat-dev8/qhands-verify-action@v1`](https://github.com/goat-dev8/qhands-verify-action), so third parties can re-check history and receipts without trusting QHands. Still to do: list the action on the GitHub Marketplace.
+
+## 10. Real money
+
+- **Today:** EUDemo, a test token with no value.
+- **Next:** a regulated euro e-money token. Concordium's Town Hall recap (28 October 2026) describes EURQ as on testnet and targeting mainnet in December 2026, as recorded in our notes. We use it only after it is live on mainnet and an allow-list agreement with its issuer exists.
+- **Token-agnostic code.** The escrow, memo and policy code take the token id from configuration. Moving tokens changes configuration and onboarding, not the contract.
+- **Allow-lists.** On a token with an allow-list, both payer and payee must be on it. The issuer controls the list.
+
+## 11. Pilot and first users
+
+- **No pilot is signed.** No outside user has run a task. Everything below is a plan, not a commitment from anyone.
+- **Shape.** One agent builder connecting an MCP client, one local worker community, at most one city. The euro token only after an issuer agreement exists.
+- **Success.** Tasks released without arbiter involvement; refunds on time; no key held by QHands can move a wage.
+- **Outside worker (no money needed).** A stranger creates a Concordium testnet identity, allow-lists their account for EUDemo, verifies 18+ and country, and accepts a two-minute photo task. Fees are sponsored.
+
+## 12. Post-quantum
+
+- **Live today.** Each hire request and each proof receipt is signed with Ed25519 and ML-DSA-65 together. The ML-DSA key hash is on chain in the agent's registry metadata. The browser checks both signatures.
+- **Next.** Anchor through Concordium's Post-Quantum Attestation Layer when it ships. Concordium's roadmap target is January 2027 (announced).
+- **Honest limit.** Concordium account signatures are Ed25519 today. We never claim that anything on chain is quantum-safe.
+
+## 13. Agent-to-agent payments (x402) in production
+
+- Today, on the free hosting tier, the QHands facilitator, agent 1716 and agent 1722 run as separate apps in one hosted process, each with its own keys.
+- Production: each agent runs in its own process on its own key host, and the facilitator runs as a separate service with its own sponsor budget.
+- The facilitator's checks are in [docs/X402_FACILITATOR.md](X402_FACILITATOR.md).
+
+## 14. Grants
+
+Concordium's grants programme pays registered companies in tranches against milestones, and looks at real usage, a working integration and dated milestones. Funding exists only after a written grant agreement. We assume no award. The milestones we would name are the pilot in section 11 with a date, and the mainnet registry and contract in section 1.
+
+## 15. Open items, in order
+
+1. Testnet protocol version 11, then a live testnet lock (section 2).
+2. A live probe matrix for custody v3 and a fresh review (see [docs/E4b.md](E4b.md)).
+3. Independent verifier B (section 5).
+4. Mainnet registry and contract (section 1).
+5. Mainnet identity (section 3).
+6. Legal review (section 8) and an audit (section 9).
+7. A pilot with a named outside user (section 11).
