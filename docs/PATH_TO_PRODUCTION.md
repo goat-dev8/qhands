@@ -100,7 +100,7 @@ No lawyer has reviewed QHands. The points below are the questions to answer befo
 ## 9. Audit
 
 - An independent review of `qhands_policy` (Rust), the verifier co-signing rules, the escrow factory protocol, the sealed-proof format and the receipt formats. **Required before any mainnet value.** No auditor has been engaged.
-- Done: the verification CLI is published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify) (0.1.0) and the GitHub Action as [`goat-dev8/qhands-verify-action@v1`](https://github.com/goat-dev8/qhands-verify-action), so third parties can re-check history and receipts without trusting QHands. Still to do: list the action on the GitHub Marketplace.
+- Done: the verification CLI is published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify) (0.1.0) and the GitHub Action as [`goat-dev8/qhands-verify-action@v1`](https://github.com/goat-dev8/qhands-verify-action), so third parties can re-check history and receipts without trusting QHands. The action is also listed on the [GitHub Marketplace](https://github.com/marketplace/actions/qhands-verify).
 
 ## 10. Real money
 
