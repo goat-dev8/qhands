@@ -194,7 +194,7 @@ export default function WorkerTask() {
           {t.proof && <p className="mt-3 text-[13px] text-muted">Sealed proof hashes: <Mono>{short(t.proof.plaintextSha256, 10, 6)}</Mono> / <Mono>{short(t.proof.ciphertextSha256, 10, 6)}</Mono></p>}
           {t.status === 'released' && (
             <div className="mt-4 space-y-2 border-t border-line pt-4">
-              <div className="mx-auto w-full max-w-[340px]"><Knot keyRoles={null} custody={t.custody?.version === 1 || t.custody?.version === 2 || t.custody?.version === 3 ? t.custody.version : undefined} signerIdx={null} state="released" releaseTx={t.txs.release?.hash} legend={false} /></div>
+              <div className="mx-auto w-full max-w-[400px]"><Knot keyRoles={null} custody={t.custody?.version === 1 || t.custody?.version === 2 || t.custody?.version === 3 ? t.custody.version : undefined} signerIdx={null} state="released" releaseTx={t.txs.release?.hash} legend={false} /></div>
               <p className="font-semibold text-ok-text">Paid: {eudemo(t.wageMicro)} EUDemo is in your account. You held 0 CCD; the fee was sponsored.</p>
               <p className="flex flex-wrap gap-3">{t.txs.release && <TxLink hash={t.txs.release.hash} label="release tx" />}{t.txs.anchor && <TxLink hash={t.txs.anchor.hash} label="proof anchor" />}</p>
               <Link to={`/proof/${t.id}`} className={linkBtn('quiet')}>Open the public proof</Link>

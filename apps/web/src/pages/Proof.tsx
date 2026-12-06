@@ -65,7 +65,7 @@ export default function Proof() {
   return (
     <div className="space-y-8">
       <PageHead title={<>Proof <span className="hash text-[20px] font-medium tracking-normal text-muted sm:text-[26px]">{taskId}</span></>} lead="Public and checkable by anyone. Signatures are verified in this browser." />
-      <RealRunNote taskId={taskId} />
+      <RealRunWrap taskId={taskId} />
       {STUCK_LABELS[taskId] && <div role="note" className="rounded-xl border border-amber-text/40 bg-amber-tint p-3 text-[15px] text-amber-text" data-testid="stuck-label">{STUCK_LABELS[taskId]}</div>}
       {p && p.status !== "released" && p.status !== "refunded" && !STUCK_LABELS[taskId] && p.deadline && Date.parse(p.deadline) < Date.now() && <div role="note" className="rounded-xl border border-amber-text/40 bg-amber-tint p-3 text-[15px] text-amber-text">{honestStatus({ id: taskId, status: p.status, deadline: p.deadline })}. This task is past its deadline and is not active.</div>}
       {q.isLoading && <div className="space-y-3" role="status"><p className="text-muted">Reading this proof from the API and re-reading its transactions on the Concordium testnet node…</p><Sk className="h-[420px] w-full rounded-3xl" /></div>}
@@ -90,4 +90,9 @@ export default function Proof() {
       </>)}
     </div>
   );
+}
+
+/** The real-run note is long: it lives in a fold, with the verdict word in its title. */
+function RealRunWrap({ taskId }: { taskId: string }) {
+  return <RealRunNote taskId={taskId} />;
 }

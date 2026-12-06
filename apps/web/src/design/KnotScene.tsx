@@ -1,78 +1,132 @@
+import { useId } from 'react';
 import { motion } from 'framer-motion';
-import { Fig, P, blob, PIN, HEX } from './fig';
+import { Fig, blob, PIN } from './fig';
 import { useStill } from './motion';
-import type { Cord, Phase, Role } from './knotModel';
+import { ROLE_NAME, type Cord, type Phase, type Role } from './knotModel';
 
-export const K = { x: 280, y: 176 };
-const COIN = { x: 280, y: 246, r: 34 };
-const DROP = 218; const DROP_COMPACT = 150;
-const pegOf = (i: number, n: number) => { const t = n === 1 ? 0.5 : i / (n - 1); return { x: Math.round(90 + t * 380), y: Math.round(78 - 30 * Math.sin(Math.PI * t)) }; };
-const cordD = (p: { x: number; y: number }, sag: number) => `M${p.x} ${p.y} Q${Math.round((p.x + K.x) / 2)} ${Math.round((p.y + K.y) / 2 + sag)} ${K.x} ${K.y}`;
+export const K = { x: 280, y: 230 };
+const COIN = { x: 280, y: 300, r: 40 };
+const REST_Y = 420; // the coin rests in the palm
+const DROP = REST_Y - COIN.y;
+/** Four anchors like the corners of a frame; the older hirer key hangs at the top. label: where the text sits. */
+const ANCHORS = [
+  { x: 96, y: 96, side: 'top' as const }, { x: 464, y: 96, side: 'top' as const },
+  { x: 56, y: 260, side: 'bl' as const }, { x: 504, y: 260, side: 'br' as const },
+];
+const HIRER = { x: 280, y: 150 };
+const SLOT: Record<string, number> = { worker: 0, workerB: 1, verifierA: 2, verifierB: 3 };
+const slack = (p: { x: number; y: number }, bias = 0) => `M${p.x} ${p.y} Q${Math.round((p.x + K.x) / 2 + bias)} ${Math.round((p.y + K.y) / 2 + 46)} ${K.x} ${K.y}`;
+/** After release the signed cords let go of the knot and hang from their keys. */
+const hung = (p: { x: number; y: number }) => { const e = { x: Math.round(p.x + (K.x - p.x) * 0.5), y: Math.round(p.y + (K.y - p.y) * 0.5 + 44) }; return `M${p.x} ${p.y} Q${Math.round(p.x + (K.x - p.x) * 0.15)} ${Math.round(p.y + (K.y - p.y) * 0.45 + 40)} ${e.x} ${e.y}`; };
+const straight = (p: { x: number; y: number }) => `M${p.x} ${p.y} L${K.x} ${K.y}`;
 
 export interface SceneProps {
   cords: Cord[]; phase: Phase; scenery?: boolean; focus?: Role | null; onFocus?: (r: Role | null) => void;
-  /** true when the coin returns to the hirer (refund) */ refunded?: boolean; shake?: number; label: string;
+  /** true when the coin goes back to the hirer (refund) */ refunded?: boolean; shake?: number; label: string;
 }
 
-/** One SVG for every Knot view: four cords from four pegs meet at a knot above a coin; a hand waits below. All motion is transform, opacity or path data. */
+const Glyph = ({ role, x, y, c }: { role: Role; x: number; y: number; c: string }) => role === 'workerB' || role === 'worker'
+  ? <g transform={`translate(${x} ${y})`} stroke={c} strokeWidth="1.8"><rect x="-4" y="-6.5" width="8" height="13" rx="2" /><path d="M-1.5 4h3" /></g>
+  : role === 'hirer' ? <g transform={`translate(${x} ${y})`} stroke={c} strokeWidth="1.8"><circle cx="0" cy="-2" r="3" /><path d="M-5.5 6c.6-3 2.6-4 5.5-4s4.9 1 5.5 4" /></g>
+    : <path transform={`translate(${x} ${y})`} d="M0 -6.5 L5.5 -4.3 V0.5 C5.5 3.8 3 5.8 0 7 C-3 5.8 -5.5 3.8 -5.5 0.5 V-4.3 Z" stroke={c} strokeWidth="1.8" />;
+
+/** One SVG for every Knot view. Four labelled keys hold one coin over a waiting hand; when all four have signed, the coin drops into the hand.
+ *  The hand uses the geometry of the Lucide "hand-coins" icon (ISC licence, Copyright (c) Lucide Contributors; the paths are inlined, lucide is not a dependency). */
 export function KnotScene({ cords, phase, scenery, focus, onFocus, refunded, shake = 0, label }: SceneProps) {
-  const still = useStill();
-  const n = cords.length;
-  const tr = { duration: still ? 0 : 0.7, ease: [0.65, 0, 0.35, 1] as [number, number, number, number] };
+  const still = useStill(); const uid = useId().replace(/:/g, '');
+  const tr = { duration: still ? 0 : 0.6, ease: [0.65, 0, 0.35, 1] as [number, number, number, number] };
   const allTied = phase.tied.length > 0 && cords.filter(c => !c.grey).every(c => phase.tied.includes(c.role));
-  const fell = phase.released && allTied;
-  const handY = phase.handUp || fell ? -30 : 0;
+  const fell = phase.released && allTied && !refunded;
+  const showKeys = !scenery || phase.locked;
+  const locked = phase.locked && !refunded;
+  const slotOf = (c: Cord) => SLOT[c.role] ?? 0;
+  const bg = scenery ? 'var(--color-paper)' : 'var(--color-card)';
+  const anchorOf = (c: Cord) => c.grey ? HIRER : ANCHORS[slotOf(c)];
+  const handY = (phase.handUp && !fell ? -12 : 0);
+  const dim = (r: Role) => (focus && focus !== r ? 0.35 : 1);
   return (
-    <Fig viewBox={scenery ? "0 0 560 560" : "0 0 560 490"} label={label} className="h-auto w-full">
+    <Fig viewBox={scenery ? '0 0 560 520' : '0 30 560 490'} label={label} className="mx-auto block h-auto w-full max-h-[min(560px,62vh)]">
       {scenery && (
         <g aria-hidden="true">
-          {[[250, 190, 1.5], [196, 150, 4.1], [146, 110, 2.7], [98, 74, 0.6], [56, 44, 3.3]].map(([rx, ry, s], i) => <P key={i} d={blob(462, 372, rx, ry, s, 0.12)} i={i} dim w={1.3} />)}
-          {phase.cast && <path d="M108 300 C 190 340, 310 372, 420 346" strokeDasharray="5 8" className="dashflow" stroke="var(--color-muted)" strokeWidth="1.4" />}
-          <g><P d={HEX(80, 300, 28)} i={1} /><P d={HEX(80, 300, 12)} i={2} dim /></g>
-          {phase.pin && <g className="pop" style={{ ['--i' as string]: 0 }}><ellipse cx="462" cy="376" rx="18" ry="4.5" fill="var(--color-ink)" fillOpacity=".12" stroke="none" /><path d={PIN(462, 374, 1.15)} fill="var(--color-card)" stroke="var(--color-ink)" strokeWidth="2" /><circle cx="462" cy={374 - 50} r="8" fill="var(--color-ink)" stroke="none" /></g>}
+          <defs>
+            <radialGradient id={`${uid}g`} cx="300" cy="300" r="250" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#fff" /><stop offset=".6" stopColor="#fff" stopOpacity=".7" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+            <mask id={`${uid}m`}><rect width="560" height="520" fill={`url(#${uid}g)`} /></mask>
+          </defs>
+          <g mask={`url(#${uid}m)`}><g className="contours" stroke="var(--color-ink)" strokeOpacity=".17" strokeWidth="1.2">
+            {[[215, 170, 1.5], [170, 136, 4.1], [126, 102, 2.7], [84, 68, .6], [44, 36, 3.3]].map(([rx, ry, s], i) => <path key={i} d={blob(300, 300, rx, ry, s, 0.1)} />)}
+          </g></g>
+          <g className="pop" style={{ ['--i' as string]: 0 } as React.CSSProperties}><ellipse cx="430" cy="402" rx="16" ry="4" fill="var(--color-ink)" fillOpacity=".14" stroke="none" /><path d={PIN(430, 400, .9)} fill="var(--color-paper)" stroke="var(--color-ink)" strokeWidth="2" /><circle cx="430" cy="360" r="6.5" fill="var(--color-ink)" stroke="none" /></g>
           {phase.photo !== 'none' && (
-            <g>
-              <rect x="22" y="392" width="106" height="80" rx="9" fill="var(--color-card)" stroke="var(--color-ink)" strokeWidth="2" />
-              <P d={blob(75, 446, 30, 14, 2.2, 0.15)} i={0} dim w={1.2} />
-              <P d="M22 408 v-8 a8 8 0 0 1 8-8 h8 M128 408 v-8 a8 8 0 0 0-8-8 h-8 M22 456 v8 a8 8 0 0 0 8 8 h8 M128 456 v8 a8 8 0 0 1-8 8 h-8" i={1} w={3.2} />
-              {phase.photo === 'sealed' && <><P d="M26 396 L124 468 M124 396 L26 468" i={2} hi w={2.4} /><circle cx="75" cy="432" r="9" fill="var(--color-paper)" stroke="var(--color-signal)" strokeWidth="2.4" className="pop" style={{ ['--i' as string]: 3 }} /></>}
+            <g stroke="var(--color-signal)" strokeWidth="2.2" strokeLinecap="round">
+              <motion.g initial={still ? false : { scale: 1.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: still ? 0 : 0.35, ease: [0.16, 1, 0.3, 1] }} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+                <path d="M404 352 v-10 h10 M456 352 v-10 h-10 M404 394 v10 h10 M456 394 v10 h-10" />
+              </motion.g>
+              <motion.g initial={still ? false : { opacity: 0, scale: .4 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: still ? 0 : 0.35, duration: still ? 0 : .3 }} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+                <circle cx="388" cy="346" r="11" fill="var(--color-signal)" stroke="none" /><path d="M382.5 346.5 l4 4 l7-8" stroke="var(--color-paper)" strokeWidth="2.4" />
+              </motion.g>
             </g>
           )}
         </g>
       )}
-      {/* cords */}
-      {cords.map((c, i) => {
-        const p = pegOf(i, n); const tied = phase.tied.includes(c.role) && !c.grey; const sag = c.grey || refunded ? 70 : tied ? 0 : 52 + (i % 2) * 12;
-        const d = cordD(p, sag); const f = focus === c.role;
+      {/* cords and anchors */}
+      {showKeys && cords.map(c => {
+        const p = anchorOf(c); const tied = phase.tied.includes(c.role) && !c.grey; const f = focus === c.role;
+        const d = tied && fell ? hung(p) : tied ? straight(p) : slack(p, c.grey ? 36 : 0);
+        const col = tied ? 'var(--color-signal)' : c.grey ? 'var(--color-dim)' : 'var(--color-ink)';
+        const gd = !c.grey ? ANCHORS[slotOf(c)].side : 'hirer';
+        const sx = p.x; const nm = c.grey ? 'hirer key' : ROLE_NAME[c.role];
         return (
-          <g key={c.role}>
-            {tied && <motion.path d={d} initial={false} animate={{ d }} transition={tr} stroke="var(--color-signal)" strokeOpacity=".22" strokeWidth="9" />}
-            <motion.path d={d} initial={false} animate={{ d }} transition={tr} stroke={tied ? 'var(--color-signal)' : c.grey ? 'var(--color-dim)' : 'var(--color-ink)'} strokeOpacity={focus && !f ? 0.35 : c.grey ? 0.9 : tied ? 1 : 0.8} strokeWidth={f ? 3.4 : tied ? 2.6 : 1.8} />
-            <circle cx={p.x} cy={p.y} r={f ? 7.5 : 5.5} fill={tied ? 'var(--color-signal)' : 'var(--color-paper)'} stroke={tied ? 'var(--color-signal)' : c.grey ? 'var(--color-dim)' : 'var(--color-ink)'} strokeWidth="2" />
-            {onFocus && <path d={cordD(p, 36)} stroke="transparent" strokeWidth="34" fill="none" style={{ cursor: 'pointer', pointerEvents: 'stroke' }} aria-hidden="true" onPointerEnter={() => onFocus(c.role)} onPointerLeave={() => onFocus(null)} onClick={() => onFocus(c.role)} />}
+          <g key={c.role} opacity={dim(c.role)} style={{ transition: 'opacity .25s' }}>
+            {tied && !fell && <motion.path d={d} initial={false} animate={{ d }} transition={tr} stroke="var(--color-signal)" strokeOpacity=".2" strokeWidth="8" />}
+            <motion.path d={d} initial={still || !scenery ? false : { d, pathLength: 0 }} animate={{ d, pathLength: 1 }} transition={{ ...tr, duration: still ? 0 : scenery ? 0.8 : 0.6 }}
+              stroke={col} strokeOpacity={tied ? 1 : c.grey ? 0.7 : 0.55} strokeWidth={f ? 3 : tied ? 2.5 : 1.75} strokeDasharray={c.grey ? '2 6' : undefined} />
+            {tied && !fell && !still && <motion.circle key={`dot-${c.role}-${tied}`} r="3.5" fill="var(--color-signal)" stroke="none" initial={{ cx: p.x, cy: p.y, opacity: 1 }} animate={{ cx: K.x, cy: K.y, opacity: 0 }} transition={{ duration: 0.6, ease: 'easeIn' }} />}
+            <circle cx={p.x} cy={p.y} r="14" fill={tied ? 'var(--color-signal)' : bg} stroke={tied ? 'var(--color-signal)' : col} strokeWidth="2" strokeOpacity={c.grey ? 0.8 : 1} />
+            <Glyph role={c.role} x={p.x} y={p.y} c={tied ? 'var(--color-paper)' : col} />
+            {c.grey ? (
+              <g fill="var(--color-muted)" stroke="none" textAnchor="middle"><text x={sx} y={p.y - 52} fontFamily="var(--font-mono)" fontSize="21">key {c.index}</text><text x={sx} y={p.y - 30} fontFamily="var(--font-sans)" fontSize="21" fontWeight="600">hirer key (older custody)</text></g>
+            ) : (
+              <g stroke="none" textAnchor={gd === 'bl' ? 'start' : gd === 'br' ? 'end' : 'middle'} style={{ pointerEvents: 'none' }}>
+                {(() => { const tx = gd === 'bl' ? 8 : gd === 'br' ? 552 : sx; const y0 = gd === 'top' ? p.y - 44 : p.y + 36;
+                  return <><text x={tx} y={y0} fill="var(--color-muted)" fontFamily="var(--font-mono)" fontSize="21">key {c.index}</text><text x={tx} y={y0 + 24} fill={tied ? 'var(--color-signal)' : 'var(--color-ink)'} fontFamily="var(--font-sans)" fontSize="21" fontWeight="600">{nm}{tied ? ' · signed' : ''}</text></>; })()}
+              </g>
+            )}
+            {onFocus && <>
+              <path d={slack(p, c.grey ? 36 : 0)} stroke="transparent" strokeWidth="30" fill="none" style={{ cursor: 'pointer', pointerEvents: 'stroke' }} aria-hidden="true" onPointerEnter={() => onFocus(c.role)} onPointerLeave={() => onFocus(null)} onClick={() => onFocus(f ? null : c.role)} />
+              <circle cx={p.x} cy={p.y} r="26" fill="transparent" stroke="none" style={{ cursor: 'pointer' }} aria-hidden="true" onPointerEnter={() => onFocus(c.role)} onPointerLeave={() => onFocus(null)} onClick={() => onFocus(f ? null : c.role)} />
+            </>}
           </g>
         );
       })}
-      {/* knot ring: two halves that part when the wage is released */}
-      <motion.path d={`M${K.x - 11} ${K.y} a11 11 0 0 1 22 0`} initial={false} animate={{ x: fell ? -16 : 0, y: fell ? -6 : 0, rotate: fell ? -30 : 0 }} transition={tr} stroke="var(--color-ink)" strokeWidth="3" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
-      <motion.path d={`M${K.x - 11} ${K.y} a11 11 0 0 0 22 0`} initial={false} animate={{ x: fell ? 16 : 0, y: fell ? -6 : 0, rotate: fell ? 30 : 0 }} transition={tr} stroke="var(--color-ink)" strokeWidth="3" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
-      {/* hand: an open palm, fingers up; the coin comes to rest in it */}
+      {/* the knot: two interlocking loops that part on release */}
+      <motion.g initial={false} animate={{ x: fell ? -18 : 0, rotate: fell ? -25 : 0, opacity: fell ? 0.25 : 1 }} transition={tr} style={{ transformBox: 'fill-box', transformOrigin: 'center' }} stroke="var(--color-ink)" strokeWidth="2.5" fill="none">
+        <ellipse cx={K.x - 7} cy={K.y} rx="14" ry="10" transform={`rotate(-22 ${K.x - 7} ${K.y})`} />
+      </motion.g>
+      <motion.g initial={false} animate={{ x: fell ? 18 : 0, rotate: fell ? 25 : 0, opacity: fell ? 0.25 : 1 }} transition={tr} style={{ transformBox: 'fill-box', transformOrigin: 'center' }} fill="none">
+        <ellipse cx={K.x + 7} cy={K.y} rx="14" ry="10" transform={`rotate(22 ${K.x + 7} ${K.y})`} stroke={bg} strokeWidth="6" />
+        <ellipse cx={K.x + 7} cy={K.y} rx="14" ry="10" transform={`rotate(22 ${K.x + 7} ${K.y})`} stroke="var(--color-ink)" strokeWidth="2.5" />
+        {!fell && <path d={`M${K.x - 3} ${K.y - 8.6} A14 10 0 0 1 ${K.x + 6} ${K.y - 6}`} stroke={bg} strokeWidth="6" />}
+        {!fell && <path d={`M${K.x - 3} ${K.y - 8.6} A14 10 0 0 1 ${K.x + 6} ${K.y - 6}`} stroke="var(--color-ink)" strokeWidth="2.5" />}
+      </motion.g>
+      {fell && <line x1={K.x} y1={K.y + 18} x2={K.x} y2={REST_Y - COIN.r - 6} stroke="var(--color-ink)" strokeOpacity=".3" strokeWidth="1.6" strokeDasharray="2 7" />}
+      {/* hand: Lucide hand-coins geometry, palm up, scaled 8x */}
       <motion.g initial={false} animate={{ y: handY }} transition={tr}>
-        <g transform={`translate(280 ${scenery ? 478 : 410}) scale(.8)`}>
-          {[[-54, -62], [-18, -88], [18, -80], [54, -52]].map(([x, top]) => <path key={x} d={`M${x - 17} 6 V${top + 17} A17 17 0 0 1 ${x + 17} ${top + 17} V6`} stroke="var(--color-muted)" strokeWidth="2.2" />)}
-          <path d="M-72 6 V44 C-72 84 -40 104 0 104 C40 104 72 84 72 44 V6" strokeWidth="2.6" />
-          <path d="M72 50 C96 46 116 20 112 -14 A15 15 0 0 0 84 -6 C82 6 76 16 72 22" stroke="var(--color-muted)" strokeWidth="2.2" />
-          <path d="M-34 104 L-40 126 M34 104 L40 126" stroke="var(--color-muted)" strokeWidth="2.2" />
+        <g transform="translate(184 340) scale(8)" fill={bg} stroke="var(--color-ink)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ vectorEffect: 'non-scaling-stroke' }}>
+          <path vectorEffect="non-scaling-stroke" d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17" />
+          <path vectorEffect="non-scaling-stroke" d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
+          <path vectorEffect="non-scaling-stroke" fill="none" d="m2 16 6 6" />
         </g>
       </motion.g>
-      {/* coin */}
+      {/* the coin */}
       <g key={shake} className={shake ? 'shake' : undefined}>
-        <motion.g initial={false} animate={refunded ? { x: -190, y: 70 } : { x: 0, y: fell ? (scenery ? DROP : DROP_COMPACT) : 0 }} transition={fell ? { type: 'spring', stiffness: still ? 1000 : 60, damping: 11, mass: 1 } : tr}>
-          <line x1={K.x} y1={K.y + 11} x2={COIN.x} y2={COIN.y - COIN.r} stroke="var(--color-ink)" strokeWidth="2" strokeOpacity={fell ? 0 : 1} />
-          {allTied && <circle cx={COIN.x} cy={COIN.y} r="52" fill="var(--color-signal)" fillOpacity=".12" stroke="none" />}
-          <circle cx={COIN.x} cy={COIN.y} r={COIN.r} fill={phase.locked ? 'var(--color-signal)' : 'var(--color-paper)'} stroke="var(--color-signal)" strokeWidth="2.4" strokeDasharray={phase.locked ? undefined : '4 5'} />
-          <circle cx={COIN.x} cy={COIN.y} r="22" stroke="var(--color-paper)" strokeOpacity={phase.locked ? 0.55 : 0} strokeWidth="1.8" />
-          <circle cx={COIN.x} cy={COIN.y} r="4" fill="var(--color-paper)" stroke="none" fillOpacity={phase.locked ? 0.7 : 0} />
+        <motion.g initial={false} animate={{ y: fell ? DROP : 0, opacity: refunded ? 0.55 : 1 }} transition={fell ? { type: 'spring', stiffness: still ? 1000 : 70, damping: 12, mass: 1 } : tr}>
+          {allTied && <circle cx={COIN.x} cy={COIN.y} r="64" fill="var(--color-signal)" fillOpacity={fell ? 0.12 : 0.07} stroke="none" />}
+          <line x1={K.x} y1={K.y + 18} x2={COIN.x} y2={COIN.y - COIN.r} stroke="var(--color-ink)" strokeWidth="2" strokeOpacity={fell ? 0 : 1} />
+          <circle cx={COIN.x} cy={COIN.y} r={COIN.r} fill={locked ? 'var(--color-signal)' : 'none'} stroke="var(--color-signal)" strokeWidth="2.4" strokeDasharray={locked ? undefined : '5 6'} />
+          {locked && <>
+            <circle cx={COIN.x} cy={COIN.y} r="32" stroke="var(--color-paper)" strokeOpacity=".45" strokeWidth="1.5" />
+            <g fill="var(--color-paper)" stroke="none"><circle cx={COIN.x} cy={COIN.y - 10} r="3.5" /><circle cx={COIN.x + 10} cy={COIN.y} r="3.5" /><circle cx={COIN.x} cy={COIN.y + 10} r="3.5" /><circle cx={COIN.x - 10} cy={COIN.y} r="3.5" /></g>
+          </>}
         </motion.g>
       </g>
     </Fig>

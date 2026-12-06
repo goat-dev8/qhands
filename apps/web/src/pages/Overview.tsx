@@ -35,7 +35,7 @@ export default function Overview() {
         </Door></Reveal>
         <Reveal delay={80}><Door title="I build agents" sub="Hire a verified human from your own agent.">
           <Stepper className="mt-6" labels={HIRE_STEPS} current={hc} label="Hire journey" />
-          <div className="mt-6 flex flex-wrap items-center gap-3"><Link to="/agents/1716" className={linkBtn('quiet')} data-testid="door-agent">{newest ? `Continue: ${nextLabel(HIRE_STEPS, hc)}` : 'Open the agent console'} <span className="arr" aria-hidden>→</span></Link><span className="text-[14.5px] text-muted">{newest ? <>Agent 1716, newest task <Link className="num underline" to={`/proof/${newest.id}`}>{newest.id}</Link></> : 'Agent 1716 (team demo)'}</span></div>
+          <div className="mt-6 flex flex-wrap items-center gap-3"><Link to={newest && hc >= 5 ? `/proof/${newest.id}` : "/agents/1716"} className={linkBtn('quiet')} data-testid="door-agent">{newest ? (hc >= 5 ? 'See the newest proof' : `Continue: ${nextLabel(HIRE_STEPS, hc)}`) : 'Open the agent console'} <span className="arr" aria-hidden>→</span></Link><span className="text-[14.5px] text-muted">{newest ? <>Agent 1716, newest task <Link className="num underline" to={`/proof/${newest.id}`}>{newest.id}</Link></> : 'Agent 1716 (team demo)'}</span></div>
         </Door></Reveal>
       </div>
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3" data-testid="kpis">

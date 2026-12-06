@@ -23,7 +23,7 @@ export function KeyGrid({ cases, states, run, version = 1 }: { cases: AttackCase
         aria-label={`${name}: ${done ? (done.pass ? 'refused by the node, as expected' : 'UNEXPECTED, check the result') : st.status === 'running' ? 'checking' : 'not checked yet, run this check'}`}
         className={`relative grid min-h-16 place-items-center overflow-hidden rounded-xl border-[1.5px] px-1 text-center font-mono text-[13px] font-semibold transition-[border-color,color] sm:min-h-20 sm:text-[13px] ${cls}`}>
         {done?.pass && <span aria-hidden className="absolute inset-x-[-10%] top-1/2 h-[2.5px] -rotate-[24deg] bg-bad" />}
-        <span className="relative">{i === j ? `${i}` : `${i}+${j}`}<span className="block font-sans text-[13px] font-semibold">{done ? (done.pass ? 'refused' : 'MOVED?') : st.status === 'running' ? 'checking' : 'run'}</span></span>
+        <span className="relative">{i === j ? `${i}` : `${i}+${j}`}<span className="block font-sans text-[13px] font-semibold">{done ? (done.pass ? <>refused<br />0 moved</> : 'MOVED?') : st.status === 'running' ? 'checking' : <span aria-hidden className="inline-block size-1.5 rounded-full bg-dim" />}</span></span>
       </button>
     );
   };
@@ -38,7 +38,7 @@ export function KeyGrid({ cases, states, run, version = 1 }: { cases: AttackCase
         aria-label={`${name}: ${done ? (done.pass ? 'refused by the node, as expected' : 'UNEXPECTED, check the result') : st.status === 'running' ? 'checking' : 'not checked yet, run this check'}`}
         className={`relative grid min-h-16 place-items-center overflow-hidden rounded-xl border-[1.5px] px-1 text-center font-mono text-[13px] font-semibold transition-[border-color,color] sm:min-h-20 sm:text-[13px] ${cls}`}>
         {done?.pass && <span aria-hidden className="absolute inset-x-[-10%] top-1/2 h-[2.5px] -rotate-[24deg] bg-bad" />}
-        <span className="relative">{idx.join('+')}<span className="block font-sans text-[13px] font-semibold">{done ? (done.pass ? 'refused' : 'MOVED?') : st.status === 'running' ? 'checking' : `all but ${ROLES[omit][1]}`}</span></span>
+        <span className="relative">{idx.join('+')}<span className="block font-sans text-[13px] font-semibold">{done ? (done.pass ? <>refused<br />0 moved</> : 'MOVED?') : st.status === 'running' ? 'checking' : `all but ${ROLES[omit][1]}`}</span></span>
       </button>
     );
   };

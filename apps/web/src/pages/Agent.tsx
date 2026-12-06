@@ -14,7 +14,6 @@ import { OwnerProofCard } from '../components/OwnerProofCard';
 import { Stepper } from '../design/Stepper';
 import { HIRE_STEPS, hireCurrentFromStatus } from '../design/journeys';
 import { Tabs } from '../design/blocks';
-import { Knot } from '../design/Knot';
 
 interface Kit { agentToken: string; tasks: Record<string, string>; kemSecretKey: string; label?: string }
 const parseKit = (s: string): Kit => { const k = JSON.parse(s); if (!k || typeof k.kemSecretKey !== 'string' || typeof k.tasks !== 'object') throw new Error('This is not a QHands owner key file.'); return k; };
@@ -104,9 +103,9 @@ function Journey({ tasks }: { tasks: Task[] | undefined }) {
   const t = tasks?.[0]; if (!t) return null;
   const cur = hireCurrentFromStatus(t.status);
   return (
-    <section aria-label="Newest hire" className="grid items-center gap-5 rounded-3xl border border-line bg-card p-5 sm:grid-cols-[minmax(0,1fr)_200px]">
+    <section aria-label="Newest hire" className="grid items-center gap-5 rounded-3xl border border-line bg-card p-5 sm:grid-cols-[minmax(0,1fr)_auto]">
       <div><p className="text-[15px] text-muted">Newest hire <span className="hash">{t.id}</span></p><div className="mt-3"><Stepper labels={HIRE_STEPS} current={cur} label="Hire steps for the newest task" /></div></div>
-      <div className="mx-auto hidden w-[200px] sm:block"><Knot keyRoles={null} custody={undefined} signerIdx={null} state={t.status === "released" ? "released" : "waiting"} releaseTx={t.txs.release?.hash} legend={false} /></div>
+      {t.status === "released" && t.txs.release && <p className="text-[15px] text-muted sm:text-right">Release transaction<br /><TxLink hash={t.txs.release.hash} /></p>}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Fold } from '../design/blocks';
 import { Card, SectionTitle, Tag, TxLink } from './ui';
 
 /** The newest real runs on production (testnet), with what each one is and is not. Hashes are testnet transactions. */
@@ -79,11 +80,10 @@ export function RealRunNote({ taskId }: { taskId: string }) {
   const r = REAL_RUNS.find(x => x.task === taskId);
   if (!r) return null;
   return (
-    <Card className="!border-signal/60" data-testid="real-run-note">
-      <SectionTitle aside={<Tag kind="pass">Real run · testnet</Tag>}>{r.title}</SectionTitle>
-      <p className="text-sm">{r.what}</p>
-      <ul className="mt-2 space-y-1 text-sm">{r.txs.map(([l, h]) => <li key={h}>{l} <TxLink hash={h} label={`${h.slice(0, 10)}…`} /></li>)}</ul>
-      <p className="mt-2 text-sm text-muted"><strong>What this is not.</strong> {r.honest}</p>
-    </Card>
+    <div data-testid="real-run-note"><Fold title={<span className="flex flex-wrap items-center gap-2"><Tag kind="pass">Real run · testnet</Tag><span>{r.title}</span></span>}>
+      <p>{r.what}</p>
+      <ul className="space-y-1">{r.txs.map(([l, h]) => <li key={h}>{l} <TxLink hash={h} label={`${h.slice(0, 10)}…`} /></li>)}</ul>
+      <p><strong>What this is not.</strong> {r.honest}</p>
+    </Fold></div>
   );
 }

@@ -47,12 +47,18 @@ export function useStaggered(target: Role[], wantRelease: boolean, replay: numbe
   return { shown: target.slice(0, n), fell };
 }
 
+/** One line: who holds the focused key and whether it has signed. */
+export function FocusLine({ cords, focus, tiedNow }: { cords: Cord[]; focus: Role | null; tiedNow: Role[] }) {
+  const f = cords.find(c => c.role === focus); if (!f) return null;
+  return <p className="mt-1 text-[14.5px] text-muted" aria-live="polite"><strong className="text-ink">Key {f.index}, {f.grey ? 'hirer key (older custody)' : ROLE_NAME[f.role]}.</strong> {ROLE_HOLDER[f.role]} {f.grey ? 'Not part of the release.' : tiedNow.includes(f.role) ? 'Signed.' : 'Not signed yet.'}</p>;
+}
+
 export interface KnotProps extends KnotInput {
   state?: KnotState; releaseTx?: string | null; replay?: number; scenery?: boolean; legend?: boolean; className?: string; caption?: string; shake?: number;
   /** names the cords that are tied right now (spec: tied) */ tied?: Role[];
 }
 /** The Quorum Knot: four cords, one coin, one hand. Driven by real state: a task's signer set, a live job, or a chosen set of keys. */
-export function Knot({ state = 'waiting', releaseTx, replay = 0, scenery, legend = true, className = '', caption, shake, ...input }: KnotProps) {
+export function Knot({ state = 'waiting', releaseTx, replay = 0, scenery, legend = false, className = '', caption, shake, ...input }: KnotProps) {
   const cords = useMemo(() => knotCords({ ...input, state }), [JSON.stringify(input), state]); // eslint-disable-line react-hooks/exhaustive-deps
   const target = cords.filter(c => c.tied).map(c => c.role);
   const wantRelease = state === 'released' && cords.filter(c => !c.grey).every(c => c.tied) && cords.some(c => !c.grey);
@@ -65,7 +71,7 @@ export function Knot({ state = 'waiting', releaseTx, replay = 0, scenery, legend
   return (
     <div ref={ref} className={className}>
       <KnotScene cords={cords} phase={phase} scenery={scenery} focus={focus} onFocus={setFocus} refunded={state === 'refunded'} shake={shake} label={label} />
-      {legend && <KnotLegend cords={cords} focus={focus} onFocus={setFocus} tiedNow={shown} note={caption} />}
+      {legend ? <KnotLegend cords={cords} focus={focus} onFocus={setFocus} tiedNow={shown} note={caption} /> : focus && <FocusLine cords={cords} focus={focus} tiedNow={shown} />}
       {releaseTx && <p className={`mt-1 flex flex-wrap items-center gap-2 text-[14.5px] transition-opacity duration-700 ${fell ? 'opacity-100' : 'opacity-0'}`} aria-hidden={!fell}><span className="text-muted">Release transaction</span><TxLink hash={releaseTx} /></p>}
     </div>
   );

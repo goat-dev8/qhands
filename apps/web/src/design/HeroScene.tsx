@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { A } from '../components/A';
 import { KnotScene } from './KnotScene';
-import { KnotLegend } from './Knot';
+import { FocusLine } from './Knot';
 import { Stepper } from './Stepper';
 import { HIRE_STEPS } from './journeys';
 import { knotCords, scenePhase, type Role } from './knotModel';
@@ -39,17 +39,17 @@ export function HeroScene({ facts, task, at, stale }: { facts?: KnotFacts | null
   const go = (i: number) => { setPlaying(false); setStep(i); };
   return (
     <div ref={ref}>
-      <div className="mx-auto w-full max-w-[600px]">
+      <div className="mx-auto w-full max-w-[600px] lg:max-w-[560px]">
         <KnotScene cords={cords} phase={phase} scenery focus={focus} onFocus={setFocus} label={`The hire in five steps, now step ${step + 1}: ${HIRE_STEPS[step]}. ${CAPTION[step]}`} />
       </div>
-      <div className="mx-auto mt-1 w-full max-w-[600px]">
+      <div className="mx-auto mt-0 w-full max-w-[600px] lg:max-w-[560px]">
         <p className="flex min-h-[3.25rem] items-start gap-2.5 text-[16px]" role="status" aria-live="polite">
           <span aria-hidden className="mt-[3px] grid size-5 shrink-0 place-items-center">{playing ? <span className="size-4 animate-spin rounded-full border-2 border-signal border-t-transparent motion-reduce:animate-none" /> : <svg width="18" height="18" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.6" fill="none" stroke="var(--color-signal)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
           <span><strong className="font-display">{HIRE_STEPS[step]}.</strong> <span className="text-muted">{CAPTION[step]}</span></span>
         </p>
         <Stepper labels={HIRE_STEPS} current={step >= 4 && !playing ? 5 : step} onSelect={go} label="The hire in five steps" className="mt-2" pending={playing} />
         {!playing && step >= 4 && <button type="button" onClick={() => { setStep(0); setPlaying(true); }} className="mt-2 inline-flex min-h-11 items-center font-semibold text-signal underline decoration-line underline-offset-4">Replay the hire</button>}
-        <KnotLegend cords={cords} focus={focus} onFocus={setFocus} tiedNow={phase.tied} note="Hover or tap a cord to see who holds it." />
+        <FocusLine cords={cords} focus={focus} tiedNow={phase.tied} />
         <div className="mt-3 border-t border-line pt-3 text-[14.5px]" data-testid="hero-real">
           {task ? (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className={realRel ? 'text-ink' : 'text-muted'}>Newest released task <A to={`/proof/${task.id}`} className="num underline decoration-line underline-offset-4">{task.id}</A>, {eudemo(task.wageMicro)} EUDemo</span>{task.txs.release && <TxLink hash={task.txs.release.hash} label="release tx" />}<span className="text-muted">{stale ? `last read ${whenLabel(at)}` : 'read just now'}</span></p>

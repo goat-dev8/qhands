@@ -18,21 +18,19 @@ export const H2 = ({ children, id }: { children: ReactNode; id?: string }) => <h
 /** Screen 1. Static-safe: renders the same in the prerendered HTML and in the app. */
 export function Hero({ facts, task, at, stale }: { facts?: KnotFacts | null; task?: Task | null; at?: number | null; stale?: boolean }) {
   return (
-    <section className="relative isolate overflow-hidden px-[var(--gut)] pb-12 pt-8 sm:pt-12" aria-label="QHands">
+    <section className="relative isolate overflow-hidden px-[var(--gut)] pb-12 pt-6 sm:pt-6" aria-label="QHands">
       <ContourField className="absolute inset-0 -z-10 h-full w-full" />
-      <div className="mx-auto max-w-[1240px]">
-        <Rise lines={['Your agent can’t go there.', 'A verified human can.']} className="display text-[clamp(34px,5.2vw,72px)] leading-[.98]" testId="pain" />
-        <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
-          <div className="lg:pt-6">
-            <p className="max-w-[34ch] text-[19px] leading-snug text-ink sm:text-[22px]" data-testid="what-happens">The wage waits on Concordium until four keys agree the photo is real.</p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <A to="/try" className={linkBtn('primary')}>Watch a real hire <span className="arr" aria-hidden>→</span></A>
-              <A to="/w/me" className={linkBtn('quiet')}>Work a task</A>
-            </div>
-            <p className="mt-6 text-[15px] text-muted" data-testid="tagline">Concordium testnet · EUDemo test token · team-run agents</p>
+      <div className="mx-auto grid max-w-[1240px] items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12">
+        <div className="lg:pt-10">
+          <Rise lines={['Your agent can’t go there.', 'A verified human can.']} className="display text-[clamp(34px,4.1vw,60px)] leading-[.98]" testId="pain" />
+          <p className="mt-6 max-w-[34ch] text-[19px] leading-snug text-ink sm:text-[22px]" data-testid="what-happens">The wage waits on Concordium until four keys agree the photo is real.</p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <A to="/try" className={linkBtn('primary')}>Watch a real hire <span className="arr" aria-hidden>→</span></A>
+            <A to="/w/me" className={linkBtn('quiet')}>Work a task</A>
           </div>
-          <HeroScene facts={facts} task={task} at={at} stale={stale} />
+          <p className="mt-6 text-[15px] text-muted" data-testid="tagline">Concordium testnet · EUDemo test token · team-run agents</p>
         </div>
+        <HeroScene facts={facts} task={task} at={at} stale={stale} />
       </div>
     </section>
   );
