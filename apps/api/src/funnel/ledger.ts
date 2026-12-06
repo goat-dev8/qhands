@@ -20,8 +20,8 @@ export interface WatchOutflow extends OutflowFact { task: string | null; escrow:
 export interface AuditReport {
   generatedAt: string; network: 'concordium-testnet'; token: 'EUDemo (test token)';
   rows: LedgerRow[];
-  totals: { tasks: number; fundedMicro: string; releasedMicro: string; refundedMicro: string; stillInEscrowMicro: string; flaggedOutMicro: string; unexplainedMicro: string; reconciles: boolean; formula: string; faucetAllowanceMicro: string };
-  watcher: { escrowsWatched: number; outflowsRead: number; matched: number; flagged: number; flaggedOutflows: WatchOutflow[]; method: string; limits: string[]; reportSha256: string };
+  totals: { tasks: number; fundedMicro: string; releasedMicro: string; refundedMicro: string; stillInEscrowMicro: string; flaggedOutMicro: string; flaggedScope: string; unexplainedMicro: string; reconciles: boolean; formula: string; faucetAllowanceMicro: string };
+  watcher: { scope: string; escrowsWatched: number; outflowsRead: number; matched: number; flagged: number; flaggedOutflows: WatchOutflow[]; method: string; limits: string[]; reportSha256: string };
   unread: string[];
 }
 
@@ -29,6 +29,10 @@ export interface AuditReport {
 export const FAUCET_ALLOWANCE_MICRO = 100_000_000n;
 /** Funded escrows hold the 100 EUDemo faucet allowance next to the wage; an escrow that was never funded holds nothing, so nothing is subtracted for it. */
 export const netOfAllowance = (bal: bigint): bigint => (bal >= FAUCET_ALLOWANCE_MICRO ? bal - FAUCET_ALLOWANCE_MICRO : bal);
+
+/** Suffix for an outflow found only in the evidence files. Known probes carry their own dated reason (KNOWN_FLAGS); any other one is described without claiming a date. */
+export const evidenceNote = (tx: string, inTaskBook: boolean, source: string): string =>
+  !inTaskBook && source === 'evidence files' && !KNOWN_FLAGS[tx] ? ' Listed, not hidden: a test transfer out of an escrow named in an evidence file, not a task-book task, so no contract decision backs it (see the evidence file for its date and purpose).' : '';
 
 const readers = (h: Hands): WatchReaders => ({
   readAttest: async tx => { try { const r = await readPolicyTx(tx); return { ok: r.ok, method: r.method, policyTaskIdParam: r.paramHex && r.paramHex.length >= 16 ? Buffer.from(r.paramHex, 'hex').readBigUInt64LE(0).toString() : null, contract: r.contract ?? null, reject: r.reject }; } catch (e) { return { ok: false, method: null, policyTaskIdParam: null, contract: null, reject: safeErr(e).slice(0, 80) }; } },
@@ -65,7 +69,7 @@ export async function buildAudit(h: Hands, o: { evidenceDir?: string; now?: () =
   const classify = async (f: OutflowFact, escrow: string, source: WatchOutflow['source']) => {
     const t = byEscrow.get(escrow);
     const c = await classifyOutflow(f, t ? watched(t) : undefined, rd);
-    const note = !t && source === 'evidence files' && !KNOWN_FLAGS[f.tx] ? ' Listed, not hidden: a test transfer from the first phase (3 to 4 Dec 2026), before the policy contract decided releases.' : '';
+    const note = evidenceNote(f.tx, !!t, source);
     outflows.push({ ...f, task: t?.id ?? null, escrow, classification: c.status, reason: c.reason + note, decision: c.decision, explorer: EXPLORER_TX(f.tx), source });
   };
 
@@ -132,8 +136,9 @@ export async function buildAudit(h: Hands, o: { evidenceDir?: string; now?: () =
   const flagged = outflows.filter(x => x.classification === 'flagged').sort((a, b) => Number(!!KNOWN_FLAGS[b.tx]) - Number(!!KNOWN_FLAGS[a.tx]));
   const report: AuditReport = {
     generatedAt: now.toISOString(), network: 'concordium-testnet', token: 'EUDemo (test token)', rows,
-    totals: { tasks: rows.length, fundedMicro: funded.toString(), releasedMicro: released.toString(), refundedMicro: refunded.toString(), stillInEscrowMicro: inEscrow.toString(), flaggedOutMicro: flaggedTb.toString(), unexplainedMicro: unexplained.toString(), reconciles: unexplained === 0n && !unread.length, formula: 'funded wage (fund transfers read from the chain) = released + refunded + flagged outflows + wage still in escrow (escrow balance read from the chain now, minus the 100 EUDemo faucet allowance every funded escrow also holds)', faucetAllowanceMicro: FAUCET_ALLOWANCE_MICRO.toString() },
+    totals: { tasks: rows.length, fundedMicro: funded.toString(), releasedMicro: released.toString(), refundedMicro: refunded.toString(), stillInEscrowMicro: inEscrow.toString(), flaggedOutMicro: flaggedTb.toString(), unexplainedMicro: unexplained.toString(), reconciles: unexplained === 0n && !unread.length, flaggedScope: 'task book only: flagged outflows of the task escrows listed in the ledger above. The watcher list below counts every outflow, including test escrows named only in the evidence files, so its flagged count and total are larger.', formula: 'funded wage (fund transfers read from the chain) = released + refunded + flagged outflows (task book only) + wage still in escrow (escrow balance read from the chain now, minus the 100 EUDemo faucet allowance every funded escrow also holds)', faucetAllowanceMicro: FAUCET_ALLOWANCE_MICRO.toString() },
     watcher: {
+      scope: 'all outflows: task-book escrows plus every escrow named in the evidence files (test escrows included). "Flagged" here is wider than the "flagged" total in the ledger, which covers the task book only.',
       escrowsWatched: escrows.size, outflowsRead: outflows.length, matched: outflows.length - flagged.length, flagged: flagged.length, flaggedOutflows: flagged,
       method: 'For every escrow account of the task book and every escrow named in the evidence files, each transfer out is read from the chain (the task\'s release and refund transactions, plus every transaction hash in the evidence files) and matched to a contract decision. Balances are read now; any difference left over is shown as unexplained.',
       limits: ['The node and the public wallet-proxy offer no per-account list of token transfers, so outflows are discovered from the task book and the evidence files, and an unknown outflow from a task-book escrow would show as an unexplained balance difference, not by hash.', 'Testnet only. EUDemo is a test token.'],

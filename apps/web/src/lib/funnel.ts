@@ -48,7 +48,7 @@ export const AuditSchema = z.union([
   z.object({
     computing: z.undefined().optional(), generatedAt: z.string(), rows: z.array(Row),
     totals: z.object({ tasks: z.number(), fundedMicro: z.string(), releasedMicro: z.string(), refundedMicro: z.string(), stillInEscrowMicro: z.string(), flaggedOutMicro: z.string(), unexplainedMicro: z.string(), reconciles: z.boolean(), formula: z.string(), faucetAllowanceMicro: z.string() }),
-    watcher: z.object({ escrowsWatched: z.number(), outflowsRead: z.number(), matched: z.number(), flagged: z.number(), flaggedOutflows: z.array(Out), method: z.string(), limits: z.array(z.string()), reportSha256: z.string() }),
+    watcher: z.object({ scope: z.string().optional(), escrowsWatched: z.number(), outflowsRead: z.number(), matched: z.number(), flagged: z.number(), flaggedOutflows: z.array(Out), method: z.string(), limits: z.array(z.string()), reportSha256: z.string() }),
     unread: z.array(z.string()),
   }),
 ]);

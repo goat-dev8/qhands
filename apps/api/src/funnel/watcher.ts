@@ -19,6 +19,8 @@ export interface Classified { status: 'matched' | 'flagged'; reason: string; dec
 /** Known tests that are published with an explanation (they are flagged all the same). */
 export const KNOWN_FLAGS: Record<string, string> = {
   '7af72bfe6535f6b08f16808e1919fba4430ebb00e2fab40043529c0f18012401': 'E4b, disclosed. A test on 3 Dec 2026: the hirer agent key, a worker key and ONE verifier key moved 0.01 EUDemo out of an escrow to the agent. The chain accepts that signer set (that is the weakness E4b names); no contract decision backs it and its memo carries no attest tx. Custody v3 removes the hirer key from new escrows. docs/E4b.md.',
+  '14ba08e9e247be34b4a117d77e2aee0c0a4ed165b0099a76c924bc9b1d2e1808': 'Custody v3 probe on 6 Dec 2026 (no-hirer-key escrow; pre-signed refund / 4-key release). This is the pre-signed refund to the hirer from the probe escrow; the probe escrow is not a task-book task.',
+  'ab7431b80b42010a2e1abc0ab7b44a8eedcee6f222fb2b183e6ddeb75da2f62b': 'Custody v3 probe on 6 Dec 2026 (no-hirer-key escrow; pre-signed refund / 4-key release). This is the 4-key release (keys 0, 1, 2, 3) from the probe escrow; the probe escrow is not a task-book task.',
 };
 
 export async function classifyOutflow(o: OutflowFact, task: WatchedTask | undefined, r: WatchReaders): Promise<Classified> {

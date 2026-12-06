@@ -43,7 +43,26 @@ describe('watcher: an outflow needs a matching contract decision', () => {
   });
 });
 
-import { netOfAllowance, FAUCET_ALLOWANCE_MICRO } from '../src/funnel/ledger';
+import { netOfAllowance, FAUCET_ALLOWANCE_MICRO, evidenceNote } from '../src/funnel/ledger';
+describe('custody v3 probe txs (6 Dec 2026) carry their own reason, not the first-phase note', () => {
+  const probes = ['14ba08e9e247be34b4a117d77e2aee0c0a4ed165b0099a76c924bc9b1d2e1808', 'ab7431b80b42010a2e1abc0ab7b44a8eedcee6f222fb2b183e6ddeb75da2f62b'];
+  it('KNOWN_FLAGS explains them as custody v3 probes on 6 Dec 2026', async () => {
+    for (const tx of probes) {
+      expect(KNOWN_FLAGS[tx]).toMatch(/custody v3 probe on 6 Dec 2026 \(no-hirer-key escrow; pre-signed refund \/ 4-key release\)/i);
+      const c = await classifyOutflow(out({ tx, memo: null, to: 'AGENT' }), undefined, readers());
+      expect(c.status).toBe('flagged'); expect(c.reason).toContain(KNOWN_FLAGS[tx]);
+      expect(evidenceNote(tx, false, 'evidence files')).toBe('');
+      expect(c.reason + evidenceNote(tx, false, 'evidence files')).not.toMatch(/first phase|3 to 4 Dec/);
+    }
+  });
+  it('the generic evidence-file note no longer states a date', () => {
+    const n = evidenceNote('c'.repeat(64), false, 'evidence files');
+    expect(n).toMatch(/evidence file/); expect(n).not.toMatch(/3 to 4 Dec|first phase/);
+    expect(evidenceNote('c'.repeat(64), true, 'evidence files')).toBe('');
+    expect(evidenceNote('c'.repeat(64), false, 'task book')).toBe('');
+  });
+});
+
 describe('ledger allowance', () => {
   it('subtracts the faucet allowance only from a funded escrow', () => {
     expect(netOfAllowance(FAUCET_ALLOWANCE_MICRO + 1_000_000n)).toBe(1_000_000n);

@@ -24,14 +24,15 @@ export default function Audit() {
               <div key={k}><div className="num text-[26px] font-semibold">{eudemo(BigInt(v) < 0n ? -BigInt(v) : v)}{BigInt(v) < 0n ? ' (short)' : ''}</div><div className="text-[13.5px] text-muted">{k} · EUDemo</div></div>))}
           </div>
           <p className="mt-3 flex flex-wrap items-center gap-2 text-[14.5px]"><Tag kind={d.totals.reconciles ? 'pass' : 'fail'}>{d.totals.reconciles ? 'reconciles to the micro-EUDemo' : 'does not reconcile'}</Tag>
-            <span className="text-muted">{d.totals.tasks} tasks · {d.totals.fundedMicro} micro funded = {d.totals.releasedMicro} + {d.totals.refundedMicro} + {d.totals.flaggedOutMicro} (flagged) + {d.totals.stillInEscrowMicro} locked, difference {d.totals.unexplainedMicro}.</span></p>
+            <span className="text-muted">{d.totals.tasks} tasks · {d.totals.fundedMicro} micro funded = {d.totals.releasedMicro} + {d.totals.refundedMicro} + {d.totals.flaggedOutMicro} (flagged, task book only) + {d.totals.stillInEscrowMicro} locked, difference {d.totals.unexplainedMicro}.</span></p>
           <p className="mt-1 text-[12.5px] text-dim">{d.totals.formula}</p>
           {d.unread.length > 0 && <p className="mt-2 text-sm text-amber-text">Not read this time (so not counted as reconciled): {d.unread.join(', ')}.</p>}
         </div></Card>
 
         <Card>
-          <div className="flex flex-wrap items-center gap-3"><h2 className="headline text-[26px]" id="watcher">The watcher</h2><Tag kind={d.watcher.flagged ? 'fail' : 'pass'}>{d.watcher.flagged} flagged of {d.watcher.outflowsRead} outflows</Tag><Tag kind="neutral">{d.watcher.escrowsWatched} escrows watched</Tag></div>
+          <div className="flex flex-wrap items-center gap-3"><h2 className="headline text-[26px]" id="watcher">The watcher</h2><Tag kind={d.watcher.flagged ? 'fail' : 'pass'}>{d.watcher.flagged} flagged of {d.watcher.outflowsRead} outflows (all escrows, incl. test escrows)</Tag><Tag kind="neutral">{d.watcher.escrowsWatched} escrows watched</Tag></div>
           <p className="mt-2 text-[14.5px] text-muted">{d.watcher.method}</p>
+          <p className="mt-1 text-[13.5px] text-dim" data-testid="watcher-scope">{d.watcher.scope ?? 'Scope: all outflows, including test escrows named only in the evidence files. The "flagged" figure in the ledger totals covers the task book only.'}</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-[13.5px] text-dim">{d.watcher.limits.map(l => <li key={l}>{l}</li>)}</ul>
           <ul className="mt-4 space-y-3" aria-label="Flagged outflows">
             {d.watcher.flaggedOutflows.map(f => (
