@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AttackScoreLink } from '../components/AttackScore';
+import { useAttackLive, storedLabel } from '../components/AttackScore';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { api, MOCK } from '../lib/api';
@@ -7,8 +8,13 @@ import { TaskSchema, WhoSchema, type Task } from '../lib/types';
 import { z } from 'zod';
 import { RECORDED_FILE, RECORDED_RUN as R } from '../lib/recorded';
 import { eudemo } from '../lib/format';
-import { Sk, Source, TxLink, linkBtn } from '../components/ui';
-import { HeroQuorum } from '../components/HeroQuorum';
+import { Sk, Source, Tag, TxLink, linkBtn, Card } from '../components/ui';
+import { CheatButton } from '../components/CheatButton';
+import { WatchReplay } from '../components/WatchReplay';
+import { useLiveNumbers, useVerdict } from '../lib/funnel';
+import { useDemoStatus } from '../lib/live';
+import { A } from '../components/A';
+import { HomeCopy } from '../components/HomeCopy';
 import { RealRuns } from '../components/RealRuns';
 import { useNewestReleased } from '../lib/live';
 import { Story } from '../components/Story';
@@ -24,21 +30,15 @@ function LiveSplit() {
   const q = useNewestReleased(!MOCK); // the same task as the hero: one task id on the page
   const live = !!q.data;
   const t = q.data ?? recordedTask;
+  const verdict = useVerdict(live && !MOCK ? { task: t.id } : null);
   const who = useQuery({ queryKey: ['who', t.id], enabled: live, retry: 0, queryFn: () => api(`/tasks/${t.id}/who`, WhoSchema) });
   if (q.isLoading) return <section aria-label="Loading the live split"><Sk className="h-72 w-full rounded-2xl" /></section>;
-  if (!live && !MOCK) return (
-    <section aria-label="Live split: agent request and worker phone" className="rounded-2xl border border-line bg-card p-5">
-      <p className="headline text-[26px]">No task in the book right now.</p>
-      <p className="mt-2 text-[15.5px] text-muted">When an agent posts one, you see both sides here: what the agent asked, and what the worker's phone shows, read live from the API.</p>
-      <div className="mt-4 flex flex-wrap gap-3"><Link to="/try" className={linkBtn('primary')}>Try it in 30 seconds (no wallet)</Link></div>
-    </section>
-  );
   const w = live && !MOCK ? who.data : undefined; // registry facts only from a real API read, never from sample or mock data
   return (
     <section aria-label="Live split: agent request and worker phone" className="overflow-hidden rounded-2xl border border-line bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 text-[13.5px]">
         {live ? <Source title="The newest released task in this API's task book, the same task as the hero above" /> : <Source kind="recorded" title={`A synthetic sample, not a chain record: ${RECORDED_FILE}`} />}
-        <span className="min-w-0 text-muted">{live ? <>Newest released task <Link to={`/proof/${t.id}`} className="num underline decoration-line underline-offset-4">{t.id}</Link>, {t.status}</> : `Synthetic sample ${t.id}, ${RECORDED_FILE}. No task in the book yet, or the API is offline`}</span>
+        <span className="min-w-0 text-muted">{live ? <>Newest released task <Link to={`/proof/${t.id}`} className="num underline decoration-line underline-offset-4">{t.id}</Link>, {t.status}</> : `Recorded sample ${t.id} (${RECORDED_FILE}). The API is waking up (a free host can take about a minute) or has no released task yet; this refreshes by itself.`}</span>
       </div>
       <div className="grid sm:grid-cols-2">
         <div className="border-line p-4 sm:border-r">
@@ -68,15 +68,11 @@ function LiveSplit() {
           </div>
         </div>
       </div>
+      {live && <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5 text-[13.5px]" data-testid="split-verdict"><span className="text-muted">Proof check, read from the chain just now:</span>{verdict.isLoading ? <span className="text-muted">reading…</span> : verdict.data ? <><Tag kind={verdict.data.verdict === 'PAY' ? 'pass' : verdict.data.verdict === 'BLOCK' ? 'fail' : 'recorded'}>verdict {verdict.data.verdict}</Tag><span className="text-muted">{verdict.data.checks.filter(c => c.status === 'pass').length} of {verdict.data.checks.length} checks passed</span></> : <span className="text-muted">could not be read right now</span>}<Link to={`/verdict?task=${t.id}`} className="underline">six checks</Link><Link to={`/proof/${t.id}`} className="underline">full proof</Link></div>}
     </section>
   );
 }
 
-
-const CTAS = <div className="flex flex-wrap gap-3">
-  <Link to="/try" className={linkBtn('primary')}>Try it in 30 seconds (no wallet)</Link>
-  <Link to="/w/me" className={linkBtn('quiet')}>Real run with your Concordium Wallet</Link>
-</div>;
 
 const PathCard = ({ to, tag, title, body, cta, tone }: { to: string; tag: string; title: string; body: string; cta: string; tone: 'primary' | 'quiet' }) => (
   <div className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-card p-5 sm:p-6">
@@ -87,21 +83,47 @@ const PathCard = ({ to, tag, title, body, cta, tone }: { to: string; tag: string
   </div>
 );
 
+function LiveNumbers() {
+  const q = useLiveNumbers(); const st = useDemoStatus(); const a = useAttackLive();
+  const att = a.data && a.data.run > 0 ? a.data : null;
+  if (q.isLoading) return <div className="grid gap-3 sm:grid-cols-3" aria-label="Loading live numbers"><Sk className="h-20" /><Sk className="h-20" /><Sk className="h-20" /></div>;
+  if (q.isError || !q.data) return <p className="rounded-xl border border-line p-3 text-sm text-muted" role="status">The API is waking up (a free host can take about a minute). The numbers appear here by themselves; none are shown until they are read.</p>;
+  const d = q.data;
+  return (
+    <dl className="grid gap-3 sm:grid-cols-3" data-testid="live-numbers">
+      <div className="rounded-xl border border-line bg-card p-3"><dt className="text-[13px] text-muted">Tasks released on testnet</dt><dd className="num text-[28px] font-semibold">{d.released} <span className="text-[15px] font-normal text-muted">of {d.tasks}</span></dd></div>
+      <div className="rounded-xl border border-line bg-card p-3"><dt className="text-[13px] text-muted">Live attack checks, wage moved</dt><dd className="num text-[28px] font-semibold">{att ? `${att.passed}/${att.run}` : `${d.attacks?.liveCases ?? '?'} not run yet`} <span className="text-[15px] font-normal text-muted">{att ? `${att.movedFunds} moved · ${storedLabel(att)}` : ''}</span></dd></div>
+      <div className="rounded-xl border border-line bg-card p-3"><dt className="text-[13px] text-muted">No-wallet demo runs left today</dt><dd className="num text-[28px] font-semibold">{st.data ? `${st.data.limit.leftToday} of ${st.data.limit.perDay}` : '…'}</dd></div>
+    </dl>
+  );
+}
+
 export default function Home() {
   const gut = 'px-[clamp(18px,3.4vw,48px)]';
-  const h1 = <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-    className="display text-[48px] sm:text-[76px] lg:text-[clamp(64px,5.8vw,100px)]">Give any AI agent <span className="text-signal">hands.</span></motion.h1>;
-  const sub = <p className="max-w-[36ch] text-[19px] font-semibold leading-snug text-muted sm:text-[21px]">You see who's behind the agent. Your wage is locked before you leave.</p>;
-  const refused = <AttackScoreLink cta="run them yourself" />;
-  const more = <Link to="/judges" className="text-[15px] font-semibold text-muted underline decoration-signal underline-offset-4 hover:text-ink">Who can move the wage: the full statement →</Link>;
+  const [watch, setWatch] = useState(false);
   return (
     <div className={gut}>
-      <section aria-label="QHands" className="grid items-center gap-x-10 gap-y-6 pb-14 pt-2 lg:min-h-[calc(100dvh-76px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pb-8">
-        <div className="contents lg:flex lg:flex-col lg:items-start lg:gap-7">
-          {h1}
-          <div className="order-3 flex flex-col items-start gap-5 lg:order-none lg:gap-7">{sub}{CTAS}{refused}{more}</div>
+      <section aria-label="QHands" className="mx-auto max-w-[1240px] pb-10 pt-2">
+        <div className="flex flex-wrap items-center gap-2"><Tag kind="testnet">Testnet · EUDemo test token</Tag><Tag kind="team">Team-run agents, no outside users yet</Tag></div>
+        <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="headline mt-4 max-w-[22ch] text-[34px] leading-[1.05] sm:text-[52px] lg:text-[64px]" data-testid="pain">An AI agent cannot be somewhere physical. Paying a stranger to go for it is a gamble.</motion.h1>
+        <p className="display mt-5 text-[40px] sm:text-[64px] lg:text-[84px]" data-testid="tagline">Accountable hands <span className="text-signal">for AI agents.</span></p>
+        <p className="mt-4 max-w-[62ch] text-[18px] text-muted sm:text-[20px]" data-testid="what-happens">An AI agent hires a verified human for a real-world task. The wage is locked before the work and released only on proof.</p>
+        <div className="mt-8 grid gap-4 md:grid-cols-3" data-testid="three-actions">
+          <Card className="flex flex-col !p-5"><h2 className="headline text-[24px]">1. Try to cheat it</h2><div className="mt-3 flex-1"><CheatButton /></div></Card>
+          <Card className="flex flex-col !p-5"><h2 className="headline text-[24px]">2. Watch a real hire</h2>
+            <p className="mt-3 text-[14px] text-muted">The newest released task, every step with its transaction.</p>
+            <div className="mt-3 flex-1">{watch ? <WatchReplay /> : <button type="button" onClick={() => setWatch(true)} className={linkBtn('primary')} data-testid="watch-button">Watch a real hire</button>}</div></Card>
+          <Card className="flex flex-col !p-5"><h2 className="headline text-[24px]">3. Be the worker</h2>
+            <p className="mt-3 text-[14px] text-muted">On your phone: connect the Concordium wallet, verify 18+ and your country once, take a task, get paid. You hold 0 CCD; every fee is sponsored.</p>
+            <div className="mt-3 flex flex-1 flex-col items-start gap-2"><Link to="/w/me" className={linkBtn('primary')} data-testid="worker-button">Be the worker</Link><Link to="/w" className="text-[14px] underline">or see tasks near you first</Link></div></Card>
         </div>
-        <HeroQuorum className="order-2 mx-auto w-full max-w-[min(820px,calc((100dvh-250px)*0.97))] max-lg:max-w-[640px] lg:order-none" />
+        <div className="mt-6"><LiveNumbers /></div>
+        <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-semibold"><A to="/verdict" className="underline decoration-signal underline-offset-4">Free hire verdict: would you pay? →</A><A to="/impostor" className="underline decoration-signal underline-offset-4">Same name, one is real →</A><A to="/audit" className="underline decoration-signal underline-offset-4">Every wage on one line →</A><A to="/judges" className="underline decoration-signal underline-offset-4">For judges →</A></p>
+      </section>
+
+      <section aria-labelledby="newest" className="mx-auto max-w-[1240px] border-t border-line py-10">
+        <h2 id="newest" className="headline mb-5 text-[30px] sm:text-[36px]">The newest released task, from both sides</h2>
+        <LiveSplit />
       </section>
 
       <div className="mx-auto max-w-[1240px] pb-8"><RealRuns compact /></div>
@@ -111,24 +133,12 @@ export default function Home() {
       <section aria-labelledby="ways" className="mx-auto max-w-[1240px] border-t border-line py-14">
         <h2 id="ways" className="headline mb-5 text-[30px] sm:text-[36px]">Two ways in, both live on testnet</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <PathCard to="/try" tag="Quick demo · no wallet" tone="primary" title="See the whole loop in 30 seconds" body="One click runs hire, lock, proof, approval, payout and anchor on Concordium testnet, using labelled team demo accounts. Nothing of yours is touched." cta="Run the quick demo" />
-          <PathCard to="/w/me" tag="Real run · your Concordium Wallet" tone="quiet" title="Do it as a real worker" body="Connect your wallet, verify once, take a real task, get paid in the EUDemo test token and open the public proof. Live on testnet; it uses your own wallet account." cta="Start with my wallet" />
+          <PathCard to="/try" tag="Quick demo · no wallet" tone="primary" title="See the whole loop in 30 seconds" body="One click runs hire, lock, proof, approval, payout and anchor on Concordium testnet, using labelled team demo accounts. Nothing of yours is used." cta="Run it" />
+          <PathCard to="/w/me" tag="Real run · your Concordium Wallet" tone="quiet" title="Do it as a real worker" body="Connect your wallet, verify once, take a real task, get paid in the EUDemo test token and open the public proof. Live on testnet." cta="Open the worker app" />
         </div>
-        <p className="mt-4 text-[15px] text-muted">Prefer to look first? <Link to="/w" className="font-semibold text-ink underline decoration-signal underline-offset-4">Become a worker: see tasks near you</Link> on the map.</p>
       </section>
 
-      <section aria-labelledby="newest" className="mx-auto max-w-[1240px] border-t border-line py-14">
-        <h2 id="newest" className="headline mb-5 text-[30px] sm:text-[36px]">The newest released task, from both sides</h2>
-        <LiveSplit />
-      </section>
-
-      <section aria-label="Pull the anchor up yourself" className="mx-auto flex max-w-[1240px] flex-col items-start gap-5 border-t border-line pb-20 pt-14">
-        <span className="rounded-xl bg-ok px-4 py-3 font-mono text-[15px] font-semibold text-paper">HND1 + proof hash</span>
-        <p className="font-mono text-[13.5px] text-muted">anchored on Concordium testnet for every released task</p>
-        <h2 className="display text-[44px] sm:text-[64px] lg:text-[clamp(52px,5.4vw,80px)]">Pull the anchor up yourself.</h2>
-        <div className="flex flex-wrap gap-3"><Link to="/try" className={linkBtn('primary')}>Run the loop yourself</Link><Link to="/judges" className={linkBtn('quiet')}>Open the evidence</Link></div>
-        <p className="max-w-3xl text-sm text-muted">Latest on-chain evidence (team test accounts, testnet): <TxLink hash="d306db27f0e9e6bc2223f97aad7dd0a66768e1886be232df477907b17e005159" label="release d306db27…" /> (escrow release, E5) and <TxLink hash="e9666653c1e213d2c4ce58bf8f5d1ae6ad8cc505a30bff69e660d46cc237ce5b" label="day anchor e9666653…" /> (QH1R history root).</p>
-      </section>
+      <HomeCopy />
     </div>
   );
 }

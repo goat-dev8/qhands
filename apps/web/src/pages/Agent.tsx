@@ -24,6 +24,7 @@ export default function Agent() {
   return (
     <div className="space-y-5">
       <PageHead title={<>Agent #{q.data?.agentToken ?? token}: owner console</>} lead={<>Tasks, escrows, signed proofs and the sealed photos. Proofs are decrypted <strong className="text-ink">in this browser</strong> with a key file you load; the key never leaves it.</>} />
+      {['1716', '1722'].includes(q.data?.agentToken ?? token) && <p><TeamDemo /> <span className="text-sm text-muted">Team-run agent, not an outside user.</span></p>}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-3 lg:order-1">
       {q.isLoading && <Sk className="h-32 w-full" />}

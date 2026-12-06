@@ -7,7 +7,7 @@ import { Tag } from './ui';
 import { Icon, Logo } from './Logo';
 
 const NAV = [['/', 'Home', 'home', ''], ['/try', 'Quick demo', 'run', 'no wallet'], ['/w/me', 'Real run', 'wallet', 'your Concordium Wallet'], ['/w', 'Tasks near you', 'pin', ''], ['/attack', 'Try to break it', 'keys', '']] as const;
-const PROOF = [['/judges', 'For judges', 'judge', ''], ['/roadmap', 'Roadmap', 'road', '']] as const;
+const PROOF = [['/verdict', 'Free verdict', 'proof', 'no wallet'], ['/judges', 'For judges', 'judge', ''], ['/audit', 'Wage ledger', 'proof', 'watcher'], ['/verify', 'Verify', 'judge', 'without us'], ['/integration', 'Integration map', 'road', ''], ['/roadmap', 'Roadmap', 'road', '']] as const;
 const TABS = [['/', 'Home', 'home'], ['/try', 'Demo', 'run'], ['/w/me', 'Real run', 'wallet'], ['/w', 'Tasks', 'pin'], ['/attack', 'Break it', 'keys']] as const;
 type Item = readonly [string, string, string, string];
 /** Proof items that point at real records: the team agent's console and the newest task's proof page, when the API reports them. */

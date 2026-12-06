@@ -7,6 +7,7 @@ import type { Hands } from './service.js';
 import { SplitVerifier } from './verifier-client.js';
 import { mountDemoRoutes, type DemoRouteDeps } from './demo/routes.js';
 import { mountConsentRoutes, type ConsentRouteDeps } from './consent-routes.js';
+import { mountFunnelRoutes } from './funnel/routes.js';
 
 /** The one real Browser Wallet run on production (task T-6b49fdfa8c), every value a testnet transaction at https://ccdexplorer.io/testnet/transaction/<hash>. The live-camera proof step was not done on that task. */
 const WALLET_RUN_EVIDENCE = {
@@ -115,6 +116,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
     return c.json(await h.replay(agent, date));
   });
   mountConsentRoutes(app, consent);
+  mountFunnelRoutes(app, h);
   if (extra) mountDemoRoutes(app, h, extra);
   return app;
 }

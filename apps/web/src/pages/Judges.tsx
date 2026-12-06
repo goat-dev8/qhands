@@ -10,6 +10,8 @@ import { WalletRun } from '../components/WalletRun';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 import { RecordedA2a } from '../components/RecordedA2a';
 import { RealRuns } from '../components/RealRuns';
+import { JudgesFunnel } from '../components/JudgesFunnel';
+import { useDemoStatus } from '../lib/live';
 
 /** Parses the generated markdown table from the README, so this page shows exactly what the README says. */
 export function parseProvenTable(md: string): { head: string[]; rows: string[][] } | null {
@@ -47,6 +49,7 @@ const TEST = [
 ];
 
 export default function Judges() {
+  const demo = useDemoStatus();
   const q = useQuery({ queryKey: ['evidence'], retry: 0, queryFn: () => api('/evidence/latest', EvidenceSchema) });
   const e = q.data; const table = e?.readmeProven ? parseProvenTable(e.readmeProven) : null;
   const steps: [string, string, React.ReactNode][] = [
@@ -62,6 +65,7 @@ export default function Judges() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p>
         <AttackScoreLink className="mt-3" cta="rerun all live on /attack" /></div>
+      <JudgesFunnel />
       <RealRuns />
       <WalletRun />
       <OwnerProofCard token="1716" />
@@ -89,7 +93,7 @@ export default function Judges() {
         <SectionTitle aside={<Tag kind="testnet">Testnet · free tier · may cold-start</Tag>}>Hosting and what each service can do</SectionTitle>
         <ul className="space-y-2 text-sm">
           <li><strong>Services.</strong> This site is static on Vercel and proxies <span className="hash">/api</span> to three Render free services: the API with the MCP endpoint (<span className="hash">qhands-api</span>), the verifier (<span className="hash">qhands-verifier</span>, its own keys) and the escrow factory (<span className="hash">qhands-factory</span>). They sleep when idle, so the first request after a pause can take about a minute.</li>
-          <li><strong>Limits.</strong> The public demo runs at most 30 times a day (each run uses one of the escrow credential slots of the team identity); the agent-to-agent demo at most 40. The factory creates at most 40 escrows a day and uses credential indexes only up to 180 of 200.</li>
+          <li><strong>Limits.</strong> The public demo runs at most {demo.data?.limit.perDay ?? 'a fixed number of'} times a day, read from the API (each run uses one of the escrow credential slots of the team identity); the agent-to-agent demo at most 40. The factory creates at most 40 escrows a day and uses credential indexes only up to 180 of 200.</li>
           <li><strong>State.</strong> Task book, signing and history keys and rate limits live in a free Render Postgres, encrypted per file. <strong>That free database expires on 2027-01-03</strong>; after that date the hosted demo loses its state and has to be recreated. Recorded evidence and on-chain transactions stay valid.</li>
           <li><strong>Where the secrets are.</strong> The seed is never uploaded. The API holds role keys only. The verifier holds its own three keys in a separate service. Identity secrets (inputs for deploying a credential) sit on one isolated testnet service, the factory: <strong>a leak allows creating testnet accounts on that identity, not moving funds.</strong> The factory has one endpoint, accepts only HMAC-signed requests from the API (60 s window, each nonce once), and never signs or sends a transaction.</li>
         </ul>

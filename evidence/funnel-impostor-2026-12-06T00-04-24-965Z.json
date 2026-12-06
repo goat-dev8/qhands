@@ -1,0 +1,70 @@
+{
+ "network": "concordium-testnet",
+ "kind": "funnel-impostor",
+ "at": "2026-12-06T00:04:24.966Z",
+ "policy": "<13232,0>",
+ "label": "TEAM DEMO accounts, no wage and no escrow involved: the contract decides, nothing moves",
+ "displayNameShownToTheAgent": "Sam Rivera",
+ "taskId": "27",
+ "country": "US",
+ "honest": {
+  "account": "39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3",
+  "record": {
+   "vaaTx": "c866dd33db92e66cca8dc5fdac5d1c58b28764974a35b7585f36ff53bc1010f7",
+   "expiresMs": 1804191347419,
+   "residence": "US"
+  },
+  "isRealVA": true
+ },
+ "lookAlike": {
+  "account": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+  "record": {
+   "vaaTx": "3b926168ba57215f9e1571848727d658fa07704235e2b9bd4fa89b4a89aad8d4",
+   "expiresMs": 1799003339768,
+   "residence": "DK"
+  },
+  "isRealVA": false
+ },
+ "txs": [
+  {
+   "label": "post_task by agent 1716 owner (country US)",
+   "hash": "6e8e8955c72174d3b47f79c9fd4bc544ce38ca69c49b6c53393ab1af7b1cb5f1",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/6e8e8955c72174d3b47f79c9fd4bc544ce38ca69c49b6c53393ab1af7b1cb5f1",
+   "ok": true,
+   "reject": null,
+   "method": "post_task"
+  },
+  {
+   "label": "accept by the LOOK-ALIKE (TEAM DEMO worker, record says residence DK, task needs US)",
+   "hash": "0b17016826ce5b7d9ddba787d588c47092cd7bad5ccd89b005a833ad47b49ece",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/0b17016826ce5b7d9ddba787d588c47092cd7bad5ccd89b005a833ad47b49ece",
+   "ok": false,
+   "reject": "WrongResidence",
+   "method": "accept"
+  },
+  {
+   "label": "accept by the HONEST worker (V&A record, residence US)",
+   "hash": "f5ed304a08a86dfa8a584f50a3bb1e288c618c862f98318db3237c5318af033e",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/f5ed304a08a86dfa8a584f50a3bb1e288c618c862f98318db3237c5318af033e",
+   "ok": true,
+   "reject": null,
+   "method": "accept"
+  }
+ ],
+ "taskReadback": {
+  "ok": true,
+  "value": {
+   "agentToken": "1716",
+   "agentAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "escrow": "3fy4XnqcpVKWmWDjE2bgyDEuhXRWnDmbAvStpkUXXdtfBcoY72",
+   "wage": "10000",
+   "deadlineMs": 1797120247651,
+   "country": "US",
+   "worker": "39HkWKUNGtTYQajjHY9MQA8yW1emTeRQ9K5xGoTu61PryFBum3",
+   "status": "Accepted",
+   "proofHash": null,
+   "blind": false,
+   "workerToken": null
+  }
+ }
+}
