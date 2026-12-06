@@ -1,71 +1,91 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
-import { useDemoStatus, useNewestReleased } from '../lib/live';
+import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
+import { useNewestReleased } from '../lib/live';
 import { BuildStamp } from './BuildStamp';
-import { MOCK } from '../lib/api';
+import { api, MOCK } from '../lib/api';
 import { Tag } from './ui';
-import { Icon, Logo } from './Logo';
+import { Icon } from './Logo';
+import { Mark } from '../design/Logo';
+import { Fold } from '../design/blocks';
+import { MotionConfig } from 'framer-motion';
 
-const NAV = [['/', 'Home', 'home', ''], ['/try', 'Quick demo', 'run', 'no wallet'], ['/w/me', 'Real run', 'wallet', 'your Concordium Wallet'], ['/w', 'Tasks near you', 'pin', ''], ['/attack', 'Try to break it', 'keys', '']] as const;
-const PROOF = [['/verdict', 'Free verdict', 'proof', 'no wallet'], ['/judges', 'For judges', 'judge', ''], ['/audit', 'Wage ledger', 'proof', 'watcher'], ['/verify', 'Verify', 'judge', 'without us'], ['/integration', 'Integration map', 'road', ''], ['/roadmap', 'Roadmap', 'road', '']] as const;
-const TABS = [['/', 'Home', 'home'], ['/try', 'Demo', 'run'], ['/w/me', 'Real run', 'wallet'], ['/w', 'Tasks', 'pin'], ['/attack', 'Break it', 'keys']] as const;
-type Item = readonly [string, string, string, string];
-/** Proof items that point at real records: the team agent's console and the newest task's proof page, when the API reports them. */
-function useProofNav(): Item[] {
-  const st = useDemoStatus(); const latest = useNewestReleased();
-  const out: Item[] = [];
-  if (st.data?.team.agentToken) out.push([`/agents/${st.data.team.agentToken}`, 'Agent console', 'agent', `agent #${st.data.team.agentToken}, team demo`]);
-  if (latest.data?.id) out.push([`/proof/${latest.data.id}`, 'Newest proof', 'proof', latest.data.id]);
-  return [...out, ...PROOF];
+type Item = readonly [to: string, label: string, icon: string];
+const MAIN: Item[] = [['/app', 'Overview', 'overview'], ['/try', 'Watch a hire', 'run'], ['/w/me', 'Work a task', 'wallet'], ['/w', 'Tasks near you', 'pin'], ['/agents/1716', 'Hire from your agent', 'agent'], ['/attack', 'Break it', 'keys']];
+const PROOF: Item[] = [['/verdict', 'Free verdict', 'proof'], ['/verify', 'Verify', 'judge'], ['/audit', 'Wage ledger', 'proof'], ['/judges', 'For judges', 'judge'], ['/integration', 'Integration map', 'road'], ['/roadmap', 'Roadmap', 'road']];
+const TABS: Item[] = [['/app', 'Overview', 'overview'], ['/try', 'Watch', 'run'], ['/w/me', 'Work', 'wallet'], ['/attack', 'Break', 'keys']];
+
+/** Live status dot: the API answers, and it reports its two separate verifier services. Read from /health, never assumed. */
+function Status() {
+  const h = useQuery({ queryKey: ['health-status'], enabled: !MOCK, retry: 0, refetchInterval: 30_000, queryFn: () => api('/health', z.object({ ok: z.boolean(), escrowVerifiers: z.string().optional() }).passthrough()) });
+  const ok = h.data?.ok; const two = /two separate services/.test(h.data?.escrowVerifiers ?? '');
+  return (
+    <p className="flex items-center gap-2 text-[14px]" role="status" data-testid="status-dot">
+      <span aria-hidden className={`size-2.5 rounded-full ${ok ? 'livedot bg-ok' : h.isError ? 'bg-bad' : 'bg-dim'}`} />
+      <span className="text-muted">{ok ? <>API live{two ? ', verifiers A and B' : ''}</> : h.isError ? 'API not answering' : 'Checking the API'}</span>
+    </p>
+  );
 }
-
-const TestnetTags = () => (
-  <>
-    <Tag kind="testnet" title="Everything here runs on the Concordium TESTNET. EUDemo is a test token, not money.">Testnet · EUDemo test token</Tag>
-    {MOCK && <Tag kind="recorded" title="The API is replaced by recorded data">Mock API mode</Tag>}
-  </>
-);
+const TestnetTags = () => (<><Tag kind="testnet" title="Everything here runs on the Concordium TESTNET. EUDemo is a test token, not money.">Testnet · EUDemo test token</Tag>{MOCK && <Tag kind="recorded" title="The API is replaced by recorded data">Mock API mode</Tag>}</>);
 const Fine = () => (
-  <p className="text-[13px] leading-relaxed text-muted">
+  <p>
     Concordium <strong className="text-ink">testnet</strong> only. No mainnet, no real funds. Accounts marked <strong className="text-ink">TEAM DEMO</strong> are run by the team and are not identity verification. Live today: <strong className="text-ink">Verify &amp; Access</strong> has run three times through a real Browser Wallet on team test accounts, each anchored on chain: worker, owner and business, the business one from a simulated test issuer (<Link className="underline" to="/judges">transactions on the judges page</Link>). No outside users yet.
-    {' '}<Link className="underline" to="/judges">What is real / what is test</Link>
   </p>
 );
-const Brand = () => <Link to="/" className="inline-flex items-center gap-2.5 font-display text-[21px] font-extrabold tracking-[-0.04em] [font-stretch:118%]" aria-label="QHands, home"><Logo />QHands</Link>;
+export const Foot = ({ wide = false }: { wide?: boolean }) => (
+  <footer className={`border-t border-line px-[var(--gut)] py-6 ${wide ? '' : 'pb-28 lg:pb-6'}`}>
+    <div className="mx-auto flex max-w-[1240px] flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2"><TestnetTags /><span className="text-[14px] text-muted">Team-run agents, no outside users yet.</span></div>
+      <Fold title="What is real, what is test" className="max-w-3xl"><Fine /><p><Link className="underline" to="/judges">Open the judges page</Link></p></Fold>
+      <BuildStamp />
+    </div>
+  </footer>
+);
+export const Brand = ({ to = '/' }: { to?: string }) => <Link to={to} className="inline-flex items-center gap-2.5 font-display text-[21px] font-extrabold tracking-[-0.04em] [font-stretch:118%]" aria-label="QHands, home"><Mark size={30} />QHands</Link>;
 
 export function Layout() {
   const { pathname } = useLocation();
-  if (pathname === '/') return <LandingFrame />;
-  const proof = useProofNav();
-  const [more, setMore] = useState(false);
-  useEffect(() => { setMore(false); }, [pathname]);
-  useEffect(() => { if (!more) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMore(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [more]);
-  const item = ([to, label, icon, sub]: Item) => (
-    <NavLink key={to} to={to} end className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${isActive ? 'bg-raise text-ink shadow-[inset_3px_0_0_var(--color-signal)]' : 'text-muted hover:text-ink'}`}><Icon name={icon} /><span className="min-w-0 leading-tight">{label}{sub && <span className="block truncate text-[12.5px] font-normal text-dim">{sub}</span>}</span></NavLink>
+  return <MotionConfig reducedMotion="user">{pathname === '/' ? <LandingFrame /> : <AppShell />}</MotionConfig>;
+}
+
+function AppShell() {
+  const { pathname } = useLocation();
+  const latest = useNewestReleased(!MOCK);
+  const proof: Item[] = [...(latest.data?.id ? [[`/proof/${latest.data.id}`, 'Newest proof', 'proof'] as Item] : []), ...PROOF];
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [open]);
+  const active = (to: string) => (to === '/app' || to === '/w' ? pathname === to : pathname === to || pathname.startsWith(to + '/'));
+  const item = ([to, label, icon]: Item, onNav?: () => void) => (
+    <li key={to}><NavLink to={to} end onClick={onNav} aria-current={active(to) ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold transition-colors ${active(to) ? 'bg-raise text-ink shadow-[inset_3px_0_0_var(--color-signal)]' : 'text-muted hover:text-ink'}`}><Icon name={icon} /><span>{label}</span></NavLink></li>
   );
+  const nav = (onNav?: () => void) => (<nav aria-label="App"><ul className="flex flex-col gap-0.5">{MAIN.map(i => item(i, onNav))}</ul><p className="mx-3 mb-1 mt-5 text-[14px] text-dim">Proof</p><ul className="flex flex-col gap-0.5">{proof.map(i => item(i, onNav))}</ul></nav>);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-1 border-r border-line px-3 py-5 lg:flex" aria-label="App">
-        <div className="px-2 pb-5"><Brand /></div>
-        <nav className="flex flex-col gap-1" aria-label="Main">{NAV.map(item)}<p className="mx-3 mb-1 mt-5 text-[13px] text-dim">Proof</p>{proof.map(item)}</nav>
-        <div className="mt-auto flex flex-col items-start gap-2 border-t border-line px-2 pt-4"><TestnetTags /><Link to="/" className="text-sm text-muted underline">Back to the site</Link></div>
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-4 overflow-y-auto border-r border-line px-3 py-5 lg:flex" aria-label="Sidebar">
+        <div className="px-2"><Brand to="/app" /></div>
+        {nav()}
+        <div className="mt-auto flex flex-col gap-3 border-t border-line px-2 pt-4"><Status /><Link to="/" className="inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-muted hover:text-ink"><span aria-hidden>←</span> Back to site</Link></div>
       </aside>
       <div className="flex min-h-dvh min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-paper/95 px-4 py-2 backdrop-blur lg:hidden">
-          <Brand /><div className="ml-auto flex flex-wrap justify-end gap-1.5"><TestnetTags /></div>
+        <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-line bg-paper/95 px-4 py-2 backdrop-blur lg:hidden">
+          <Brand to="/app" /><span className="ml-auto"><Status /></span>
+          <button type="button" onClick={() => setOpen(true)} aria-label="Open all pages" aria-expanded={open} aria-haspopup="dialog" className="grid size-11 place-items-center rounded-xl border border-line"><Icon name="menu" /></button>
         </header>
         <main className="w-full max-w-[1240px] flex-1 px-4 pb-28 pt-6 sm:px-8 sm:pt-9 lg:pb-14"><Outlet /></main>
-        <footer className="max-w-[1240px] border-t border-line px-4 py-6 pb-28 sm:px-8 lg:pb-6"><Fine /><BuildStamp /></footer>
+        <Foot />
       </div>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-card/95 px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden" aria-label="Tabs">
-        {TABS.map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `grid min-h-12 justify-items-center gap-0.5 py-1 text-[11.5px] font-semibold ${isActive ? 'text-signal' : 'text-muted'}`}><Icon name={icon} />{label}</NavLink>)}
-        <button type="button" onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog" className={`grid min-h-12 justify-items-center gap-0.5 py-1 text-[11.5px] font-semibold ${more ? 'text-signal' : 'text-muted'}`}><Icon name="more" />More</button>
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/95 px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden" aria-label="Tabs">
+        {TABS.map(([to, label, icon]) => <NavLink key={to} to={to} end aria-current={active(to) ? 'page' : undefined} className={`grid min-h-12 justify-items-center gap-0.5 py-1 text-[13px] font-semibold ${active(to) ? 'text-signal' : 'text-muted'}`}><Icon name={icon} />{label}</NavLink>)}
+        <button type="button" onClick={() => setOpen(true)} className="grid min-h-12 justify-items-center gap-0.5 py-1 text-[13px] font-semibold text-muted"><Icon name="more" />More</button>
       </nav>
-      {more && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/60 lg:hidden" onClick={() => setMore(false)}>
-          <div role="dialog" aria-modal="true" aria-label="All pages" onClick={e => e.stopPropagation()} className="max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl border border-line bg-card px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-            <div className="mb-2 flex items-center justify-between px-3"><p className="headline text-[22px]">All pages</p><button type="button" onClick={() => setMore(false)} className="min-h-11 min-w-11 rounded-lg text-lg font-bold hover:bg-raise" aria-label="Close">✕</button></div>
-            <nav className="flex flex-col gap-1" aria-label="All pages">{NAV.map(item)}<p className="mx-3 mb-1 mt-4 text-[13px] text-dim">Proof</p>{proof.map(item)}</nav>
+      {open && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 lg:hidden" onClick={() => setOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="All pages" onClick={e => e.stopPropagation()} className="h-full w-[min(86vw,340px)] overflow-y-auto border-l border-line bg-card px-3 pb-6 pt-4">
+            <div className="mb-3 flex items-center justify-between px-2"><Brand to="/app" /><button type="button" onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded-xl hover:bg-raise" aria-label="Close"><Icon name="close" /></button></div>
+            {nav(() => setOpen(false))}
+            <div className="mt-5 flex flex-col gap-3 border-t border-line px-2 pt-4"><Status /><Link to="/" className="inline-flex min-h-11 items-center gap-2 font-semibold text-muted">← Back to site</Link></div>
           </div>
         </div>
       )}
@@ -73,19 +93,19 @@ export function Layout() {
   );
 }
 
-/** The landing page gets the full width: no sidebar, a thin top bar. */
+/** The landing gets the full width: a thin top bar, no sidebar. */
 function LandingFrame() {
   return (
     <div className="min-h-dvh">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 px-[clamp(18px,3.4vw,48px)] py-4">
-        <Brand />
-        <nav className="ml-auto hidden items-center gap-6 font-semibold text-muted md:flex" aria-label="Main">
-          <Link to="/try" className="hover:text-ink">Quick demo</Link><Link to="/w/me" className="hover:text-ink">Real run</Link><Link to="/w" className="hover:text-ink">Tasks near you</Link><Link to="/attack" className="hover:text-ink">Try to break it</Link><Link to="/judges" className="hover:text-ink">For judges</Link>
-        </nav>
-        <div className="flex flex-wrap gap-1.5 max-md:ml-auto"><TestnetTags /></div>
+      <header className="sticky top-0 z-30 border-b border-line/50 bg-paper/80 backdrop-blur">
+        <div className="mx-auto flex max-w-[1320px] items-center gap-6 px-[var(--gut)] py-3">
+          <Brand />
+          <nav className="ml-auto hidden items-center gap-6 font-semibold text-muted md:flex" aria-label="Main"><Link to="/try" className="hover:text-ink">Watch a hire</Link><Link to="/w/me" className="hover:text-ink">Work a task</Link><Link to="/attack" className="hover:text-ink">Break it</Link><Link to="/judges" className="hover:text-ink">For judges</Link></nav>
+          <Link to="/app" className="btn ml-auto inline-flex min-h-11 items-center rounded-full border-[1.5px] border-line px-4 text-[15px] font-semibold hover:border-control md:ml-0">Open the app</Link>
+        </div>
       </header>
       <main><Outlet /></main>
-      <footer className="border-t border-line px-[clamp(18px,3.4vw,48px)] py-7"><div className="max-w-4xl"><Fine /><BuildStamp /></div></footer>
+      <Foot wide />
     </div>
   );
 }

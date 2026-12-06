@@ -31,7 +31,7 @@ export function AgentHireTrack() {
       <SectionTitle aside={<><Tag kind="testnet">testnet</Tag><Tag kind="neutral">team-operated agents</Tag></>}>Agent hires agent</SectionTitle>
       <p className="max-w-[70ch] text-[15px] text-muted">Same rails, no human in the loop. QHands agent <Mono>#{status.data?.team.payerToken ?? '1716'}</Mono> hires worker agent <Mono>#{status.data?.team.workerToken ?? '1722'}</Mono> over x402. It first reads the worker's Concordium badge and card on chain, pays a small EUDemo price with a task memo, then checks the worker's signed result. Real testnet transactions; both agents are run by the QHands team, so this proves the rails, not a stranger's agent. Run it yourself from any MCP client with <Mono>hire_agent</Mono>: see <a className="underline" href="/judges">/judges</a>.</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Btn tone="primary" busy={running} disabled={left === 0 || status.isError} onClick={() => start.mutate()} className="min-w-56">{running ? 'Paying on testnet…' : j ? 'Hire again' : 'Run agent hires agent'}</Btn>
+        <Btn tone="quiet" busy={running} disabled={left === 0 || status.isError} onClick={() => start.mutate()} className="min-w-56">{running ? 'Paying on testnet…' : j ? 'Hire again' : 'Run agent hires agent'}</Btn>
         {left !== undefined && <span className="text-sm text-muted">{left} of {status.data!.limit.perDay} runs left today</span>}
       </div>
       {status.isError && <div className="mt-3"><ErrorBox>The live agent service is not reachable right now ({plain(status.error)}). It may be waking up; try again in a minute.</ErrorBox></div>}

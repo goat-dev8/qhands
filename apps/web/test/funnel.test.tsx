@@ -48,6 +48,6 @@ describe('homepage and judges copy', () => {
   });
   it('the prerendered dist/index.html (when built) holds the pain sentence', () => {
     let html = ''; try { html = readFileSync(resolve(process.cwd(), 'dist/index.html'), 'utf8'); } catch { return; }
-    expect(html).toContain('cannot be somewhere physical');
+    expect(html).toContain('can’t go there');
   });
 });

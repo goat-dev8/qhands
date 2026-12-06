@@ -82,3 +82,60 @@ a { text-underline-offset: 3px; }
 /* hero quorum figure */
 .qr-t { font-family: var(--font-mono); }
 .qr-d { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; letter-spacing: -0.03em; }
+
+/* ---------- identity v2: contour and cord ---------- */
+:root { --ease-io: cubic-bezier(.65, 0, .35, 1); --gut: clamp(18px, 3.4vw, 48px); }
+.sr-only-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* headline rise: words slide up inside a mask. CSS only, so it always ends in place even if scripts are slow. */
+.rise { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .04em .14em 0; margin: 0 -.04em -.14em 0; }
+.rise > span { display: inline-block; animation: rise .85s var(--ease-out-expo) both; animation-delay: calc(var(--i, 0) * 50ms + 80ms); }
+@keyframes rise { from { transform: translateY(104%); } to { transform: none; } }
+
+/* scroll reveal: only elements that start below the fold are hidden by script, and a timer always shows them */
+.rv { transition: opacity .6s var(--ease-out-expo), transform .6s var(--ease-out-expo); transition-delay: var(--d, 0ms); }
+.rv[data-s="0"] { opacity: 0; transform: translateY(18px); }
+
+/* path draw: rest state is the finished drawing; "pre" hides it, "on" draws it */
+.fig .dp { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+.fig[data-draw="pre"] .dp { stroke-dashoffset: 1.02; }
+.fig[data-draw="on"] .dp { animation: dp .95s var(--ease-io) both; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes dp { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+.fig .pop { transform-box: fill-box; transform-origin: center; }
+.fig[data-draw="pre"] .pop { opacity: 0; }
+.fig[data-draw="on"] .pop { animation: pop .6s var(--ease-out-expo) both; animation-delay: calc(var(--i, 0) * 110ms + 500ms); }
+@keyframes pop { from { opacity: 0; transform: translateY(-14px) scale(.8); } to { opacity: 1; transform: none; } }
+.fig[data-draw="on"] .dashflow { animation: flow 2.6s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -12; } }
+
+/* contour field behind the hero: drifts slowly (transform only) */
+.contours { animation: drift 70s linear infinite alternate; will-change: transform; }
+@keyframes drift { from { transform: translate3d(-1.5%, 0, 0) scale(1.04); } to { transform: translate3d(1.5%, -1%, 0) scale(1.04); } }
+.shake { animation: shake .5s var(--ease-out-expo); }
+@keyframes shake { 20% { transform: translateX(-5px); } 45% { transform: translateX(4px); } 70% { transform: translateX(-2px); } to { transform: none; } }
+.livedot { animation: livedot 2.4s ease-in-out infinite; }
+@keyframes livedot { 50% { opacity: .35; } }
+
+/* buttons: bottom-up wipe, arrow glides */
+.btn { position: relative; isolation: isolate; overflow: hidden; }
+.btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--wipe, rgba(237, 230, 214, .12)); transform: translateY(101%); transition: transform .45s var(--ease-out-expo); }
+.btn:hover::before, .btn:focus-visible::before { transform: none; }
+.btn .arr { display: inline-block; transition: transform .25s var(--ease-out-expo); }
+.btn:hover .arr { transform: translateX(3px); }
+.lift { transition: transform .3s var(--ease-out-expo), border-color .2s; }
+.lift:hover { transform: translateY(-2px); border-color: var(--color-control); }
+
+/* stepper */
+.stepper .bar { transform-origin: left; transition: transform .7s var(--ease-io); }
+.dotpop { animation: dotpop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes dotpop { from { transform: scale(.6); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise > span, .fig[data-draw="on"] .dp, .fig[data-draw="on"] .pop, .fig[data-draw="on"] .dashflow, .contours, .shake, .livedot, .dotpop { animation: none !important; }
+  .rv, .rv[data-s="0"] { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .fig[data-draw="pre"] .dp { stroke-dashoffset: 0 !important; }
+  .fig[data-draw="pre"] .pop { opacity: 1 !important; }
+  .btn::before, .stepper .bar { transition: none; }
+}
+/* page header */
+.pagehead h1 { font-size: clamp(32px, 5.2vw, 52px); line-height: 1; }
