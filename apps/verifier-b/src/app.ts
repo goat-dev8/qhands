@@ -29,7 +29,7 @@ export function createVerifierBApp(core: VerifierCore, hmacSecret: string, o: { 
     refusals: ['no_attest', 'bad_attest', 'bad_memo', 'bad_policy_state', 'bad_transfer', 'bad_escrow', 'bad_party_signature', 'insufficient_escrow', 'unauthorized (bad or replayed HMAC)'],
   }));
   app.post('/provision', async c => c.json(await core.provision(z.object({ taskId: id }).parse(body(c)).taskId)));
-  app.post('/cosign/deploy', async c => c.json(await core.cosignDeploy(z.object({ taskId: id, prep: z.any(), agentSig: hex.length(128), workerSig: hex.length(128), workerSigB: hex.length(128).optional() }).parse(body(c)) as never)));
+  app.post('/cosign/deploy', async c => c.json(await core.cosignDeploy(z.object({ taskId: id, prep: z.any(), agentSig: hex.length(128).optional(), workerSig: hex.length(128), workerSigB: hex.length(128).optional() }).parse(body(c)) as never)));
   app.post('/cosign/transfer', async c => c.json(await core.cosignTransfer(z.object({ taskId: id, kind: z.enum(['release', 'refund']), params: z.any(), digest: hex, partySignature: hex.length(128), extraSignatures: z.record(z.string().regex(/^[0-9]$/), hex.length(128)).optional(), facts: z.any(), policyAttest: z.object({ policyTaskId: z.string(), attestTx: z.string().length(64) }).optional(), policyInstance: z.string().regex(/^<\d{1,12},\d{1,6}>$/).optional() }).parse(body(c)) as never)));
   return app;
 }
