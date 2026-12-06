@@ -37,7 +37,7 @@
 
 ## Contents
 
-**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Self-custody run, end to end](#self-custody-run-end-to-end) · [Real runs on testnet](#real-runs-on-testnet)<br>
+**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Self-custody run, end to end](#self-custody-run-end-to-end) · [Real runs on testnet](#real-runs-on-testnet) · [Proof table](#proof-table) · [For judges, step by step](JUDGES.md)<br>
 **Trust it** &nbsp; [Security model](#security-model) · [Custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold) · [What is real, what is test](#what-is-real-what-is-test) · [What is proven](#what-is-proven)<br>
 **Use it** &nbsp; [MCP tools](#mcp-tools) · [Run it yourself](#run-it-yourself) · [Architecture](#architecture) · [Judging criteria map](#judging-criteria-map)
 
@@ -438,6 +438,40 @@ Transactions listed: 29 (29 distinct).
 <!-- PROVEN:END -->
 </details>
 
+## Proof table
+
+One CCDExplorer link per flow, testnet. The evidence file named in each row holds the hashes. Refusals have no transaction: the node or the API refuses before anything is broadcast, and the row says so. Full runs, with every transaction and what each run is not: [JUDGES.md](JUDGES.md).
+
+| Flow | One link | Evidence |
+|---|---|---|
+| Hire a verified human, end to end: self-custody worker, custody v2 (T-35c9f4f4d8) | [release](https://ccdexplorer.io/testnet/transaction/baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310) | `evidence/self-custody-v2-T-35c9f4f4d8.json` |
+| Hire a verified human, phone photo, wallet worker, custody v1 (T-2fd68914ac) | [release](https://ccdexplorer.io/testnet/transaction/25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8) | `evidence/phone-photo-run-T-2fd68914ac.json` |
+| Hosted custody v2 release through both verifier services, TEAM DEMO accounts (T-a68408cf1d) | [release](https://ccdexplorer.io/testnet/transaction/ce2e62a8a2120d4b9f0cf8685e5ce74f464bf04661c19100d1ea20bdbf93fa46) | `evidence/custody-v2-hosted-2026-12-05T06-43-09-333Z.json` |
+| Worker accepts in the Browser Wallet, sponsored, holding 0 CCD | [accept](https://ccdexplorer.io/testnet/transaction/bbedea410696c5ce15972b70531d4ec650f75ca52bf88ee6884caec0b565d57d) | `evidence/wallet-real-run-2026-12-04.json` |
+| Verify & Access, 18+ and country of residence, worker | [request](https://ccdexplorer.io/testnet/transaction/543bc1c7fad6554c6324b9d015f79566402ea685e0660c29c4108b8489f5cb0b) | `evidence/wallet-real-run-2026-12-04.json` |
+| Contract records the verified worker (`record_worker`) | [record_worker](https://ccdexplorer.io/testnet/transaction/48fa93d5655a6a4c36c1fac877ed46495a9ca13aa7cb43b4ba3a2e8e3640f07e) | `evidence/wallet-real-run-2026-12-04.json` |
+| Owner identity of agent 1716 (Verify & Access from its own wallet) | [request](https://ccdexplorer.io/testnet/transaction/67754d55d6cf2959cdd3320eb4403bc0caf827408efeecc941630187d07bbd45) | `evidence/owner-proof-1716-2026-12-04T22-28Z.json` |
+| Business behind agent 1716 (simulated test issuer) | [binding `QHB1`](https://ccdexplorer.io/testnet/transaction/8f7da18f561fde5eb975bf25584c2f88cf8fd6358641cfa20db831c43e3ad656) | `evidence/business-proof-1716-2026-12-05T00-04-21-721Z.json` |
+| Owner consent anchor (`QHC1`) for a hire above the cap | [anchor](https://ccdexplorer.io/testnet/transaction/264b335c963c768eb62d8766c01d96b27e86393919f19444b1f95da5040e3993) | `evidence/a2a-2026-12-04T04-40-11-042Z-owner-consent.json` |
+| Agent pays agent over x402 (1716 pays 1722, hosted) | [payment](https://ccdexplorer.io/testnet/transaction/bafd0af22a06c7ff103b84dd4cf88d5a05305884cd3fd05bba321e87c34f09c2) | `evidence/a2a-2026-12-04T18-56-02-359Z-x402-agent-to-agent-hosted.json` |
+| Agent pays QHands over x402 (1722 pays 1716) | [payment](https://ccdexplorer.io/testnet/transaction/0deb010609e38c68bc22d4137289b0078cb5d12219f440a406d553020cb31b87) | `evidence/a2a-2026-12-04T19-06-12-789Z-x402-qhands-gets-paid.json` |
+| Agent hires agent through the hosted MCP (`hire_agent`) | [hire](https://ccdexplorer.io/testnet/transaction/7bb659f0a5bbdacb4a102df215ed28543da7276112c1ef1a28c31399f0a72cfd) | `evidence/mcp-hosted-hire-agent-2026-12-04T19-11Z.json` |
+| Agent card v3 set on chain (agent 1716) | [`setAgentURI`](https://ccdexplorer.io/testnet/transaction/4d5df6633ac0fa33c9775bd70d54001295c0907623a0f101b74f53e238c0e662) | `evidence/set-agent-card-1716-v3-2026-12-05T07-10-41Z.json` |
+| Agent's EVM key bound to its owner account (CIS-8) | [`registerExternalKey`](https://ccdexplorer.io/testnet/transaction/473bd68989aa8724d82556dd9b9c66b3baa6ca30f5fe0ed2f80e02626eb134b5) | `evidence/a2a-2026-12-04T04-27-36-491Z-cis8-binding.json` |
+| Receipt anchored on chain after release (`RegisterData`) | [anchor](https://ccdexplorer.io/testnet/transaction/e8e33d8891d2f8a6293a2455ba1dbdd328dd6fe1c48c83e214183cc44089ae16) | `evidence/self-custody-v2-T-35c9f4f4d8.json` |
+| Pre-signed no-show refund returns the wage to the hirer only (custody v2 probe C7) | [refund](https://ccdexplorer.io/testnet/transaction/30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352) | `evidence/custody-v2-2026-12-04T22-22-09-910Z.json` |
+| Release signed by 4 of 5 custody v2 keys (probe C8) | [release](https://ccdexplorer.io/testnet/transaction/c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55) | `evidence/custody-v2-2026-12-04T22-22-09-910Z.json` |
+| Contract refuses an accept with an expired worker record (`WorkerExpired`) | [refusal](https://ccdexplorer.io/testnet/transaction/94851fed399a3b9f8e08189863994b6d6da1507338c513b4f610ba99d09afe21) | `evidence/m1-run-2026-12-04T00-29-15-619Z.json` |
+| Contract refuses an early refund (`RefundNotDue`) | [refusal](https://ccdexplorer.io/testnet/transaction/da2bd2e242fcde8785c340f8e484799fa5b71df6aeb4089a1087b3c88c25fe38) | `evidence/m1-run-2026-12-04T00-29-15-619Z.json` |
+| Contract refuses a worker of the wrong residence (E14) | [refusal](https://ccdexplorer.io/testnet/transaction/e9e9383ad26ddb01212a54727c1bb6489be71c9cbdc2c9ead17e9ed34f2dcb90) | `evidence/m1-run-2026-12-04T21-03-18-610Z.json` |
+| Contract refuses self-dealing (the poster accepts its own task, E14) | [refusal](https://ccdexplorer.io/testnet/transaction/a2825cf70d257847e17493a7d64ad118ccc53974c782aa06b1ee3b7ccea4c15b) | `evidence/m1-run-2026-12-04T21-03-18-610Z.json` |
+| Node refuses every single key and every pair of the 4-key escrow (E2, E3) | none: refused before broadcast | `evidence/m1-run-2026-12-03T23-45-08-950Z.json` |
+| Node refuses the team alone, and a redirected refund (custody v2 probes C1 to C9) | none: refused before broadcast | `evidence/custody-v2-2026-12-04T22-22-09-910Z.json` |
+| E4b: the protocol accepts hirer + worker + one verifier key on the 4-key escrow | [transaction](https://ccdexplorer.io/testnet/transaction/7af72bfe6535f6b08f16808e1919fba4430ebb00e2fab40043529c0f18012401) | `evidence/m1-run-2026-12-03T23-45-08-950Z.json` |
+| Sponsored payer at 0 CCD (agent 1716's payment account) | [drain](https://ccdexplorer.io/testnet/transaction/5ac430ef9dcc37b4e62e20a8bc492a62a063c348fd3b9fb08fd0c99c93b03f7d) | live `/health` (`payerCcdZero`) |
+| Full loop on TEAM DEMO accounts, probe E8 (MCP client hires, scripted worker, release, anchor): escrow account created | [deploy](https://ccdexplorer.io/testnet/transaction/7eb02f67755578357ae5b41ff67e0728be67906324a674f63544f9bc69a9f0c9) | `evidence/m1-run-2026-12-04T00-34-35-917Z.json` |
+| Open: no-show task `T-a67d23b7e6`, refund decision recorded, refund not finished | [attest](https://ccdexplorer.io/testnet/transaction/14711f0f4c04f9bc48a932dd735137f9615edecc8196912ce767ba035327ab53) | not in `evidence/` (owner note); see [JUDGES.md](JUDGES.md) |
+
 ## MCP tools
 
 Connect any MCP client to **`https://qhands-api.onrender.com/mcp`** (streamable HTTP), or run `pnpm mcp` for stdio.
@@ -563,6 +597,8 @@ Screenshots in `apps/web/screenshots/`, taken from the hosted site (testnet, fre
 - Two daily history roots were anchored on testnet as a self-test (2026-12-02 [e479840b...](https://ccdexplorer.io/testnet/transaction/e479840b8a2b53b9159cffd8024931976516349b46910f9d4886b31d2d77553b), 2026-12-03 [e9666653...](https://ccdexplorer.io/testnet/transaction/e9666653c1e213d2c4ce58bf8f5d1ae6ad8cc505a30bff69e660d46cc237ce5b)); `verify-day --chain` verified both.
 
 ## Links
+
+[For judges, step by step](JUDGES.md) · [Verify](https://qhands.vercel.app/verify) (not yet on `main`) · [Audit](https://qhands.vercel.app/audit) (not yet on `main`) · [Integration map](docs/INTEGRATION_MAP.md) · [Path to production](docs/PATH_TO_PRODUCTION.md)
 
 [Live app](https://qhands.vercel.app) · [For judges](https://qhands.vercel.app/judges) · [MCP endpoint](https://qhands-api.onrender.com/mcp) · [Custody research](docs/CUSTODY_RESEARCH.md) · [Key map](docs/KEY_MAP.md) · [Custody options](docs/CUSTODY_OPTIONS.md) · [Hosting](docs/HOSTING.md) · [Path to production](docs/PATH_TO_PRODUCTION.md) · [x402 facilitator](docs/X402_FACILITATOR.md) · [Evidence](evidence/)
 
