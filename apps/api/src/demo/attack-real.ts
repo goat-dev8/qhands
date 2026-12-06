@@ -150,7 +150,8 @@ export function createRealAttackPortV3(o: { dataDir?: string; recipient: string;
     if (existsSync(file)) return (saved = JSON.parse(readFileSync(file, 'utf8')));
     return (creating ??= (async () => {
       if (o.factory) { // the hosted path: the factory prepares the credential payload; the four keys sign here and never leave this host
-        const taskId = 'T-attack-v3', worker = newEdKey(), workerB = newEdKey(), verifierA = newEdKey(), verifierB = newEdKey();
+        // 'T-attack-v3' reserved credential index of the first v3 attack escrow, whose keys were not persisted; a fresh reservation id gets a fresh index
+        const taskId = 'T-attack-v3b', worker = newEdKey(), workerB = newEdKey(), verifierA = newEdKey(), verifierB = newEdKey();
         const { credNumber } = await o.factory.reserve(taskId);
         const prep = await o.factory.prepare({ taskId, credNumber, publicKeys: { worker: worker.publicKey, workerB: workerB.publicKey, verifierA: verifierA.publicKey, verifierB: verifierB.publicKey } });
         const sign = async (key: EdKey) => (await sdk.getSignature(Buffer.from(prep.digestHex, 'hex') as any, key.signingKey)).toString('hex');

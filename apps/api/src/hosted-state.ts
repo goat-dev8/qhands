@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { StateSync, pgSql, registerSecret, type Sql } from '@qhands/chain';
 
 /** Files of the API that must survive a sleep or redeploy of the free-tier host. */
-export const API_STATE_FILES = ['hands.db', 'history-keys.private.json', 'service-keys.private.json', 'agent-keys.private.json', 'attack-escrow.private.json', 'attack-escrow-v2.private.json', 'sponsor-ledger.json', 'consent-ledger.json', 'mcp-agent-keys.private.json'];
+export const API_STATE_FILES = ['hands.db', 'history-keys.private.json', 'service-keys.private.json', 'agent-keys.private.json', 'attack-escrow.private.json', 'attack-escrow-v2.private.json', 'attack-escrow-v3.private.json', 'sponsor-ledger.json', 'consent-ledger.json', 'mcp-agent-keys.private.json'];
 
 /** One-time seeds for files that already exist elsewhere (the registered agent's keys, the empty attack-test escrow). Written only when the file is absent. */
 const SEEDS: Record<string, string> = { 'agent-keys.private.json': 'QHANDS_AGENT_KEYS_JSON', 'attack-escrow.private.json': 'QHANDS_ATTACK_ESCROW_JSON', 'attack-escrow-v2.private.json': 'QHANDS_ATTACK_ESCROW_V2_JSON' };
