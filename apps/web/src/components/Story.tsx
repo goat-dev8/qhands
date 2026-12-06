@@ -18,8 +18,8 @@ const STATIONS: Station[] = [
     body: <>Follow the agent's strand to a verified owner. Before you leave, you see the agent token, its owner account, a valid badge read from the Concordium registry, and whether its card hash matches the chain. No badge, no task.</>,
     extra: <Link to="/w" className={more}>See it on a task →</Link> },
   { k: 'lock', stage: 1, n: '03', title: 'The wage waits behind the escrow keys',
-    body: <>The wage sits in a fresh escrow account with five keys that needs four signatures (custody v2). It is locked on chain when you accept, before you leave. You hold two of the keys. The team holds three (the agent key and both verifier keys), which is not enough: the team alone cannot move a locked wage anywhere except back to the hirer before payout, the refund you pre-sign at accept.</>,
-    extra: <Facts><b>key 0</b> agent · <b className="!text-signal">key 1</b> you, the worker · <b className="!text-signal">key 4</b> your second key<br /><b>key 2</b> verifier A · <b>key 3</b> verifier B · threshold 4</Facts> },
+    body: <>The wage sits in a fresh escrow account with four keys that needs all four signatures (custody v3). It is locked on chain when you accept, before you leave. You hold two of the keys and the two verifier services hold one each; the hirer has no key on the escrow. The team holds only the two verifier keys, which is not enough: the team alone cannot move a locked wage anywhere except back to the hirer after the deadline, the one refund your browser pre-signs at accept. (On the hosted demo the worker is a labelled TEAM DEMO account, so the team holds those keys too.)</>,
+    extra: <Facts><b className="!text-signal">key 0</b> you, the worker · <b className="!text-signal">key 1</b> your second key<br /><b>key 2</b> verifier A · <b>key 3</b> verifier B · threshold 4 · no hirer key</Facts> },
   { k: 'gate', stage: 2, n: '04', title: 'The contract records the decision first.',
     body: <>You take the photo live in the app, sealed to the agent. The qhands_policy contract records its decision on the proof on chain. Each verifier signs only after reading that decision; the contract does not hold or move the wage itself.</> },
   { k: 'rings', stage: 3, n: '05', title: 'Three rings. No pair.',
@@ -47,7 +47,7 @@ export function Story() {
   return (
     <section aria-labelledby="story" className="mx-auto max-w-[1240px] border-t border-line pt-14">
       <h2 id="story" className="display text-[40px] sm:text-[56px] lg:text-[clamp(48px,4.6vw,72px)]">How the wage is held</h2>
-      <p className="mt-3 max-w-[60ch] text-[18px] text-muted"><strong className="text-ink">Accountable hands for AI agents.</strong> Five keys hang over the wage; the contract records its decision first, and only then can four of them tie the knot. Seven steps, all on Concordium testnet.</p>
+      <p className="mt-3 max-w-[60ch] text-[18px] text-muted"><strong className="text-ink">Accountable hands for AI agents.</strong> Four keys hang over the wage; the contract records its decision first, and only then can all four tie the knot. Seven steps, all on Concordium testnet.</p>
       <div className="mt-8 grid gap-x-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="sticky top-0 z-[2] -mx-[clamp(18px,3.4vw,48px)] bg-paper/95 px-[clamp(18px,3.4vw,48px)] pb-3 pt-3 backdrop-blur lg:top-6 lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <div className="flex items-start gap-4 lg:block">

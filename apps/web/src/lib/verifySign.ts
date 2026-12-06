@@ -4,7 +4,7 @@
  */
 export interface Pending { actionId: string; kind: string; digest: string; params: any; rolesNeeded: string[]; signed: string[] }
 /** policy: the task's contract call target (from the task view); proofSha256: the hash of the photo sealed in this browser (submit_proof only) */
-export interface Ctx { myPub: string; myPubB?: string | null; taskId?: string; agentAccount?: string; escrow: string | null; wageMicro: string; workerAccount: string; policy?: { contract?: string | null; taskId?: string | number | null } | null; proofSha256?: string | null }
+export interface Ctx { myPub: string; myPubB?: string | null; /** custody version of the task (1, 2 or 3) */ custody?: number; taskId?: string; agentAccount?: string; escrow: string | null; wageMicro: string; workerAccount: string; policy?: { contract?: string | null; taskId?: string | number | null } | null; proofSha256?: string | null }
 export interface Verdict { ok: boolean; reason?: string; deep: 'recomputed' | 'fields-only'; note?: string }
 
 const bigintReviver = (_k: string, v: any) => (v && typeof v === 'object' && '$bigint' in v ? BigInt(v.$bigint) : v);
@@ -12,6 +12,15 @@ const bigintReviver = (_k: string, v: any) => (v && typeof v === 'object' && '$b
 export function fieldCheck(p: Pending, c: Ctx): { ok: boolean; reason?: string } {
   if (p.kind === 'escrow_deploy') {
     const k = p.params?.publicKeys;
+    if (c.custody === 3) { // custody v3: no hirer key; my two keys at indexes 0 and 1, the two verifiers at 2 and 3, all four must sign
+      if (!k || k.agent !== undefined) return { ok: false, reason: 'this is a custody v3 task: the escrow must not contain a hirer key' };
+      if (k.worker !== c.myPub) return { ok: false, reason: 'the escrow does not contain your worker key at index 0' };
+      if (!c.myPubB || k.workerB !== c.myPubB) return { ok: false, reason: 'the escrow does not contain your second key at index 1' };
+      if (p.params.digestHex !== p.digest) return { ok: false, reason: 'the digest differs from the escrow parameters' };
+      if (c.escrow && p.params.address !== c.escrow) return { ok: false, reason: 'the escrow address differs from the one announced at accept' };
+      if (new Set([k.worker, k.workerB, k.verifierA, k.verifierB]).size !== 4) return { ok: false, reason: 'the escrow keys are not 4 distinct keys' };
+      return { ok: true };
+    }
     if (!k || k.worker !== c.myPub) return { ok: false, reason: 'the escrow does not contain your worker key at index 1' };
     if (p.params.digestHex !== p.digest) return { ok: false, reason: 'the digest differs from the escrow parameters' };
     if (c.escrow && p.params.address !== c.escrow) return { ok: false, reason: 'the escrow address differs from the one announced at accept' };
@@ -41,7 +50,7 @@ export function fieldCheck(p: Pending, c: Ctx): { ok: boolean; reason?: string }
     if (String(t.micro) !== c.wageMicro) return { ok: false, reason: `the refund amount is ${t.micro}, the wage is ${c.wageMicro}` };
     if (String(t.nonce) !== '1') return { ok: false, reason: 'the pre-signed refund is not the escrow\'s first transaction (nonce 1)' };
     if (t.numSignatures !== 4) return { ok: false, reason: 'the pre-signed refund does not use the 4-signature set' };
-    if (!c.taskId || t.memo !== `QHR2:${c.taskId}`) return { ok: false, reason: 'the pre-signed refund does not carry this task\'s refund memo' };
+    if (!c.taskId || t.memo !== `${c.custody === 3 ? 'QHR3' : 'QHR2'}:${c.taskId}`) return { ok: false, reason: 'the pre-signed refund does not carry this task\'s refund memo' };
     return { ok: true };
   }
   if (p.kind === 'policy_accept' || p.kind === 'policy_submit_proof') return policyFieldCheck(p, c);
@@ -104,8 +113,8 @@ async function recompute(p: Pending): Promise<string> {
     const parsed = JSON.parse(p.params.payloadJson, bigintReviver);
     const payload = { ...parsed, expiry: sdk.TransactionExpiry.fromEpochSeconds(BigInt(p.params.expirySec)) };
     const cpk = payload.unsignedCdi?.credentialPublicKeys;
-    const k = p.params.publicKeys; const v2 = !!k.workerB; const order = v2 ? [k.agent, k.worker, k.verifierA, k.verifierB, k.workerB] : [k.agent, k.worker, k.verifierA, k.verifierB];
-    if (!cpk || cpk.threshold !== (v2 ? 4 : 3) || Object.keys(cpk.keys).length !== order.length) throw Object.assign(new Error(v2 ? 'the credential is not 5 keys with threshold 4' : 'the credential is not 4 keys with threshold 3'), { mismatch: true });
+    const k = p.params.publicKeys; const v3 = !k.agent && !!k.workerB; const v2 = !!k.workerB && !v3; const order = v3 ? [k.worker, k.workerB, k.verifierA, k.verifierB] : v2 ? [k.agent, k.worker, k.verifierA, k.verifierB, k.workerB] : [k.agent, k.worker, k.verifierA, k.verifierB];
+    if (!cpk || cpk.threshold !== (v2 || v3 ? 4 : 3) || Object.keys(cpk.keys).length !== order.length) throw Object.assign(new Error(v3 ? 'the credential is not 4 keys with threshold 4' : v2 ? 'the credential is not 5 keys with threshold 4' : 'the credential is not 4 keys with threshold 3'), { mismatch: true });
     order.forEach((key, i) => { if (cpk.keys[i]?.verifyKey !== key) throw Object.assign(new Error(`key ${i} in the payload differs from the announced key`), { mismatch: true }); });
     if (sdk.getAccountAddress(payload.unsignedCdi.credId).address !== p.params.address) throw Object.assign(new Error('the announced address does not match the credential'), { mismatch: true });
     return bytesHex(sdk.getCredentialDeploymentSignDigest(payload));

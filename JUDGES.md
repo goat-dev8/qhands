@@ -251,8 +251,9 @@ Source: owner's handoff note. This hash is not in `evidence/`, and this file doe
 | Worker identity | **Team's own test identity**, not an outside person. No outside user has verified | R2, R4 |
 | Business identity (legal name `QHands`, `DK`) | **Simulated**: Test IDP (Business), a test issuer. Not a company register check | R6 |
 | Worker accounts in the hosted demo | **Simulated**: TEAM DEMO accounts, keys held by the team | R3, `/try` |
-| Escrow custody v2 (5 keys, threshold 4) | **Real** account on testnet. The team holds 3 of 5 keys | R1, R3, R11 |
-| Who can move a wage | **E4b** (open). On the v1 escrow the protocol accepted hirer + worker + one verifier (probed, R12). On custody v2 the same collusion meets the threshold of 4 by the same rule (not probed). The verifier service enforces the contract order. Not closed until Protocol-Level Locks | Section 5, E4b |
+| Escrow custody v3 (4 keys, threshold 4, no hirer key; every new task) | **Real** account on testnet: worker, worker B, verifier A, verifier B. Read from the chain: one credential, threshold 4, key indexes 0 to 3 | Section 5, E4b |
+| Escrow custody v2 (5 keys, threshold 4; older tasks) | **Real** account on testnet. The team holds 3 of 5 keys | R1, R3, R11 |
+| Who can move a wage | **Custody v3 (new tasks):** all four keys must sign: both worker keys, verifier A and verifier B. There is no hirer key, so E4b (hirer + worker + one verifier) cannot be assembled. Every 1-, 2- and 3-key subset was refused by the node (probe matrix, `evidence/custody-v3-2026-12-06T00-13-10-767Z.json`). What remains: the worker and both verifier services colluding. **Custody v1 and v2 (older tasks):** E4b is open (probed on v1, R12) | Section 5, E4b |
 | Contract decision | **Real** on chain. The order "verifier signs after reading the decision" is enforced by our verifier service, not by the protocol | R13, R14 |
 | Photo check | **Real code path** (OCR of the nonce word, perceptual hash, provenance). The photo's place is **not** proven: the browser strips camera EXIF | R2, R3 |
 | Photo taker | The project owner's phone (R1, R2) | R1 |
@@ -269,9 +270,9 @@ Source: owner's handoff note. This hash is not in `evidence/`, and this file doe
 
 ## 5. Our weaknesses, stated plainly
 
-1. **E4b is not closed.** On the 4-key, threshold-3 escrow (custody v1, the 3 December probes), the team held 3 of 4 keys, so the team could move a wage. On custody v2 (5 keys, threshold 4), the team holds 3 and cannot move a wage alone. A hirer key, both worker keys and one verifier key make four, which meets the threshold. By the same rule the E4b probe shows, the protocol should accept that set. We have not probed that exact set on custody v2 (`docs/E4b.md`). Our verifier services refuse to sign before the contract records its decision. That is policy, not protocol. Protocol-Level Locks are the end state.
+1. **E4b is closed only for custody v3 tasks.** Custody v3 escrows have no hirer key and need all four signatures (worker, worker B, verifier A, verifier B). Live on testnet 6 December 2026: release [`6e2c934d`](https://ccdexplorer.io/testnet/transaction/6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b) through verifier A (Render) and verifier B (Vercel), and a pre-signed no-show refund [`14ba08e9`](https://ccdexplorer.io/testnet/transaction/14ba08e9e247be34b4a117d77e2aee0c0a4ed165b0099a76c924bc9b1d2e1808) completed with no hirer key. What custody v3 does not close: the worker and both verifier services colluding; on the hosted demo the worker is a labelled TEAM DEMO account, so the team holds all four keys there. For older tasks: on the 4-key, threshold-3 escrow (custody v1, the 3 December probes), the team held 3 of 4 keys, so the team could move a wage. On custody v2 (5 keys, threshold 4), the team holds 3 and cannot move a wage alone. A hirer key, both worker keys and one verifier key make four, which meets the threshold. By the same rule the E4b probe shows, the protocol should accept that set. We have not probed that exact set on custody v2 (`docs/E4b.md`). Our verifier services refuse to sign before the contract records its decision. That is policy, not protocol. Protocol-Level Locks are the end state.
 2. **Team-held keys in the hosted demo.** The hosted TEAM DEMO workers, the hosted agents 1716 and 1722, and the verifier keys are held by the team. The self-custody run (R1) is the one run where the worker's own browser made both worker keys.
-3. **Custody v3 is being built.** Custody v3: see `docs/E4b.md`.
+3. **Custody v3 no-show refund by the sweeper alone is pending.** Task `T-a3509b4611` is funded on a v3 escrow; the refund is due on 7 December 2026 at 00:34 UTC and is completed by the hosted sweeper with the worker's pre-signatures. Until it lands it is not evidence. Older v2 tasks still need the hirer's key for a refund.
 4. **Zero outside users.** Every run is by the team, on team accounts or team-controlled accounts.
 5. **Test IDP (Business) is a simulated issuer.** Concordium's team advised this route for testnet on 3 December 2026. On mainnet the same flow uses Global FinReg. The legal name in R6 is test data.
 6. **Stuck no-show task.** `T-a67d23b7e6` (R17) has not been finished. One EUDemo test token remains in its escrow. It is replaced by a v3 no-show task.
@@ -282,7 +283,7 @@ Source: owner's handoff note. This hash is not in `evidence/`, and this file doe
 11. **Hosting.** Free tier. Services sleep; the first request can take about a minute. The free Postgres expires on 3 January 2027 and the hosted state is lost after that.
 12. **Live build.** `/health` reports build commit `35f0cb6`, checked on 6 December 2026. The `main` branch is at `4502933`, two commits ahead (`e85dc5c`, `4502933`).
 13. **Cost.** One testnet hire costs about 76.6 CCD in fees, paid by the sponsor. Mainnet fees are not measured.
-14. **Verifier description mismatch.** The live `/health` reports verifier A and verifier B as two separate services, each with its own host and secret. `docs/HOSTING.md` describes one verifier service holding both keys. We are reconciling the two descriptions. The custody and key behaviour in this file does not depend on which is right.
+14. **One operator runs both verifiers.** Verifier A (Render) and verifier B (Vercel) are separate services with separate keys and secrets, described in `docs/HOSTING.md`, but the team operates both. An independent operator for verifier B is not in place.
 15. **`/verify` and `/audit` are linked here but are not in the source on `main`** (section 8).
 
 ---
@@ -290,7 +291,7 @@ Source: owner's handoff note. This hash is not in `evidence/`, and this file doe
 ## 6. Not built yet
 
 - **Protocol-Level Locks.** Simple PLL is Concordium's announced target for mainnet, 27 January 2027. Enhanced PLL, which lets the contract authorise a release, has no written date. Testnet protocol version 11 is announced for mid-December; we do not claim PLL support until a lock transaction is live on testnet.
-- **Custody v3.** In progress. See `docs/E4b.md`.
+- **Custody v3 self-custody run.** Custody v3 runs live with TEAM DEMO workers; a run where an outside worker's own browser makes both worker keys on a v3 escrow has not been done.
 - **Mainnet.** No contract, registry entry or escrow on mainnet.
 - **Global FinReg** business identity on mainnet. Not started.
 - **Production key hosting.** Keys are in the browser (workers) or on team hosts (agents, verifiers). Production options are the Concordium wallet SDK or Dfns. Not used.

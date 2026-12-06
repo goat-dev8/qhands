@@ -37,13 +37,13 @@ export class FakeChain implements ChainPort {
   async prepareEscrow(o: Parameters<ChainPort['prepareEscrow']>[0]) {
     const address = await this.escrowAddressFor(o.credNumber);
     const expirySec = Math.floor(Date.now() / 1000) + 1800;
-    const digestHex = createHash('sha256').update([o.agentPublicKey, o.workerPublicKey, o.verifierA.publicKey, o.verifierB.publicKey, o.workerPublicKeyB ?? '', o.credNumber, expirySec].join('|')).digest('hex');
-    return { identity: 1, credNumber: o.credNumber, address, credId: 'fake', publicKeys: { agent: o.agentPublicKey, worker: o.workerPublicKey, verifierA: o.verifierA.publicKey, verifierB: o.verifierB.publicKey, ...(o.workerPublicKeyB ? { workerB: o.workerPublicKeyB } : {}) }, digestHex, payloadJson: 'fake', expirySec };
+    const digestHex = createHash('sha256').update([o.agentPublicKey ?? '', o.workerPublicKey, o.verifierA.publicKey, o.verifierB.publicKey, o.workerPublicKeyB ?? '', o.credNumber, expirySec].join('|')).digest('hex');
+    return { identity: 1, credNumber: o.credNumber, address, credId: 'fake', publicKeys: { ...(o.agentPublicKey ? { agent: o.agentPublicKey } : {}), worker: o.workerPublicKey, verifierA: o.verifierA.publicKey, verifierB: o.verifierB.publicKey, ...(o.workerPublicKeyB ? { workerB: o.workerPublicKeyB } : {}) }, digestHex, payloadJson: 'fake', expirySec };
   }
   async submitEscrow(prep: any, sigs: Record<string, string>) {
-    const v2 = !!prep.publicKeys.workerB;
-    for (const r of ['agent', 'worker', 'verifierA', 'verifierB', ...(v2 ? ['workerB'] : [])]) if (!verifyKeySig(prep.digestHex, sigs[r], prep.publicKeys[r])) throw new ChainError(new Error('Verification failed'), 'node_rejected');
-    this.accounts.set(prep.address, { threshold: v2 ? 4 : 3, keys: { 0: prep.publicKeys.agent, 1: prep.publicKeys.worker, 2: prep.publicKeys.verifierA, 3: prep.publicKeys.verifierB, ...(v2 ? { 4: prep.publicKeys.workerB } : {}) } });
+    const v3 = !prep.publicKeys.agent, v2 = !!prep.publicKeys.workerB && !v3;
+    for (const r of [...(v3 ? [] : ['agent']), 'worker', 'verifierA', 'verifierB', ...(v2 || v3 ? ['workerB'] : [])]) if (!verifyKeySig(prep.digestHex, sigs[r], prep.publicKeys[r])) throw new ChainError(new Error('Verification failed'), 'node_rejected');
+    this.accounts.set(prep.address, v3 ? { threshold: 4, keys: { 0: prep.publicKeys.worker, 1: prep.publicKeys.workerB, 2: prep.publicKeys.verifierA, 3: prep.publicKeys.verifierB } } : { threshold: v2 ? 4 : 3, keys: { 0: prep.publicKeys.agent, 1: prep.publicKeys.worker, 2: prep.publicKeys.verifierA, 3: prep.publicKeys.verifierB, ...(v2 ? { 4: prep.publicKeys.workerB } : {}) } });
     this.escrowNonce.set(prep.address, 1);
     const hash = this.hash('deploy');
     this.txs.push({ hash, kind: 'deploy', transfers: [], keyIndexes: [] });

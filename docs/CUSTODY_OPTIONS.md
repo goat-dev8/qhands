@@ -1,5 +1,7 @@
 # Custody options: can the team be unable to move a locked wage while a no-show refund still works?
 
+> **Update, 6 Dec 2026.** The option labelled "v3" below (an escrow without a hirer key) is now built and live for every new task as **custody v3**: keys {worker, worker B, verifier A, verifier B}, threshold 4 of 4, the worker pre-signs the no-show refund with both worker keys at accept and the hosted sweeper completes it. See `CUSTODY_RESEARCH.md` and `E4b.md`. E4b is closed for v3 tasks only.
+
 Status: decided. The owner approved option v2 (5 keys, threshold 4, worker-pre-signed refund) for new tasks; it is live. Research, sources and testnet proof: `CUSTODY_RESEARCH.md`. The analysis below is kept as written before the decision.
 
 ## Before custody v2 (testnet)

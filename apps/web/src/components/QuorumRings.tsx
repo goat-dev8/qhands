@@ -20,17 +20,17 @@ const arcD = (i: number, a0: number, a1: number) => {
 const below = (i: 1 | 2 | 3) => { const [tx, ty] = C[i - 1]; const x = XS[i]; return `M${x} ${GATE + 8} C${x} ${GATE + 70}, ${tx + (i - 2) * 14} ${ty - R - 70}, ${tx + (i - 2) * 8} ${ty - R + 6}`; };
 
 /** v2: custody v2 escrow (5 keys, threshold 4): the worker holds keys 1 and 4, so the worker strand stands for two keys. Default true (new tasks). */
-export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel, v2 = true }: { stage: RingsStage; anchorLabel?: string; wageLabel?: string; decidedLabel?: string; v2?: boolean }) {
+export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel, v2 = true, v3 = false }: { stage: RingsStage; anchorLabel?: string; wageLabel?: string; decidedLabel?: string; v2?: boolean; /** custody v3 (no hirer key; worker keys 0 + 1, verifiers 2 and 3). Takes precedence over v2. */ v3?: boolean }) {
   const reduce = useReducedMotion();
   const t = (delay = 0, duration = 0.7) => (reduce ? { duration: 0 } : { duration, delay, ease: [0.16, 1, 0.3, 1] as const });
   const draw = (on: boolean, delay = 0, duration = 0.7) => ({ initial: false as const, animate: { pathLength: on ? 1 : 0, opacity: on ? 1 : 0 }, transition: t(on ? delay : 0, duration) });
   const fade = (on: boolean, delay = 0) => ({ initial: false as const, animate: { opacity: on ? 1 : 0 }, transition: t(on ? delay : 0, 0.5) });
   const sw = (i: number) => (i === 1 ? 5 : 3.5);
   const col = ['var(--color-dim)', 'var(--color-signal)', 'var(--color-ink)', 'var(--color-ink)'];
-  const names = [['agent', 'key 0'], ['worker', v2 ? 'keys 1 + 4' : 'key 1'], ['verifier A', 'key 2'], ['verifier B', 'key 3']];
+  const names = v3 ? [['hirer', 'no key here'], ['worker', 'keys 0 + 1'], ['verifier A', 'key 2'], ['verifier B', 'key 3']] : [['agent', 'key 0'], ['worker', v2 ? 'keys 1 + 4' : 'key 1'], ['verifier A', 'key 2'], ['verifier B', 'key 3']];
   return (
     <svg viewBox="0 0 440 600" className="block h-auto w-full overflow-visible" role="img"
-      aria-label={`Quorum rings, stage ${stage} of 4: ${['waiting', 'wage locked, the contract has not decided yet', 'the contract decided; the worker passes the gate', v2 ? 'verifier A and B co-signed with both worker keys; the wage is released; the team keys alone are refused' : 'verifier A and B co-signed with the worker; the wage is released; the agent key alone or in any pair is refused', 'the receipt hash is anchored on chain'][stage]}`}>
+      aria-label={`Quorum rings, stage ${stage} of 4: ${['waiting', 'wage locked, the contract has not decided yet', 'the contract decided; the worker passes the gate', v3 ? 'verifier A and B co-signed with both worker keys; the wage is released; the hirer has no key on this escrow' : v2 ? 'verifier A and B co-signed with both worker keys; the wage is released; the team keys alone are refused' : 'verifier A and B co-signed with the worker; the wage is released; the agent key alone or in any pair is refused', 'the receipt hash is anchored on chain'][stage]}`}>
       <defs><style>{'.rt{font-family:var(--font-mono);font-size:13px;paint-order:stroke;stroke:var(--color-paper);stroke-width:6px;stroke-linejoin:round}'}</style></defs>
       {names.map(([n, k], i) => <g key={n}><text x={XS[i]} y={18} textAnchor="middle" className="rt" fill={i === 1 ? 'var(--color-signal)' : i === 0 ? 'var(--color-muted)' : 'var(--color-ink)'}>{n}</text><text x={XS[i]} y={36} textAnchor="middle" className="rt" fill="var(--color-dim)">{k}</text></g>)}
       {/* strands above the gate: they always hang there, brighter once the wage is locked */}
@@ -44,8 +44,8 @@ export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel, v2 = tru
       <motion.path d={`M${XS[0]} ${GATE + 34} L${XS[0]} ${CY - 22}`} stroke="var(--color-dim)" strokeWidth={2} strokeDasharray="4 7" fill="none" {...draw(stage >= 3, 0.1, 0.5)} />
       <motion.g {...fade(stage >= 3, 0.5)}>
         <circle cx={XS[0]} cy={CY} r={14} fill="none" stroke="var(--color-bad)" strokeWidth={2.5} /><path d={`M${XS[0] - 10} ${CY + 10} L${XS[0] + 10} ${CY - 10}`} stroke="var(--color-bad)" strokeWidth={2.5} />
-        <text x={20} y={CY + 42} className="rt" fill="var(--color-bad-text)">agent alone,</text>
-        <text x={20} y={CY + 60} className="rt" fill="var(--color-bad-text)">or in any pair:</text>
+        <text x={20} y={CY + 42} className="rt" fill="var(--color-bad-text)">{v3 ? 'the hirer has' : 'agent alone,'}</text>
+        <text x={20} y={CY + 60} className="rt" fill="var(--color-bad-text)">{v3 ? 'no key here' : 'or in any pair:'}</text>
         <text x={20} y={CY + 78} className="rt" fill="var(--color-bad-text)">refused</text>
       </motion.g>
       {/* worker passes first, then both verifiers */}
@@ -62,7 +62,7 @@ export function RingsArt({ stage, anchorLabel, wageLabel, decidedLabel, v2 = tru
         <motion.g {...fade(true, 0.9)}>
           <text x={CX + R + 26} y={CY + 62} fill="var(--color-ink)" style={{ font: '800 30px var(--font-display)', letterSpacing: '-0.02em' }}>{wageLabel ?? '1.0'}</text>
           <text x={CX + R + 26} y={CY + 84} className="rt" fill="var(--color-muted)">EUDemo released</text>
-          <text x={CX + R + 26} y={CY + 102} className="rt" fill="var(--color-muted)">{v2 ? 'keys 1 + 2 + 3 + 4' : 'keys 1 + 2 + 3'}</text>
+          <text x={CX + R + 26} y={CY + 102} className="rt" fill="var(--color-muted)">{v3 ? 'keys 0 + 1 + 2 + 3' : v2 ? 'keys 1 + 2 + 3 + 4' : 'keys 1 + 2 + 3'}</text>
         </motion.g>
       ) : stage >= 1 ? (
         <g data-testid="rings-not-released">

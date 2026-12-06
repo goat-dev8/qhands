@@ -4,7 +4,8 @@ QHands runs on Concordium **testnet** with the EUDemo test token. Nothing here i
 
 Dates for Concordium features are **Concordium's announced targets**, not QHands promises. Where a date comes from our own tracking rather than a Concordium publication, the line says so. A line is marked "to confirm" where the mechanism is not yet documented.
 
-**The money rule today.** The contract records its decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. Until Protocol-Level Locks ship, a hirer, a worker and one verifier colluding could move the wage without the contract (E4b, disclosed in [docs/E4b.md](E4b.md) and [JUDGES.md](../JUDGES.md)).
+The money rule today and tomorrow: **The contract records the decision on chain. Each verifier signs only after reading that decision. No single key, no pair, and not the team alone can move the wage. For custody v3 tasks (every new task) there is no hirer key on the escrow, so a hirer, worker and one verifier colluding (E4b) cannot be assembled; what remains is the worker and both verifier services colluding, and Protocol-Level Locks are the end state. For custody v1 and v2 tasks E4b is still open (disclosed).**
+
 
 ---
 

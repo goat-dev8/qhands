@@ -48,6 +48,7 @@ export default function Try() {
   const pf = useProofFields(j?.taskId, running);
   const signers: number[] | undefined = pf.proof?.chain?.releaseSignerSet?.senderKeyIndexes ?? pf.proof?.signerSets?.release;
   // escrow shape: custody v2 runs release with keys 1,2,3,4 of 5; runs from before v2 used keys 1,2,3 of 4. A new run (no signers yet) is v2.
+  const v3 = !signers || signers.includes(0); // custody v3 signs with keys 0,1,2,3 (4 keys, no hirer key); a new run with no signers yet is v3
   const keyTotal = !signers || signers.includes(4) ? 5 : 4;
   const stepsDone = j ? j.steps.filter(s => s.status === 'done').length : 0;
   const secs = j ? (j.state === 'running' ? elapsed : j.elapsedMs ?? 0) / 1000 : 0;
@@ -67,12 +68,12 @@ export default function Try() {
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <Card className="!p-5 sm:!p-6 lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2 className="headline text-[30px] sm:text-[36px]">{stage === 4 ? 'The rings hold.' : stage >= 2 ? 'The contract decided.' : stage === 1 ? 'Wage locked. Gate closed.' : (keyTotal === 5 ? 'Five keys, one wage.' : 'Four keys, one wage.')}</h2>
-              <p className="mt-2 max-w-[48ch] text-[15.5px] text-muted">{stage === 4 ? `${keyTotal === 5 ? 'Four keys (both worker keys and both verifiers)' : 'Three keys'} tied the wage after the decision; the agent key alone or in any pair is refused; the hash is anchored on chain.` : `The contract records its decision on chain first. Only then can ${keyTotal === 5 ? 'both worker keys' : 'the worker'} and both verifiers tie the knot that moves the wage.`}</p></div>
+            <div><h2 className="headline text-[30px] sm:text-[36px]">{stage === 4 ? 'The rings hold.' : stage >= 2 ? 'The contract decided.' : stage === 1 ? 'Wage locked. Gate closed.' : (keyTotal === 5 && !v3 ? 'Five keys, one wage.' : 'Four keys, one wage.')}</h2>
+              <p className="mt-2 max-w-[48ch] text-[15.5px] text-muted">{stage === 4 ? `${v3 ? 'Four keys (both worker keys and both verifiers; the hirer has no key on this escrow)' : keyTotal === 5 ? 'Four keys (both worker keys and both verifiers)' : 'Three keys'} tied the wage after the decision; ${v3 ? 'no key, no pair and no three keys can move it' : 'the agent key alone or in any pair is refused'}; the hash is anchored on chain.` : `The contract records its decision on chain first. Only then can ${v3 || keyTotal === 5 ? 'both worker keys' : 'the worker'} and both verifiers tie the knot that moves the wage.`}</p></div>
             {pf.fields && <Tag kind="neutral">checked in your browser</Tag>}
           </div>
           <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
-            <div className="mx-auto w-full max-w-[440px]"><RingsArt v2={keyTotal === 5} stage={stage} wageLabel={pf.fields?.wage?.split(' ')[0]} anchorLabel={pf.fields?.anchor ?? undefined} decidedLabel={pf.fields?.decided ?? undefined} /></div>
+            <div className="mx-auto w-full max-w-[440px]"><RingsArt v3={v3} v2={keyTotal === 5 && !v3} stage={stage} wageLabel={pf.fields?.wage?.split(' ')[0]} anchorLabel={pf.fields?.anchor ?? undefined} decidedLabel={pf.fields?.decided ?? undefined} /></div>
             <RingsFacts f={pf.fields ?? { task: j?.taskId, agent: status.data ? `#${status.data.team.agentToken}` : undefined, worker: status.data ? short(status.data.team.workerAccount, 8, 6) : undefined, wage: '1.0 EUDemo' }} />
           </div>
         </Card>

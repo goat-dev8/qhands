@@ -30,7 +30,7 @@ function Cell({ text }: { text: string }) {
 }
 
 const REAL = [
-  'Concordium testnet transactions: escrow account creation (custody v2 for new tasks: 5 keys, threshold 4, the team holds 3; tasks from before v2: 4 keys, threshold 3), EUDemo funding and release, daily history-root anchors (QH1R). Hashes link to the explorer.',
+  'Concordium testnet transactions: escrow account creation (custody v3 for new tasks: 4 keys, threshold 4, no hirer key, the team holds the two verifier keys; custody v2: 5 keys, threshold 4; v1: 4 keys, threshold 3), EUDemo funding and release, daily history-root anchors (QH1R). Hashes link to the explorer.',
   'A real Concordium Browser Wallet run on production: Verify & Access V1 request, audit anchor, record_worker and a wallet-signed sponsored accept (the first card on this page, every hash links to the explorer).',
   'The qhands_policy contract on testnet: new tasks run on <13232,0> with one policy instance per task; older tasks stay on <13225,0>. Deploy transactions are in the README.',
   'The CIS-8004 registry read for the agent badge (token, owner, card hash, age), read live.',
@@ -54,7 +54,7 @@ export default function Judges() {
   const e = q.data; const table = e?.readmeProven ? parseProvenTable(e.readmeProven) : null;
   const steps: [string, string, React.ReactNode][] = [
     ['Run the full loop without a wallet', '/try', <>Ten steps with a transaction link each, on labelled TEAM DEMO accounts. </>],
-    ['Try to break the escrow', '/attack', <>Run all now: 28 network checks (every single key and pair, and the team-alone and redirected-refund attempts) are refused by the node; 6 local checks run API code. No funds move.</>],
+    ['Try to break the escrow', '/attack', <>Run all now: 45 network checks (every 1-, 2- and 3-key subset of the custody v3 escrow, the missing hirer key, the team-alone and redirected-refund attempts, plus every key and pair of the v1 and v2 escrows) are refused by the node; 6 local checks run API code. No funds move.</>],
     ['Open the evidence run', '', e ? <>Newest run of {(e.startedAt ?? '').slice(0, 10)}: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions, every hash links to the explorer.</> : <>Reading the evidence…</>],
     ['Check a real proof in your browser', '/try', <>Run /try, then open its proof page (or any finished task): both signatures, the hash and the on-chain anchor are rechecked in the tab.</>],
     ['Read the roadmap', '/roadmap', <>Protocol-Level Locks and the post-quantum second witness, both clearly marked as not live.</>],

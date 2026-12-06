@@ -56,7 +56,11 @@ export default function Attack() {
       <div className="mt-5 flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="flex flex-col gap-5">
           <Card className="!p-5 sm:!p-6">
-            <div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="headline text-[28px] sm:text-[32px]">Who can move the wage?</h2><Tag kind="pass">custody v2 · new tasks · 5 keys, threshold 4</Tag></div>
+            <div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="headline text-[28px] sm:text-[32px]">Who can move the wage?</h2><Tag kind="pass">custody v3 · new tasks · 4 keys, threshold 4, no hirer key</Tag></div>
+            {q.isLoading ? <Sk className="h-72 w-full" /> : q.data ? <KeyGrid version={3} cases={q.data.cases} states={states} run={id => void run(id)} /> : null}
+          </Card>
+          <Card className="!p-5 sm:!p-6">
+            <div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="headline text-[24px] sm:text-[28px]">The custody v2 escrow</h2><Tag kind="neutral">custody v2 · tasks before v3 · 5 keys, threshold 4</Tag></div>
             {q.isLoading ? <Sk className="h-72 w-full" /> : q.data ? <KeyGrid version={2} cases={q.data.cases} states={states} run={id => void run(id)} /> : null}
           </Card>
           <Card className="!p-5 sm:!p-6">
@@ -66,7 +70,7 @@ export default function Attack() {
         </div>
         <Card className="order-first flex flex-col gap-4 !p-5 sm:!p-6 lg:order-none">
           <h2 className="headline text-[28px] sm:text-[32px]">No key alone. No pair.</h2>
-          <p className="text-[15.5px] text-muted">The first grid is the escrow every new task gets (five keys, needs four); the second is the older shape (four keys, needs three) that earlier tasks keep. {ENFORCEMENT} {ENFORCEMENT_NOTE} <a className="underline decoration-signal underline-offset-4" href="https://github.com/goat-dev8/qhands/blob/main/docs/E4b.md" target="_blank" rel="noreferrer">E4b, the one 4-key set that needs only one verifier, needs the hirer's own key: read why it is not closed yet, and what would close it →</a></p>
+          <p className="text-[15.5px] text-muted">The first grid is the escrow every new task gets (custody v3: four keys, needs all four, no hirer key); the second is custody v2 (five keys, needs four) and the third the oldest shape (four keys, needs three), which earlier tasks keep. {ENFORCEMENT} {ENFORCEMENT_NOTE} <a className="underline decoration-signal underline-offset-4" href="https://github.com/goat-dev8/qhands/blob/main/docs/E4b.md" target="_blank" rel="noreferrer">E4b (hirer key + both worker keys + one verifier) cannot be assembled on a v3 escrow because the hirer has no key on it; it stays open for tasks created under custody v1 and v2. Read the status and what remains →</a></p>
           <div className="flex flex-wrap items-center gap-3">
             <Btn tone="primary" onClick={runAll} busy={all || q.isLoading} disabled={!q.data}>{q.isLoading ? 'Waking the API (free host, up to a minute)…' : 'Run all now'}</Btn>
             <span className="text-sm text-muted">{live.length} checks, one at a time</span>
@@ -75,7 +79,7 @@ export default function Attack() {
           <p className="text-sm text-muted" data-testid="attack-server-live">{sv && sv.newestAt
             ? <>Stored results kept by the API (anyone's run counts): <strong className="text-ink">{sv.passed} of {sv.run}</strong> behaved as expected, the wage moved {sv.movedFunds} times, {storedLabel(sv)}. Your own run above starts from zero.</>
             : 'No live results stored on the API yet: yours will be the first.'}</p>
-          <p className="text-sm text-muted">First node check on a fresh server creates the one-time attack escrows (custody v2: 5 keys, threshold 4; and the older custody v1 shape: 4 keys, threshold 3; both hold nothing), which can take a minute. Cases are labelled with the escrow they run against.</p>
+          <p className="text-sm text-muted">First node check on a fresh server creates the one-time attack escrows (custody v3: 4 keys, threshold 4, no hirer key; custody v2: 5 keys, threshold 4; and the older custody v1 shape: 4 keys, threshold 3; all hold nothing), which can take a minute. Cases are labelled with the escrow they run against.</p>
         </Card>
       </div>
       <div className="mt-8 space-y-10">

@@ -45,7 +45,7 @@ export default function WorkerTask() {
   const busySign = useRef(false); const seen = useRef(new Set<string>()); const walletHoldUntil = useRef(0);
   useEffect(() => {
     if (!t || !creds || !['accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(t.status) || refusal) return;
-    const key = loadOrCreateWorkerKey(id, localStorage, true); const v2 = t.custody?.version === 2; const keyB = v2 ? loadOrCreateWorkerKeyB(id, localStorage, true) : null;
+    const key = loadOrCreateWorkerKey(id, localStorage, true); const hasB = (t.custody?.version ?? 0) >= 2; const keyB = hasB ? loadOrCreateWorkerKeyB(id, localStorage, true) : null;
     const tick = async () => {
       if (busySign.current) return; busySign.current = true;
       try {
@@ -55,7 +55,7 @@ export default function WorkerTask() {
           // submit_proof: the photo was sealed on a phone, not in this tab: take its hash from what the server recorded at upload (the call must still carry exactly that hash)
           const proofSha = p.kind === 'policy_submit_proof' ? await proofHashFor(sealedHash.current ?? t.proof?.plaintextSha256, () => api(`/tasks/${id}/capture-info`, undefined) as Promise<any>) : (sealedHash.current ?? t.proof?.plaintextSha256 ?? null);
           if (p.kind === 'policy_submit_proof' && !proofSha) { setNote('Waiting for the photo hash from the phone upload…'); continue; }
-          const v = await verifyBeforeSign(p, { myPub: key.pub, myPubB: keyB?.pub ?? null, taskId: id, agentAccount: t.agentAccount, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount, policy: t.policy ?? null, proofSha256: proofSha });
+          const v = await verifyBeforeSign(p, { myPub: key.pub, myPubB: keyB?.pub ?? null, custody: t.custody?.version ?? 1, taskId: id, agentAccount: t.agentAccount, escrow: t.escrowAccount, wageMicro: t.wageMicro, workerAccount: creds.workerAccount, policy: t.policy ?? null, proofSha256: proofSha });
           if (!v.ok) { setRefusal(`I refused to sign "${p.kind}": ${v.reason}`); return; }
           if (v.note) setNote(v.note); else setNote(`Verified before signing (${v.deep === 'recomputed' ? 'digest recomputed in your browser' : 'fields checked'}).`);
           const walletTx = (p as Pending & { walletTx?: string }).walletTx;
@@ -146,7 +146,7 @@ export default function WorkerTask() {
 
       {t.status === 'posted' && (
         <Card>
-          <p className="text-sm text-muted">{t.custody?.version === 2 ? <>Accepting creates a 5-key escrow (4 signatures move it) with two keys made and kept in this browser; only their public halves are sent. You pre-sign the one refund the team may make without you: the whole wage back to the hirer. Then the agent locks the wage.</> : <>Accepting creates a 4-key escrow with your key, then the agent locks the wage in it.</>} You can leave only after the wage is locked.</p>
+          <p className="text-sm text-muted">{t.custody?.version === 3 ? <>Accepting creates a 4-key escrow of your two keys (made and kept in this browser; only their public halves are sent) and the two verifier services; all 4 must sign and the hirer holds no key. You pre-sign, with both of your keys, the one refund that can be made without you: the whole wage back to the hirer. Then the agent locks the wage.</> : t.custody?.version === 2 ? <>Accepting creates a 5-key escrow (4 signatures move it) with two keys made and kept in this browser; only their public halves are sent. You pre-sign the one refund the team may make without you: the whole wage back to the hirer. Then the agent locks the wage.</> : <>Accepting creates a 4-key escrow with your key, then the agent locks the wage in it.</>} You can leave only after the wage is locked.</p>
           {!account ? <p className="mt-3"><Link className={linkBtn('ink')} to="/w/me">Set your payout account first</Link></p>
             : <><p className="mt-2 text-sm">Paid to <a className="hash underline" href={EXPLORER_ACCOUNT(account)} target="_blank" rel="noreferrer">{short(account, 8, 6)} ↗</a></p>
               <Btn tone="primary" className="mt-3 w-full" busy={accept.isPending} onClick={() => accept.mutate()}>Accept this task</Btn></>}
@@ -160,7 +160,7 @@ export default function WorkerTask() {
           {locked && (
             <div className="mb-5 rounded-xl border border-line bg-raise p-4" data-testid="wage-chip">
               <div className="flex flex-wrap items-center gap-3"><Flap acc value={eudemo(t.wageMicro)} className="text-[36px]" label={`${eudemo(t.wageMicro)} EUDemo`} /><span className="num font-semibold">EUDemo</span><Tag kind="pass">wage locked</Tag>{t.txs.fund && <TxLink hash={t.txs.fund.hash} label="funding tx" />}</div>
-              {t.escrowAccount && <p className="mt-1 text-xs text-muted">Escrow <a className="hash underline" href={EXPLORER_ACCOUNT(t.escrowAccount)} target="_blank" rel="noreferrer">{short(t.escrowAccount, 8, 6)} ↗</a>: {t.custody?.version === 2 ? '5 keys, 4 needed; you hold 2' : '4 keys, 3 needed'}.</p>}
+              {t.escrowAccount && <p className="mt-1 text-xs text-muted">Escrow <a className="hash underline" href={EXPLORER_ACCOUNT(t.escrowAccount)} target="_blank" rel="noreferrer">{short(t.escrowAccount, 8, 6)} ↗</a>: {t.custody?.version === 3 ? '4 keys, all 4 needed; you hold 2, the hirer holds none' : t.custody?.version === 2 ? '5 keys, 4 needed; you hold 2' : '4 keys, 3 needed'}.</p>}
               <p className="mt-1 text-xs">Escrow EUDemo balance now: {escrow.data ? <><strong className="num">{escrow.data.eudemo}</strong> <Source /> <span className="text-muted">(includes a 100 EUDemo testnet faucet credit)</span></> : escrow.isLoading ? 'reading…' : 'unavailable'}</p>
             </div>
           )}

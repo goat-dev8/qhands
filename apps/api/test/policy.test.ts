@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newEdKey, signDigestHex, signControl, localKeySigner, verifyAttestTx, attestMemo, approvalDigestHex, presignedRefundMemo } from '@qhands/chain';
+import { newEdKey, signDigestHex, signControl, localKeySigner, verifyAttestTx, attestMemo, approvalDigestHex, presignedRefundMemo, presignedRefundMemoV3 } from '@qhands/chain';
 import { generateHybridKeys, signHire, verifyQSeal, verifyDay, generateHistoryKeys, pqKeyHash, type HybridKeys } from '@qhands/receipt';
 import { Hands, TaskBook, createApp, HandsHttp, ApiError, AgentSide, WorkerSide, DevVerifier } from '../src/index.js';
 import { FakeChain, fakeRegistry, fakeVerifier, ADDR } from './fake-chain.js';
@@ -24,8 +24,9 @@ class PRig {
   book = new TaskBook(':memory:');
   policy = new FakePolicy(this.chain, () => this.now().getTime());
   vf = fakeVerifier(this.chain, { now: () => this.now(), policy: this.policy });
-  hands: Hands; http: HandsHttp; agent: AgentSide; worker: WorkerSide;
+  hands: Hands; http: HandsHttp; agent: AgentSide; worker: WorkerSide; v3: boolean;
   constructor(cfg: Partial<import('../src/service.js').HandsConfig> = {}, o: { agentPq?: boolean } = {}) {
+    this.v3 = !!cfg.custodyV3;
     this.chain.fundingKeys.set(ADDR.agent, this.fundingKey.publicKey); this.chain.listed.add(ADDR.agent);
     this.chain.fundingKeys.set(ADDR.worker, this.workerAcct.publicKey);
     const reg = fakeRegistry({ '7002': 'valid' });
@@ -47,7 +48,7 @@ class PRig {
     const id = await this.toPosted(over);
     await this.worker.accept(id);
     expect((await this.worker.signPending()).sort()).toEqual(['escrow_deploy', 'policy_accept', 'refund_presign']);
-    expect(await this.agent.advance(id)).toEqual(['escrow_deploy']);
+    if (!this.v3) expect(await this.agent.advance(id)).toEqual(['escrow_deploy']); // custody v3: the hirer signs nothing about the escrow
     expect(await this.agent.advance(id)).toEqual(['fund']);
     return id;
   }
@@ -332,5 +333,78 @@ describe('1722 photo check does more than a hash compare', () => {
     expect(bad({ proofMetaJson: JSON.stringify({ nonceWord: 'amber-falcon-0000', capturedAt: '2026-12-05T10:05:00.000Z' }) })).toEqual(['Nonce word']);
     expect(bad({ proofMetaJson: JSON.stringify({ nonceWord: 'amber-falcon-4821', capturedAt: '2026-12-05T08:00:00.000Z' }) })).toEqual(['Freshness']);
     expect(verifyPhotoBinding({ bytes: Buffer.from('xx'), sha256: sha, sessionPhotoSha: sha, task }).filter(x => !x.ok).map(x => x.label.split(':')[0])).toEqual(['Image']);
+  });
+});
+
+describe('custody v3: the hirer holds no escrow key; the sweeper completes the no-show refund alone', () => {
+  const v3 = () => new PRig({ custodyV3: true });
+  it('new tasks state the 4-key, threshold-4 shape without a hirer key; accept needs both worker keys', async () => {
+    const r = v3(); const id = await r.toPosted(); const t = await r.agent.status(id);
+    expect(t.custody).toMatchObject({ version: 3, credentialThreshold: 4, teamKeys: 2, keys: ['worker', 'workerB', 'verifierA', 'verifierB'] });
+    const k = newEdKey();
+    expect(await code(r.http.post(`/tasks/${id}/accept`, { workerAccount: ADDR.worker, workerPublicKey: k.publicKey }))).toBe('second_worker_key_required');
+  });
+  it('the escrow is deployed only after BOTH worker keys signed it and the refund; the agent is never asked to sign the deployment', async () => {
+    const r = v3(); const id = await r.toPosted(); await r.worker.accept(id);
+    expect(await r.agent.advance(id)).toEqual([]); // nothing for the hirer: no escrow signature, no refund signature
+    expect((await r.worker.signPending()).sort()).toEqual(['escrow_deploy', 'policy_accept', 'refund_presign']);
+    const s = await r.chain.readEscrowStructure((await r.agent.status(id)).escrowAccount);
+    expect(s.credentialThreshold).toBe(4); expect(s.keyIndexes).toEqual([0, 1, 2, 3]);
+    expect(Object.values(s.keys)).not.toContain(r.agent.escrowKey.publicKey);
+    const pre = r.book.actionsForTask(id).find(a => a.kind === 'refund_presign')!;
+    expect(pre.sigs.worker).toBeTruthy(); expect(pre.sigs.workerB).toBeTruthy(); expect(JSON.parse(pre.paramsJson).memo).toBe(presignedRefundMemoV3(id));
+    expect(await r.agent.advance(id)).toEqual(['fund']);
+  });
+  it('release: worker + worker B (live) + both verifiers, signer set 0,1,2,3, memo carries the attest tx', async () => {
+    const r = v3(); const id = await r.toSubmitted();
+    expect(await r.release(id)).toEqual(['release']);
+    const t = await r.agent.status(id); expect(t.status).toBe('released');
+    expect((await r.chain.readSignerSet(t.txs.release.hash))!.senderKeyIndexes).toEqual([0, 1, 2, 3]);
+    expect(((await r.chain.readTransfer(t.txs.release.hash)).transfers[0] as any).memo).toBe(attestMemo(t.policy.txs.attest.hash));
+    const rep = await r.http.get(`/replay?agent=7002&date=${new Date().toISOString().slice(0, 10)}`);
+    expect(rep.tasks[0].lines.filter((l: any) => !l.ok), JSON.stringify(rep.tasks[0].lines.filter((l: any) => !l.ok))).toEqual([]);
+  });
+  it('no-show: the sweeper alone attests, signs with the stored pre-signatures and both verifiers, and the wage is back with the hirer (no agent call at all)', async () => {
+    const r = v3(); const id = await r.toFunded({ hours: 1 });
+    r.offsetMs = 3 * 3600_000; expect(await r.hands.sweepTimeouts()).toEqual([]); // inside the 24 h grace: nothing is attested
+    r.offsetMs = 26 * 3600_000; expect(await r.hands.sweepTimeouts()).toEqual([{ taskId: id, rule: 'refund_no_show_v3_executed' }]);
+    const t = await r.agent.status(id);
+    expect(t.status).toBe('refunded'); expect((await r.policy.viewTask('1') as any).value.status).toBe('Refunded');
+    expect(((await r.chain.readTransfer(t.txs.refund.hash)).transfers[0] as any).memo).toBe(presignedRefundMemoV3(id));
+    expect((await r.chain.readSignerSet(t.txs.refund.hash))!.senderKeyIndexes).toEqual([0, 1, 2, 3]);
+    expect(await r.hands.sweepTimeouts()).toEqual([]); // idempotent
+  });
+  it('after a release the pre-signed refund is dead (escrow nonce already used)', async () => {
+    const r = v3(); const id = await r.toSubmitted(); await r.release(id);
+    const pre = r.book.actionsForTask(id).find(a => a.kind === 'refund_presign')!; const params = JSON.parse(pre.paramsJson);
+    const { fixedSigner } = await import('@qhands/chain');
+    const dg = pre.digest; const mk = (idx: number, sig: string) => fixedSigner(idx, sig, dg);
+    const a = await signDigestHex(dg, r.vf.store.getOrCreate(id).a.signingKey), b = await signDigestHex(dg, r.vf.store.getOrCreate(id).b.signingKey);
+    await expect(r.chain.submitTransfer(params, [mk(0, pre.sigs.worker!), mk(1, pre.sigs.workerB!), mk(2, a), mk(3, b)], {})).rejects.toThrow(/Duplicate nonce/);
+  });
+  it('the team alone (verifier A + B, 2 keys) and any 3 keys are below the threshold on the escrow', async () => {
+    const r = v3(); const id = await r.toFunded(); const pre = r.book.actionsForTask(id).find(a => a.kind === 'refund_presign')!; const params = JSON.parse(pre.paramsJson);
+    const { fixedSigner } = await import('@qhands/chain'); const dg = pre.digest;
+    const ks = r.vf.store.getOrCreate(id); const a = await signDigestHex(dg, ks.a.signingKey), b = await signDigestHex(dg, ks.b.signingKey);
+    const all = [fixedSigner(0, pre.sigs.worker!, dg), fixedSigner(1, pre.sigs.workerB!, dg), fixedSigner(2, a, dg), fixedSigner(3, b, dg)];
+    for (const drop of [0, 1, 2, 3]) { const three = all.filter((_, i) => i !== drop); await expect(r.chain.submitTransfer({ ...params, numSignatures: 3 }, three, {})).rejects.toThrow(); }
+    await expect(r.chain.submitTransfer({ ...params, numSignatures: 2 }, [all[2]!, all[3]!], {})).rejects.toThrow();
+  });
+  it('verifiers refuse a v3 refund with a missing second pre-signature, a wrong memo, or no attest; and a release without the second worker key', async () => {
+    const r = v3(); const id = await r.toFunded({ hours: 1 }); r.offsetMs = 26 * 3600_000;
+    const attestTx = (await r.vf.core.attest({ taskId: id, policyTaskId: '1', kind: 'refund', reason: 'no_proof_by_deadline' })).attestTx;
+    const row = r.hands.taskRow(id); const pre = r.book.actionsForTask(id).find(a => a.kind === 'refund_presign')!; const params = JSON.parse(pre.paramsJson);
+    const facts = { reason: 'no_proof_by_deadline' as const, recipient: row.agentAccount, amountMicro: row.wageMicro, deadline: row.deadline, autoReleaseGraceHours: 24, proofCiphertextSha256: null, proofPlaintextSha256: null };
+    const base = { taskId: id, kind: 'refund' as const, params, digest: pre.digest, partySignature: pre.sigs.worker!, facts, policyAttest: { policyTaskId: '1', attestTx } };
+    await expect(r.vf.core.cosignTransfer({ ...base, extraSignatures: {} } as never)).rejects.toMatchObject({ code: 'bad_party_signature' });
+    await expect(r.vf.core.cosignTransfer({ ...base, policyAttest: undefined, extraSignatures: { 1: pre.sigs.workerB! } } as never)).rejects.toMatchObject({ code: 'no_attest' });
+    await expect(r.vf.core.cosignTransfer({ ...base, params: { ...params, memo: presignedRefundMemo(id) }, digest: await r.chain.transferDigest({ ...params, memo: presignedRefundMemo(id) }), extraSignatures: { 1: pre.sigs.workerB! } } as never)).rejects.toMatchObject({ code: expect.stringMatching(/bad_transfer|bad_party_signature/) });
+    await expect(r.vf.core.cosignTransfer({ ...base, extraSignatures: { 1: pre.sigs.workerB! } } as never)).resolves.toHaveProperty('verifierA'); // the exact pre-signed refund is signed
+  });
+  it('v1 and v2 tasks are untouched: a v2 task still needs the hirer for its refund', async () => {
+    const r = new PRig({ custodyV3: false }); const id = await r.toFunded({ hours: 1 });
+    r.offsetMs = 26 * 3600_000; expect(await r.hands.sweepTimeouts()).toEqual([{ taskId: id, rule: 'refund_no_show' }]);
+    expect(await r.agent.advance(id)).toEqual(['refund']);
+    expect((await r.agent.status(id)).custody.version).toBe(2);
   });
 });

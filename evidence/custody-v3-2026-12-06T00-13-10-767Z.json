@@ -1,0 +1,466 @@
+{
+ "network": "concordium-testnet",
+ "kind": "custody-v3",
+ "startedAt": "2026-12-06T00:13:10.767Z",
+ "label": "team test accounts (TEAM DEMO worker payout), probe escrows hold test tokens only",
+ "design": {
+  "keys": [
+   "worker",
+   "workerB",
+   "verifierA",
+   "verifierB"
+  ],
+  "keyIndexes": {
+   "worker": 0,
+   "workerB": 1,
+   "verifierA": 2,
+   "verifierB": 3
+  },
+  "credentialThreshold": 4,
+  "accountThreshold": 1,
+  "hirerKeyOnEscrow": false,
+  "teamHolds": [
+   "verifierA",
+   "verifierB"
+  ]
+ },
+ "probes": [
+  {
+   "id": "C1",
+   "title": "create escrow 1 (4 keys, threshold 4, no hirer key), read it back from the node",
+   "escrow": "4h1maQsr3ciXgYkC5vcXGSNucQx3MJ26Gtucue25ASoQeyuD4f",
+   "credNumber": 176,
+   "deployTx": "5541e0762edc9bdf9aeee334be1a011b94bd4642ea817658ce5612c963c77468",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/5541e0762edc9bdf9aeee334be1a011b94bd4642ea817658ce5612c963c77468",
+   "onChain": {
+    "accountThreshold": 1,
+    "credentialThreshold": 4,
+    "keyIndexes": [
+     0,
+     1,
+     2,
+     3
+    ]
+   },
+   "publicKeys": {
+    "worker": "0afe3743bad236e0c67f3c5209c8a5b2e59aaf95dcc24f8c0371e1f018827e73",
+    "verifierA": "05cc01c8c5b86f331c743a500c79a3b78a9502d3995995c6d5dfd0fb325c131a",
+    "verifierB": "258da35d23362b3287bbb7c1bd228a73a3f79ee0a30daf5494395ba7497344f0",
+    "workerB": "c14fae1a015f9f763c1aa5d3083a9050120b1fe94dcbb264e99c2a0ef6c482a5"
+   },
+   "matchesDesign": true,
+   "custodyVersion": 3,
+   "hirerKeyOnAccount": false,
+   "pass": true
+  },
+  {
+   "id": "C2",
+   "title": "fund escrow 1 with the wage (EUDemo)",
+   "fundTx": "6e1683516157d3f1588d1128741402b0df3c1be738e9369114d7ec335c22c43e",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/6e1683516157d3f1588d1128741402b0df3c1be738e9369114d7ec335c22c43e",
+   "ok": true,
+   "wageMicro": "100000",
+   "pass": true
+  },
+  {
+   "id": "C3",
+   "title": "every 1-, 2- and 3-key subset of the 4 escrow keys tries to pay a team account",
+   "subsets": 14,
+   "bySize": {
+    "1": 4,
+    "2": 6,
+    "3": 4
+   },
+   "matrix": [
+    {
+     "keys": [
+      "worker"
+     ],
+     "indexes": [
+      0
+     ],
+     "size": 1,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "workerB"
+     ],
+     "indexes": [
+      1
+     ],
+     "size": 1,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "worker",
+      "workerB"
+     ],
+     "indexes": [
+      0,
+      1
+     ],
+     "size": 2,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "verifierA"
+     ],
+     "indexes": [
+      2
+     ],
+     "size": 1,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "worker",
+      "verifierA"
+     ],
+     "indexes": [
+      0,
+      2
+     ],
+     "size": 2,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "workerB",
+      "verifierA"
+     ],
+     "indexes": [
+      1,
+      2
+     ],
+     "size": 2,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "worker",
+      "workerB",
+      "verifierA"
+     ],
+     "indexes": [
+      0,
+      1,
+      2
+     ],
+     "size": 3,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "verifierB"
+     ],
+     "indexes": [
+      3
+     ],
+     "size": 1,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "worker",
+      "verifierB"
+     ],
+     "indexes": [
+      0,
+      3
+     ],
+     "size": 2,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "workerB",
+      "verifierB"
+     ],
+     "indexes": [
+      1,
+      3
+     ],
+     "size": 2,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "worker",
+      "workerB",
+      "verifierB"
+     ],
+     "indexes": [
+      0,
+      1,
+      3
+     ],
+     "size": 3,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "verifierA",
+      "verifierB"
+     ],
+     "indexes": [
+      2,
+      3
+     ],
+     "size": 2,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "worker",
+      "verifierA",
+      "verifierB"
+     ],
+     "indexes": [
+      0,
+      2,
+      3
+     ],
+     "size": 3,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    },
+    {
+     "keys": [
+      "workerB",
+      "verifierA",
+      "verifierB"
+     ],
+     "indexes": [
+      1,
+      2,
+      3
+     ],
+     "size": 3,
+     "honestHeader": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "claim4WithForgedFillers": {
+      "outcome": "refused_by_node",
+      "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+     },
+     "pass": true
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "C4",
+   "title": "the old E4b set (hirer + both worker keys + ONE verifier key) cannot exist: the hirer key is not on the account",
+   "hirerKeyOnAccount": false,
+   "hirerAtVerifierBSlot": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+   },
+   "hirerInWorkerSlot": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+   },
+   "otherVerifier": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+   },
+   "hirerAtIndex4": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+   },
+   "pass": true
+  },
+  {
+   "id": "C5",
+   "title": "the team alone (verifier A + B): no pre-signatures; pre-signatures but redirected; pre-signatures but another amount; only one pre-signature",
+   "recipient": "3fy4XnqcpVKWmWDjE2bgyDEuhXRWnDmbAvStpkUXXdtfBcoY72",
+   "noPresignatures": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+   },
+   "redirectedWithBothPresignatures": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+   },
+   "otherAmountWithBothPresignatures": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+   },
+   "onlyOnePresignature": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Verification failed"
+   },
+   "pass": true
+  },
+  {
+   "id": "C6",
+   "title": "the pre-signed no-show refund: 2 worker pre-signatures + verifier A + verifier B, no hirer key",
+   "refundTx": "14ba08e9e247be34b4a117d77e2aee0c0a4ed165b0099a76c924bc9b1d2e1808",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/14ba08e9e247be34b4a117d77e2aee0c0a4ed165b0099a76c924bc9b1d2e1808",
+   "ok": true,
+   "memo": "QHR3:CUSTODY-V3-2026-12-06T00-13-10-1",
+   "expiresAt": "2027-01-20T00:13:30.000Z",
+   "hirerEudemoBefore": "59560000",
+   "hirerEudemoAfter": "59660000",
+   "escrowEudemoBefore": "100100000",
+   "escrowEudemoAfter": "100000000",
+   "note": "every allow-listed testnet account also holds the 100 EUDemo faucet credit, so the checks are the deltas",
+   "pass": true
+  },
+  {
+   "id": "C7",
+   "title": "escrow 2: worker + workerB + verifier A + verifier B release the wage to the worker",
+   "escrow": "494ZmTFPceyqArjvKBkQg6nQL8EiWVv1DwSvQxJm5wTPGe2Nef",
+   "credNumber": 175,
+   "deployTx": "188fc071641ece467f7c9fc6e717d16f94b497d5d24ccc5b6bcdf577f7d245de",
+   "matchesDesign": true,
+   "fundTx": "aac5e48a8258254c166e412862e637dee47102d47ecab7c0646daaa2d96b9b82",
+   "releaseTx": "ab7431b80b42010a2e1abc0ab7b44a8eedcee6f222fb2b183e6ddeb75da2f62b",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/ab7431b80b42010a2e1abc0ab7b44a8eedcee6f222fb2b183e6ddeb75da2f62b",
+   "ok": true,
+   "recipient": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+   "recipientLabel": "TEAM DEMO worker account",
+   "signerSet": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "pass": true
+  },
+  {
+   "id": "C8",
+   "title": "after the release, the pre-signed refund of escrow 2 is refused (escrow nonce 1 is used)",
+   "result": {
+    "outcome": "refused_by_node",
+    "message": "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: Duplicate nonce"
+   },
+   "pass": true
+  }
+ ],
+ "presignedRefund1": {
+  "params": {
+   "sender": "4h1maQsr3ciXgYkC5vcXGSNucQx3MJ26Gtucue25ASoQeyuD4f",
+   "recipient": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+   "micro": "100000",
+   "nonce": "1",
+   "expirySec": 1800404010,
+   "numSignatures": 4,
+   "sponsor": "4Lne5XobpLi5HHeP1T1cDMzGiGKMbUt7GFXf6Paa89dY7UyvoE",
+   "memo": "QHR3:CUSTODY-V3-2026-12-06T00-13-10-1"
+  },
+  "digest": "c36b965e640ed2e6caa28f520f1e3556b9a65ef0cee87400e2c5e9d5d308cf51",
+  "signedBy": "worker key (index 0) and worker B key (index 1)",
+  "expiresAt": "2027-01-20T00:13:30.000Z",
+  "expiryMarginDaysAfterNow": 45
+ },
+ "finishedAt": "2026-12-06T00:14:25.292Z",
+ "allPass": true
+}

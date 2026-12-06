@@ -8,7 +8,8 @@ Everything below runs on the Concordium TESTNET and on free plans. Nothing here 
 |---|---|---|---|
 | Web | Vercel (static) | The React app. `vercel.json` rewrites `/api/*` to the API service. | none |
 | `qhands-api` | Render free web service | REST API, demo routes, and the streamable-HTTP MCP endpoint (`/mcp`) on one port (`apps/mcp/src/hosted.ts`). | Role keys: owner (0), sponsor (1), agent (4), anchor (5), DEMO worker (6). HMAC secrets, state KEK, database URL. |
-| `qhands-verifier` | Render free web service | Separate process: co-signs releases and refunds after re-reading the chain, attests on `qhands_policy`. | Role keys: policy verifier (3), verifier roots A (8) and B (9). Its own KEK and the HMAC secret it shares with the API. |
+| `qhands-verifier` (verifier A) | Render free web service, `VERIFIER_ROLE=a` | Separate process: co-signs releases and refunds after re-reading the chain, attests on `qhands_policy`. | Role keys: policy verifier (3), verifier root A (8) only. Its own KEK and the HMAC secret it shares with the API. |
+| `qhands-verifier-b` (verifier B) | Vercel serverless (`https://qhands-verifier-b.vercel.app/api`), separate account host | Co-signs a release or refund only after reading the policy decision and the attest transaction from finalized chain state itself. No database. | Verifier root B (9) only, and its own HMAC secret shared with the API. Nothing shared with verifier A. |
 | `qhands-factory` | Render free web service | Prepares escrow credential payloads. One endpoint, `POST /escrow`. | Identity secrets (secret file `identity.json`, credential numbers 20..180) and the HMAC secret it shares with the API. |
 | `qhands-db` | Render free Postgres | Factory index, nonces and daily counters; encrypted state files of the API and the verifier. | n/a |
 
@@ -21,7 +22,7 @@ The seed is never uploaded. Roles are passed as `QHANDS_CRED_KEY_<n>` (signing k
 - Authentication: HMAC-SHA256 over method, path, timestamp and body hash, shared only with the API. A timestamp more than 60 s off is refused. Every request body carries a random nonce, accepted once and remembered in Postgres (replays are refused, also after a restart).
 - Limits: 40 reservations a day (one atomic upsert in Postgres) and credential indexes only up to 180 (of 0..200). Beyond either limit the factory answers 429 or 409 with a plain message.
 - The index lives in Postgres, not on disk: `cred_number` is the primary key and `task_id` is unique, so two escrows can never share an index, also when two calls run at the same time. Indexes used by earlier runs are loaded from `FACTORY_USED_INDEXES` at start and skipped; an index whose account already exists on chain is marked taken and skipped.
-- The API checks every payload the factory returns (`verifyEscrowPayload`): exactly the requested keys in the right order (custody v2: five keys, threshold 4; earlier tasks: four keys, threshold 3), the reserved address. The agent, worker and verifier check it again before they sign. A compromised factory therefore cannot get a signature on a different account.
+- The API checks every payload the factory returns (`verifyEscrowPayload`): exactly the requested keys in the right order (custody v3, every new task: four keys {worker, worker B, verifier A, verifier B}, threshold 4, no hirer key; custody v2: five keys, threshold 4; custody v1: four keys, threshold 3), the reserved address. The agent, worker and verifier check it again before they sign. A compromised factory therefore cannot get a signature on a different account.
 
 ## State and free-tier limits
 

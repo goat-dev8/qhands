@@ -44,3 +44,33 @@ describe('honest enforcement wording', () => {
     }
   });
 });
+
+/**
+ * Custody v3 honesty guard: E4b (hirer + both worker keys + one verifier) is closed ONLY for custody v3 tasks (no hirer key on the escrow).
+ * Any line that says E4b is closed, impossible, cannot be assembled or no longer possible must name v3 in the same line, and no surface may claim it for v1 or v2 tasks.
+ */
+const DOCS = resolve(process.cwd(), '../../docs');
+const surfaces = (): string[] => [...filesUnder(SRC), README, ...['E4b.md', 'KEY_MAP.md', 'CUSTODY_RESEARCH.md', 'CUSTODY_OPTIONS.md'].map(n => join(DOCS, n))];
+describe('custody v3 wording: E4b is closed only for v3 tasks', () => {
+  const CLAIM = /E4b[^\n]{0,160}(closed|impossible|cannot be assembled|can no longer|no longer possible|not possible)|(closed|impossible|cannot be assembled|no longer possible)[^\n]{0,80}E4b/i;
+  it('every line that says E4b is closed names custody v3 (and does not say it for v1 or v2)', () => {
+    const bad: string[] = [];
+    for (const f of surfaces()) readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      if (!CLAIM.test(line)) return;
+      const negated = /not closed|stays open|still open|remains open|is open|open for|is not closed|never closed|not yet closed|until/i.test(line);
+      if (!/v3/i.test(line) && !negated) bad.push(`${f}:${i + 1}`);
+      if (/(v1|v2)[^.]{0,40}(is closed|are closed|closed for)/i.test(line) && !negated) bad.push(`${f}:${i + 1} (v1/v2)`);
+    });
+    expect(bad).toEqual([]);
+  });
+  it('the v3 sentence names v3 and the remaining collusion; the legacy sentence keeps E4b open for v1/v2 tasks', () => {
+    const copy = readFileSync(resolve(SRC, 'lib', 'copy.ts'), 'utf8');
+    expect(copy).toMatch(/ENFORCEMENT = '.*custody v3.*worker and both verifier services colluding/);
+    expect(copy).toMatch(/ENFORCEMENT_V2 = '.*a hirer, worker and one verifier colluding could move it without the contract/);
+    expect(copy).toMatch(/TEAM DEMO/);
+  });
+  it('E4b.md says closed for custody v3 tasks only, with Protocol-Level Locks as the end state', () => {
+    const e = readFileSync(join(DOCS, 'E4b.md'), 'utf8');
+    expect(e).toMatch(/custody v3/i); expect(e).toMatch(/Protocol-Level Locks/); expect(e).toMatch(/v1 and v2|custody v1 and v2|v1 or v2/i); expect(e).toMatch(/TEAM DEMO/);
+  });
+});

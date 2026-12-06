@@ -27,7 +27,7 @@ export function createRealChain(o: { budget?: SponsorBudget; anchorCred?: number
     newKey: newEdKey,
     verifyControl: (a, m, sig) => verifyControlOnChain(a, m, sig as never),
     prepareEscrow: x => factory
-      ? factory.prepare({ taskId: x.taskId ?? '', credNumber: x.credNumber, publicKeys: { agent: x.agentPublicKey, worker: x.workerPublicKey, verifierA: x.verifierA.publicKey, verifierB: x.verifierB.publicKey, ...(x.workerPublicKeyB ? { workerB: x.workerPublicKeyB } : {}) } })
+      ? factory.prepare({ taskId: x.taskId ?? '', credNumber: x.credNumber, publicKeys: { ...(x.agentPublicKey ? { agent: x.agentPublicKey } : {}), worker: x.workerPublicKey, verifierA: x.verifierA.publicKey, verifierB: x.verifierB.publicKey, ...(x.workerPublicKeyB ? { workerB: x.workerPublicKeyB } : {}) } })
       : prepareTaskEscrow(x),
     submitEscrow: (p, s) => submitTaskEscrow(p, s),
     sponsorAddress: async () => (await sponsorAccount()).address,
