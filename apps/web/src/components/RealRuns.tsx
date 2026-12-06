@@ -4,6 +4,13 @@ import { Card, SectionTitle, Tag, TxLink } from './ui';
 /** The newest real runs on production (testnet), with what each one is and is not. Hashes are testnet transactions. */
 export const REAL_RUNS = [
   {
+    task: 'T-5fefb6d5fb', title: 'Custody v3: no hirer key on the escrow, released through two separate verifier services',
+    what: 'A hosted run on the custody v3 escrow: 4 keys (worker, worker B, verifier A, verifier B), threshold 4, and no hirer key. The release was signed by keys 0, 1, 2 and 3; verifier A (Render) and verifier B (Vercel) each signed only after reading the contract decision. On the attack page the node refuses every 1-, 2- and 3-key subset of this escrow shape.',
+    honest: 'TEAM DEMO worker without a wallet, so on this run the team held all four keys. It shows the escrow shape and the two-service path, not worker-side independence. Not an outside user.',
+    tag: 'custody v3 · 4 keys / 4 · no hirer key',
+    txs: [['fund', 'bfbaf11bed94d522fec7a7307c628c9f85133481c184d0f8fedd2b73b648721f'], ['release', '6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b'], ['anchor', 'a0b2fd195bc2c09d559f6a6825abc0255ef8c7323bd8191d4a549f96af4cb283']] as [string, string][],
+  },
+  {
     task: 'T-b09912dddb', title: 'Above the owner\'s cap, owner-signed consent, live phone photo, photo-content checks by agent 1722, paid 2 EUDemo',
     what: 'The hire paid 2.0 EUDemo, above agent 1716\'s 1.0 EUDemo cap, so the owner signed this exact hire in the Concordium Wallet first. The worker took the photo live on a phone with the one-time word written on paper. Before paying, agent 1716 bought the photo check from agent 1722 over x402: a vision model transcribed the handwriting and the server matched it to the issued word (pass), no earlier task used a near-identical picture, and no editing marker. Released with keys 1, 2, 3 and 4 and anchored.',
     honest: 'Team accounts on both sides (agent 1716, team worker) and the owner\'s phone. The first check of this task used an older reader that also saw the caption strip; the re-check linked here is the vision read of the paper. Not an outside user.',

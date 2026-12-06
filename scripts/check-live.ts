@@ -6,7 +6,7 @@
  *   QHANDS_LIVE_WEB=... QHANDS_LIVE_API=... pnpm check:live
  *   pnpm check:live --task <taskId>                   # also check one hosted task end to end
  */
-import { readTransfer, readAnchor, viewConfig, checkBadge, safeErr, withPolicyInstance, tokenAddress, type BadgeReport } from '@qhands/chain';
+import { readTransfer, readAnchor, readKeyStructure, viewConfig, checkBadge, safeErr, withPolicyInstance, tokenAddress, type BadgeReport } from '@qhands/chain';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { REPO_ROOT } from '@qhands/chain';
@@ -218,6 +218,34 @@ await claim('L15', 'Custody v2 attack escrow (5 keys, threshold 4): the node rej
   };
   const a = await one('v2-team-keys-release'); const b = await one('v2-redirected-refund');
   return `${a.source.match(/escrow (\S+)/)?.[1]?.slice(0, 8)}...: team-keys release "${String(a.verdictText).slice(0, 60)}"; redirected refund "${String(b.verdictText).slice(0, 60)}"`;
+});
+
+await claim('L19', 'Custody v3 attack escrow (4 keys, threshold 4, no hirer key): the node refuses all 14 subsets of 1 to 3 keys, a hirer key in any slot, the team keys alone and a redirected worker-pre-signed refund (node dry-runs, no funds)', async () => {
+  const cases = ['v3-worker', 'v3-workerB', 'v3-worker-workerB', 'v3-verifierA', 'v3-worker-verifierA', 'v3-workerB-verifierA', 'v3-worker-workerB-verifierA', 'v3-verifierB', 'v3-worker-verifierB', 'v3-workerB-verifierB', 'v3-worker-workerB-verifierB', 'v3-verifierA-verifierB', 'v3-worker-verifierA-verifierB', 'v3-workerB-verifierA-verifierB', 'v3-no-hirer-key', 'v3-team-keys-release', 'v3-redirected-refund'];
+  let escrow = '';
+  for (const id of cases) {
+    const r = await get(`${LIVE.api}/demo/attack/${id}`, { method: 'POST' });
+    if (r.status === 404) throw new Unknown(`/demo/attack/${id} not deployed yet`);
+    need(r.status === 200 && r.json, `attack ${id} answered ${r.status}`);
+    if (r.json.verdict === 'unavailable' || r.json.checks?.some((c: any) => /UNAVAILABLE|DEADLINE|fetch failed|timed out/i.test(c.verdictText))) throw new Unknown(`${id}: node not reachable from the API (${r.json.verdictText})`);
+    need(r.json.pass === true && r.json.movedFunds === false, `${id}: ${r.json.verdict}: ${r.json.verdictText}`);
+    const e = String(r.json.source ?? '').match(/custody v3 attack escrow (\S+)/)?.[1]; need(e, `${id}: source is not the v3 attack escrow`);
+    need(!escrow || escrow === e, `${id}: a different attack escrow (${e})`); escrow = e;
+  }
+  const k = await readKeyStructure(escrow);
+  need(k.credentialThreshold === 4 && JSON.stringify(k.keyIndexes) === '[0,1,2,3]' && k.accountThreshold === 1, `attack escrow ${escrow.slice(0, 8)}… on chain: threshold ${k.credentialThreshold}, keys ${k.keyIndexes}`);
+  return `${cases.length} cases refused on ${escrow.slice(0, 8)}… (chain: 1 credential, threshold 4, keys 0..3)`;
+});
+
+await claim('L20', 'Custody v3 hosted release T-5fefb6d5fb: the escrow on chain has exactly 4 keys and threshold 4 (custody v2 had a fifth, hirer key), and the wage was released by keys 0,1,2,3', async () => {
+  const p = await get(LIVE.api + '/proof/T-5fefb6d5fb'); need(p.status === 200 && p.json?.status === 'released', `/proof/T-5fefb6d5fb answered ${p.status} ${p.json?.status}`);
+  need(p.json.escrow?.custodyVersion === 3, '/proof does not say custody v3');
+  need(JSON.stringify(p.json.chain?.releaseSignerSet?.senderKeyIndexes) === '[0,1,2,3]', 'release signer set is not keys 0,1,2,3');
+  const rel = await readTransferAny(p.json.txs.release.hash); need(rel.ok, 'the release is not a successful transfer on chain');
+  const e = await readKeyStructure(p.json.escrow.account);
+  need(e.credentialThreshold === 4 && JSON.stringify(e.keyIndexes) === '[0,1,2,3]' && e.accountThreshold === 1, `escrow on chain: threshold ${e.credentialThreshold}, keys ${e.keyIndexes}`);
+  need(JSON.stringify(Object.values(p.json.escrow.keyRoles)) === JSON.stringify(['worker', 'workerB', 'verifierA', 'verifierB']), '/proof key roles are not worker, workerB, verifierA, verifierB');
+  return `escrow ${p.json.escrow.account.slice(0, 8)}…: threshold 4, keys 0..3 (worker, workerB, verifierA, verifierB); release ${p.json.txs.release.hash.slice(0, 10)}… by 0,1,2,3`;
 });
 
 await claim('L16', 'Self-custody custody v2 run T-35c9f4f4d8: the worker held both worker keys in their own browser, 0 CCD, the release is on chain signed by keys 1,2,3,4 and /proof says so', async () => {

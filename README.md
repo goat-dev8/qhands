@@ -121,7 +121,7 @@ Workers see open tasks on a map within 25 km, the test wage on offer, and that t
 
 ### 5 · Try to break it
 
-<img src="docs/readme/break-it-1440.png" alt="Try to break it: 17 of 17 live checks behaved as expected, every single key and every pair refused, 0 times the wage moved">
+<img src="docs/readme/break-it-1440.png" alt="Try to break it: an earlier capture of the attack page (17 live checks at the time; the page now runs 51), every single key and every pair refused, 0 times the wage moved">
 
 [`/attack`](https://qhands.vercel.app/attack) runs 51 live checks in two groups, shown separately with counts. **45 network checks** submit a signed transaction to the Concordium node: every 1-, 2- and 3-key subset of the custody v3 escrow (14), the old E4b set with a hirer stand-in key (1), the team-alone release and the redirected or re-priced pre-signed refund (2), every single key and every pair of the custody v2 escrow (15) and of the older custody v1 escrow (10), the v2 team-alone release and redirected refund (2), and agent + worker with no verifier (1). The node refuses each one before broadcast; no funds move. **6 local checks** run code in the API without a transaction: three refusals of a proof before any chain call (wrong nonce, out of radius, stale capture), the rejected unregistered agent token (a registry read only), the worker-wallet payee check (a registry read plus the card fetch), and the tampered-receipt signature check. "Run all now" runs the checks one at a time with a timestamp on each result; the stored newest results are labelled with their time. Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run. The screenshot above is an earlier run of 17 checks.
 
