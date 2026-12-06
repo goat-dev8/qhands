@@ -6,8 +6,8 @@ export interface AnchorRead { found: boolean; matches: boolean; blockHash?: stri
 /** Everything that touches the network is injected so the logic is testable offline. */
 export interface Deps {
   fetch: (url: string) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
-  readAnchor: (txHash: string, expectedDataHex: string) => Promise<AnchorRead>;
-  verifyEscrow: (account: string, keys: Record<string, string>) => Promise<{ matchesDesign: boolean; credentialThreshold: number; keyIndexes: number[] }>;
+  readAnchor: (txHash: string, expectedDataHex: string, node?: string) => Promise<AnchorRead>;
+  verifyEscrow: (account: string, keys: Record<string, string>, node?: string) => Promise<{ matchesDesign: boolean; credentialThreshold: number; keyIndexes: number[] }>;
   log: (line: string) => void; err: (line: string) => void;
 }
 
@@ -17,6 +17,7 @@ export const USAGE = `qhands-verify: re-check QHands claims yourself. No keys, n
   qhands-verify task <T-id> [--api URL | --file proof.json] [--chain] [--service-key SHA256]   receipts, Q-Seals and anchor of one task
   qhands-verify receipt <receipt-envelope.json> [--chain TXHASH] [--ed25519-pk HEX] [--mldsa-sha256 HEX]
   qhands-verify escrow <account> --agent HEX --worker HEX --verifier-a HEX --verifier-b HEX [--worker-b HEX]
+Every command that reads the chain accepts --grpc host:port (or $QHANDS_GRPC) for another testnet node; the default is grpc.testnet.concordium.com:20000.
 Exit code 0 only when every check passes; 2 on usage or network errors. API default: $QHANDS_API_URL or https://qhands-api.onrender.com`;
 
 const DEFAULT_API = 'https://qhands-api.onrender.com';
@@ -32,7 +33,7 @@ export async function run(argv: string[], d: Deps, env: Record<string, string | 
   };
   const getJson = async (url: string): Promise<unknown> => { const r = await d.fetch(url); if (!r.ok) throw new Error(`${url} answered ${r.status}`); return r.json(); };
   const anchorCheck = async (name: string, tx: string, dataHex: string, block?: string): Promise<Check[]> => {
-    const rb = await d.readAnchor(tx, dataHex);
+    const rb = await d.readAnchor(tx, dataHex, flag('--grpc'));
     return [{ name, ok: rb.found && rb.matches, detail: tx }, ...(block ? [{ name: 'chain: anchor block hash equals the bundle', ok: rb.blockHash === block }] : [])];
   };
   try {
@@ -88,7 +89,7 @@ export async function run(argv: string[], d: Deps, env: Record<string, string | 
     if (cmd === 'escrow' && argv[1]) {
       const need = (n: string) => { const v = flag(n); if (!v) throw new Error(`missing ${n}`); return v; };
       const keys = { agent: need('--agent'), worker: need('--worker'), verifierA: need('--verifier-a'), verifierB: need('--verifier-b'), ...(flag('--worker-b') ? { workerB: flag('--worker-b')! } : {}) };
-      const r = await d.verifyEscrow(argv[1], keys);
+      const r = await d.verifyEscrow(argv[1], keys, flag('--grpc'));
       return report([{ name: `credential threshold ${flag('--worker-b') ? '4 of 5' : '3 of 4'} keys, key at each index equals the expected key`, ok: r.matchesDesign, detail: `credential threshold ${r.credentialThreshold}, keys ${r.keyIndexes.join(',')}` }], 'ESCROW STRUCTURE VERIFIED');
     }
   } catch (e) { d.err('error: ' + (e instanceof Error ? e.message : String(e))); return 2; }

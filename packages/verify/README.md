@@ -24,4 +24,6 @@ qhands-verify escrow <account> --agent <hex> --worker <hex> --verifier-a <hex> -
 - `task` verifies the Ed25519 + ML-DSA-65 receipt, that the recorded anchor data is `HND1` + the receipt envelope hash, every Q-Seal of the task, and with `--chain` reads the anchor back from the node.
 - `escrow` reads the account from the chain and checks the keys and credential threshold of its custody version: 5 keys and threshold 4 with `--worker-b` (custody v2), else 4 keys and threshold 3.
 
+Chain reads use only the Concordium SDK and a public node (default `grpc.testnet.concordium.com:20000`; `--grpc host:port` or `$QHANDS_GRPC` for another one); the CLI holds no key, seed or configuration code (a test checks the bundle for that).
+
 Exit code 0 only when every check passes, 1 when a check fails, 2 on usage or network errors. Pin keys (`--history-key`, `--service-key`) to remove trust in the API's key claims.

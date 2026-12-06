@@ -1,10 +1,11 @@
 import { run, type Deps } from './run.js';
+import { readAnchor, verifyEscrowStructure } from './chain-read.js';
 
+// no key, seed or configuration code is reachable from here: chain-read.ts only talks to a public node
 const deps: Deps = {
   fetch: url => fetch(url, { headers: { accept: 'application/json' } }) as never,
-  // the chain code (and the Concordium SDK) is loaded only when a chain check is asked for
-  readAnchor: async (tx, hex) => { const { readAnchor } = await import('@qhands/chain'); return readAnchor(tx, hex); },
-  verifyEscrow: async (account, k) => { const { verifyEscrowStructure } = await import('@qhands/chain'); return verifyEscrowStructure(account, k as never) as never; },
+  readAnchor: (tx, hex, node) => readAnchor(tx, hex, node),
+  verifyEscrow: (account, k, node) => verifyEscrowStructure(account, k, node),
   log: l => console.log(l), err: l => console.error(l),
 };
 process.exitCode = await run(process.argv.slice(2), deps);

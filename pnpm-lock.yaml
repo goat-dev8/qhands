@@ -381,22 +381,10 @@ importers:
       '@noble/post-quantum':
         specifier: 0.7.1
         version: 0.7.1
-      '@scure/bip39':
-        specifier: ^2.0.1
-        version: 2.4.0
-      dotenv:
-        specifier: ^17.0.0
-        version: 17.4.2
-      pg:
-        specifier: ^8.13.0
-        version: 8.23.1
       zod:
         specifier: ^3.24.0
         version: 3.25.76
     devDependencies:
-      '@qhands/chain':
-        specifier: workspace:*
-        version: link:../chain
       '@qhands/receipt':
         specifier: workspace:*
         version: link:../receipt
