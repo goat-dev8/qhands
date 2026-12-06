@@ -18,7 +18,7 @@ export function RevokePanel({ compact = false }: { compact?: boolean }) {
             const refused = !t.ok;
             return (
               <li key={t.hash} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-[14.5px]">
-                <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-full border-2 border-signal text-xs font-bold text-signal">{i + 1}</span>
+                <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-full border-2 border-signal text-[13px] font-bold text-signal">{i + 1}</span>
                 <span className="min-w-0 flex-1">{t.label}</span>
                 {refused ? <Tag kind="fail">refused: {t.reject}</Tag> : <Tag kind="pass">accepted</Tag>}
                 <TxLink hash={t.hash} />

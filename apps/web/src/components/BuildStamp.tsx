@@ -13,7 +13,7 @@ export function BuildStamp() {
   const h = useQuery({ queryKey: ['health-build'], enabled: !MOCK, retry: 0, staleTime: 300_000, queryFn: () => api('/health', z.object({ build: z.object({ commit: z.string().nullable(), startedAt: z.string() }).optional() })) });
   const b = h.data?.build;
   return (
-    <p className="mt-2 text-[12.5px] text-dim" data-testid="build-stamp">
+    <p className="mt-2 text-[13px] text-dim" data-testid="build-stamp">
       Site build <Sha sha={SITE.sha} />{SITE.at && <>, built {stamp(SITE.at)}</>}
       {b && <> · API {b.commit ? <Sha sha={b.commit} /> : 'commit not reported'}, up since {stamp(b.startedAt)}</>}
     </p>

@@ -63,7 +63,7 @@ export function RealRuns({ compact = false }: { compact?: boolean }) {
         {REAL_RUNS.map(r => (
           <div key={r.task} className="rounded-xl border border-line p-3 text-sm">
             <p className="font-semibold"><Link to={`/proof/${r.task}`} className="underline">{r.task}</Link> · {r.title}</p>
-            <p className="mt-1 text-xs text-muted">{r.tag}</p>
+            <p className="mt-1 text-[13px] text-muted">{r.tag}</p>
             <p className="mt-2">{r.what}</p>
             <ul className="mt-2 space-y-1">{r.txs.map(([l, h]) => <li key={h}>{l} <TxLink hash={h} label={`${h.slice(0, 10)}…`} /></li>)}</ul>
             <p className="mt-2 text-muted"><strong>What this is not.</strong> {r.honest}</p>

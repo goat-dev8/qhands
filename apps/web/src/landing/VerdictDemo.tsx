@@ -50,7 +50,7 @@ export function VerdictDemo() {
         {shown && (
           <div>
             <p className={`display text-[64px] sm:text-[88px] ${TONE[shown.word]}`} data-testid="verdict-demo-word"><span className="sr-only-x">Verdict </span>{shown.word}</p>
-            <ul className="mt-4 space-y-2.5">{shown.lines.map(l => <li key={l.text} className="flex items-start gap-3 text-[16px]"><span aria-hidden className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[12px] font-bold ${l.ok ? 'bg-ok text-paper' : l.ok === false ? 'bg-bad text-paper' : 'bg-raise text-ink'}`}>{l.ok ? '✓' : l.ok === false ? '✕' : '?'}</span><span>{l.text}</span></li>)}</ul>
+            <ul className="mt-4 space-y-2.5">{shown.lines.map(l => <li key={l.text} className="flex items-start gap-3 text-[16px]"><span aria-hidden className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[13px] font-bold ${l.ok ? 'bg-ok text-paper' : l.ok === false ? 'bg-bad text-paper' : 'bg-raise text-ink'}`}>{l.ok ? '✓' : l.ok === false ? '✕' : '?'}</span><span>{l.text}</span></li>)}</ul>
             <p className="mt-5 flex flex-wrap items-center justify-between gap-2 text-[14.5px] text-muted"><span>{shown.source}</span><Link to={shown.to} className="font-semibold text-ink underline decoration-signal underline-offset-4">Open the full verdict →</Link></p>
           </div>
         )}

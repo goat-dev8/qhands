@@ -47,7 +47,7 @@ export function TaskState({ task, action }: { task: Pick<Task, 'status' | 'txs'>
           const state = i <= at ? 'done' : i === at + 1 ? 'next' : 'later';
           return (
             <li key={s.key} data-state={state} className="flex items-center gap-3 text-[15px]">
-              <span aria-hidden className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${state === 'done' ? 'bg-ok text-paper' : state === 'next' ? 'border-2 border-signal text-ink' : 'border border-line text-muted'}`}>{state === 'done' ? '✓' : i + 1}</span>
+              <span aria-hidden className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${state === 'done' ? 'bg-ok text-paper' : state === 'next' ? 'border-2 border-signal text-ink' : 'border border-line text-muted'}`}>{state === 'done' ? '✓' : i + 1}</span>
               <span className={state === 'later' ? 'text-muted' : 'font-medium'}>{s.label}</span>
               {state === 'done' && tx[i] && <span className="ml-auto"><TxLink hash={tx[i]!.hash} /></span>}
             </li>

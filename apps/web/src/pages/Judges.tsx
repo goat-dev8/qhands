@@ -5,7 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api, plain } from '../lib/api';
 import { EvidenceSchema } from '../lib/types';
 import { plainCopy } from '../lib/copy';
-import { Card, Check, ErrorBox, Sk, Source, Tag, TxLink, SectionTitle } from '../components/ui';
+import { Card, Check, ErrorBox, PageHead, Sk, Source, Tag, TxLink, SectionTitle } from '../components/ui';
+import { Tabs, ThreeFacts } from '../design/blocks';
 import { WalletRun } from '../components/WalletRun';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 import { RecordedA2a } from '../components/RecordedA2a';
@@ -61,64 +62,71 @@ export default function Judges() {
     ['Open a sample EU AI Act Art. 12 record', '', <>A read-only, public sample of the task log an agent operator gets (ids, hashes, transactions, no personal data) for a real demo task: <a className="underline" href="/records/art12-sample-T-f73e0c2780.json" target="_blank" rel="noreferrer">art12-sample-T-f73e0c2780.json</a>. The live route <span className="hash">GET /records/:taskId/art12.json</span> needs the agent key.</>],
     ["Read who's behind an agent", '/w', <>Open a task, tap "Who's behind this agent": badge, owner, card hash, age, all read live.</>],
   ];
-  return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">60 seconds for judges.</h1><p className="mt-2 text-lg text-muted">Every claim below links to something you can open and recheck.</p>
-        <AttackScoreLink className="mt-3" cta="rerun all live on /attack" /></div>
-      <JudgesFunnel />
-      <RealRuns />
-      <WalletRun />
-      <OwnerProofCard token="1716" />
-      <RecordedA2a heading="Agent-to-agent payments and the consent anchor" />
-      <Card>
-        <SectionTitle>The checklist</SectionTitle>
-        <ol className="space-y-3">{steps.map(([t, to, d], i) => (
-          <li key={t} className="flex gap-3"><span aria-hidden className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-signal text-xs font-bold text-signal">{i + 1}</span>
-            <div>{to ? <Link to={to} className="font-semibold underline">{t}</Link> : <span className="font-semibold">{t}</span>}<p className="text-sm text-muted">{d}</p></div></li>))}</ol>
-      </Card>
-      <Card>
-        <SectionTitle aside={e ? <Source kind="recorded" title="Read from the evidence file on the server; the run happened earlier" /> : undefined}>Evidence</SectionTitle>
-        {q.isLoading && <Sk className="h-40 w-full" />}
-        {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
-        {e && <>
-          <p className="text-sm">Source: the newest evidence run on the server ({e.network}, started {e.startedAt}). {e.aborted.length > 0 && <>Aborted early runs kept, with real transactions: {e.aborted.join(', ')}.</>}</p>
-          {table ? (
-            <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr>{table.head.map(h => <th key={h} className="border-b border-line py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
-              <tbody>{table.rows.map(r => <tr key={r[0]} className="align-top">{r.map((c, i) => <td key={i} className="border-b border-line py-2 pr-3">{i === 1 ? <Tag kind={c === 'PASS' ? 'pass' : 'fail'}>{c}</Tag> : <Cell text={c} />}</td>)}</tr>)}</tbody></table></div>
-          ) : <ul className="mt-3 space-y-2">{e.probes.map(p => <li key={p.id} className="text-sm"><Tag kind={p.status === 'pass' ? 'pass' : 'fail'}>{p.id} {p.status}</Tag> {plainCopy(p.title)} <span className="num text-muted">({p.checks.pass}/{p.checks.total})</span> <span className="ml-1">{p.txs.map(t => <span key={t.hash} className="mr-2"><TxLink hash={t.hash} label={t.hash.slice(0, 10) + '…'} /></span>)}</span></li>)}</ul>}
-          <p className="mt-2 text-xs text-muted">{table ? 'This table is the README "What is proven" block, generated from the evidence file.' : 'README table not available on this server; probes are read from the evidence file directly.'}</p>
-        </>}
-      </Card>
-      <Card>
-        <SectionTitle aside={<Tag kind="testnet">Testnet · free tier · may cold-start</Tag>}>Hosting and what each service can do</SectionTitle>
-        <ul className="space-y-2 text-sm">
-          <li><strong>Services.</strong> This site is static on Vercel and proxies <span className="hash">/api</span> to three Render free services: the API with the MCP endpoint (<span className="hash">qhands-api</span>), the verifier (<span className="hash">qhands-verifier</span>, its own keys) and the escrow factory (<span className="hash">qhands-factory</span>). They sleep when idle, so the first request after a pause can take about a minute.</li>
-          <li><strong>Limits.</strong> The public demo runs at most {demo.data?.limit.perDay ?? 'a fixed number of'} times a day, read from the API (each run uses one of the escrow credential slots of the team identity); the agent-to-agent demo at most 40. The factory creates at most 40 escrows a day and uses credential indexes only up to 180 of 200.</li>
-          <li><strong>State.</strong> Task book, signing and history keys and rate limits live in a free Render Postgres, encrypted per file. <strong>That free database expires on 2027-01-03</strong>; after that date the hosted demo loses its state and has to be recreated. Recorded evidence and on-chain transactions stay valid.</li>
-          <li><strong>Where the secrets are.</strong> The seed is never uploaded. The API holds role keys only. The verifier holds its own three keys in a separate service. Identity secrets (inputs for deploying a credential) sit on one isolated testnet service, the factory: <strong>a leak allows creating testnet accounts on that identity, not moving funds.</strong> The factory has one endpoint, accepts only HMAC-signed requests from the API (60 s window, each nonce once), and never signs or sends a transaction.</li>
-        </ul>
-      </Card>
-      <Card>
-        <SectionTitle aside={<Tag kind="neutral">roadmap</Tag>}>Who can move the wage</SectionTitle>
-        <p className="text-sm">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
-        <p className="mt-2 text-sm text-muted">Post-quantum signing, exactly: Live today: every hire request and every proof receipt is signed with Ed25519 and ML-DSA-65 together (checked in your browser; the ML-DSA key hash is on chain in the agent's registry metadata). Roadmap: anchoring through Concordium's PQC Attestation Layer when it ships (January 2027 on Concordium's roadmap). The chain itself does not check post-quantum signatures: account signatures on Concordium are Ed25519 today, so we never claim anything is quantum-safe on chain. See <a className="underline" href="/roadmap">/roadmap</a>.</p>
-      </Card>
-      <Card>
-        <SectionTitle aside={<Tag kind="neutral">testnet</Tag>}>Run the agent side yourself</SectionTitle>
-        <p className="text-sm">1. Add the hosted MCP server to any MCP client (streamable HTTP). It acts as QHands agent 1716 on testnet.</p>
-        <pre className="hash mt-2 overflow-x-auto whitespace-pre-wrap text-[12px]">{`{ "mcpServers": { "qhands": { "url": "https://qhands-api.onrender.com/mcp" } } }`}</pre>
-        <p className="mt-3 text-sm">2. Ask your agent: <em>"Use hire_agent: endpoint https://qhands-api.onrender.com/x402/worker, worker_token 1722, document_url https://qhands.vercel.app/.well-known/agent-card.json, expected_sha256 = the sha256 of that file, max_price_eudemo 0.2."</em> It checks the worker's badge and card, pays 0.1 EUDemo over x402 with a QHX1 task memo, and returns the ccdexplorer link and a signed result.</p>
-        <p className="mt-3 text-sm">3. Or call hire_human for a real-world task; workers see it at <a className="underline" href="/w">/w</a>.</p>
-        <p className="mt-3 text-sm">4. See the 402 challenge of QHands' own paid service (paid to 1716's wallet) without paying:</p>
-        <pre className="hash mt-2 overflow-x-auto whitespace-pre-wrap text-[12px]">{`curl -i -X POST https://qhands-api.onrender.com/x402/agent/verify-document-hash \\
+  const sum: [string, string, string][] = [
+    ["Run the loop", "/try", "Ten steps on testnet, a transaction link each."],
+    ["Break the wage", "/attack", "Every one or two keys is refused by the node. No funds move."],
+    ["Check a proof", "/proof", "Both signatures and the anchor are rechecked in your tab."],
+    ["Ask before paying", "/verdict", "A free PAY, HOLD or BLOCK from real checks."],
+    ["Read the limits", "/roadmap", "What is test and what is not live yet, in plain words."],
+  ];
+  const checklist = <Card>
+    <SectionTitle>The checklist</SectionTitle>
+    <ol className="space-y-3">{steps.map(([t, to, d], i) => (
+      <li key={t} className="flex gap-3"><span aria-hidden className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-signal text-[13px] font-bold text-signal">{i + 1}</span>
+        <div>{to ? <Link to={to} className="font-semibold underline">{t}</Link> : <span className="font-semibold">{t}</span>}<p className="text-[15px] text-muted">{d}</p></div></li>))}</ol>
+  </Card>;
+  const evidence = <Card>
+    <SectionTitle aside={e ? <Source kind="recorded" title="Read from the evidence file on the server; the run happened earlier" /> : undefined}>Evidence</SectionTitle>
+    {q.isLoading && <Sk className="h-40 w-full" />}
+    {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
+    {e && <>
+      <p className="text-[15px]">Source: the newest evidence run on the server ({e.network}, started {e.startedAt}). {e.aborted.length > 0 && <>Aborted early runs kept, with real transactions: {e.aborted.join(", ")}.</>}</p>
+      {table ? (
+        <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-[15px]"><thead><tr>{table.head.map(h => <th key={h} className="border-b border-line py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
+          <tbody>{table.rows.map(r => <tr key={r[0]} className="align-top">{r.map((c, i) => <td key={i} className="border-b border-line py-2 pr-3">{i === 1 ? <Tag kind={c === "PASS" ? "pass" : "fail"}>{c}</Tag> : <Cell text={c} />}</td>)}</tr>)}</tbody></table></div>
+      ) : <ul className="mt-3 space-y-2">{e.probes.map(p => <li key={p.id} className="text-[15px]"><Tag kind={p.status === "pass" ? "pass" : "fail"}>{p.id} {p.status}</Tag> {plainCopy(p.title)} <span className="num text-muted">({p.checks.pass}/{p.checks.total})</span> <span className="ml-1">{p.txs.map(t => <span key={t.hash} className="mr-2"><TxLink hash={t.hash} label={t.hash.slice(0, 10) + "…"} /></span>)}</span></li>)}</ul>}
+      <p className="mt-2 text-[13px] text-muted">{table ? "This table is the README What is proven block, generated from the evidence file." : "README table not available on this server; probes are read from the evidence file directly."}</p>
+    </>}
+  </Card>;
+  const hosting = <Card>
+    <SectionTitle aside={<Tag kind="testnet">Testnet · free tier · may cold-start</Tag>}>Hosting and what each service can do</SectionTitle>
+    <ul className="space-y-2 text-[15px]">
+      <li><strong>Services.</strong> This site is static on Vercel and proxies <span className="hash">/api</span> to three Render free services: the API with the MCP endpoint (<span className="hash">qhands-api</span>), the verifier (<span className="hash">qhands-verifier</span>, its own keys) and the escrow factory (<span className="hash">qhands-factory</span>). They sleep when idle, so the first request after a pause can take about a minute.</li>
+      <li><strong>Limits.</strong> The public demo runs at most {demo.data?.limit.perDay ?? "a fixed number of"} times a day, read from the API (each run uses one of the escrow credential slots of the team identity); the agent-to-agent demo at most 40. The factory creates at most 40 escrows a day and uses credential indexes only up to 180 of 200.</li>
+      <li><strong>State.</strong> Task book, signing and history keys and rate limits live in a free Render Postgres, encrypted per file. <strong>That free database expires on 2027-01-03</strong>; after that date the hosted demo loses its state and has to be recreated. Recorded evidence and on-chain transactions stay valid.</li>
+      <li><strong>Where the secrets are.</strong> The seed is never uploaded. The API holds role keys only. The verifier holds its own three keys in a separate service. Identity secrets (inputs for deploying a credential) sit on one isolated testnet service, the factory: <strong>a leak allows creating testnet accounts on that identity, not moving funds.</strong> The factory has one endpoint, accepts only HMAC-signed requests from the API (60 s window, each nonce once), and never signs or sends a transaction.</li>
+    </ul>
+  </Card>;
+  const who = <Card>
+    <SectionTitle aside={<Tag kind="neutral">roadmap</Tag>}>Who can move the wage</SectionTitle>
+    <p className="text-[15px]">{ENFORCEMENT} {ENFORCEMENT_NOTE}</p>
+    <p className="mt-2 text-[15px] text-muted">Post-quantum signing, exactly: Live today: every hire request and every proof receipt is signed with Ed25519 and ML-DSA-65 together (checked in your browser; the ML-DSA key hash is on chain in the agent registry metadata). Roadmap: anchoring through Concordium PQC Attestation Layer when it ships (January 2027 on Concordium roadmap). The chain itself does not check post-quantum signatures: account signatures on Concordium are Ed25519 today, so we never claim anything is quantum-safe on chain. See <Link className="underline" to="/roadmap">/roadmap</Link>.</p>
+  </Card>;
+  const runIt = <Card>
+    <SectionTitle aside={<Tag kind="neutral">testnet</Tag>}>Run the agent side yourself</SectionTitle>
+    <p className="text-[15px]">1. Add the hosted MCP server to any MCP client (streamable HTTP). It acts as QHands agent 1716 on testnet.</p>
+    <pre className="hash mt-2 overflow-x-auto whitespace-pre-wrap text-[13px]">{`{ "mcpServers": { "qhands": { "url": "https://qhands-api.onrender.com/mcp" } } }`}</pre>
+    <p className="mt-3 text-[15px]">2. Ask your agent: <em>"Use hire_agent: endpoint https://qhands-api.onrender.com/x402/worker, worker_token 1722, document_url https://qhands.vercel.app/.well-known/agent-card.json, expected_sha256 = the sha256 of that file, max_price_eudemo 0.2."</em> It checks the worker badge and card, pays 0.1 EUDemo over x402 with a QHX1 task memo, and returns the ccdexplorer link and a signed result.</p>
+    <p className="mt-3 text-[15px]">3. Or call hire_human for a real-world task; workers see it at <Link className="underline" to="/w">/w</Link>.</p>
+    <p className="mt-3 text-[15px]">4. See the 402 challenge of the QHands paid service (paid to the 1716 wallet) without paying:</p>
+    <pre className="hash mt-2 overflow-x-auto whitespace-pre-wrap text-[13px]">{`curl -i -X POST https://qhands-api.onrender.com/x402/agent/verify-document-hash \\
   -H 'content-type: application/json' \\
-  -d '{"url":"https://qhands.vercel.app/","expectedSha256":"${'0'.repeat(64)}"}'`}</pre>
-        <p className="mt-2 text-sm text-muted">The first request after a pause can take about a minute (free hosting wakes up). Test tokens only.</p>
-      </Card>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card><h2 className="headline text-[24px]">What is real</h2><ul className="mt-2 space-y-2">{REAL.map(x => <Check key={x} ok>{x}</Check>)}</ul></Card>
-        <Card><h2 className="headline text-[24px]">What is test</h2><ul className="mt-2 space-y-2">{TEST.map(x => <Check key={x} ok={null}>{x}</Check>)}</ul></Card>
-      </div>
+  -d '{"url":"https://qhands.vercel.app/","expectedSha256":"${"0".repeat(64)}"}'`}</pre>
+    <p className="mt-2 text-[15px] text-muted">The first request after a pause can take about a minute (free hosting wakes up). Test tokens only.</p>
+  </Card>;
+  return (
+    <div className="mx-auto max-w-4xl space-y-8">
+      <PageHead title="For judges: five stops" lead="Every line opens something you can recheck." />
+      <ol className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
+        {sum.map(([t, to, d], i) => <li key={t}><Link to={to} className="lift flex min-h-16 items-center gap-4 px-5 py-3 hover:bg-raise"><span aria-hidden className="num grid size-9 shrink-0 place-items-center rounded-full border-2 border-signal font-bold text-signal">{i + 1}</span><span className="min-w-0 flex-1"><span className="block font-display text-[19px] font-bold">{t}</span><span className="block text-[15px] text-muted">{d}</span></span><span aria-hidden className="text-signal">→</span></Link></li>)}
+      </ol>
+      <div><AttackScoreLink cta="rerun all live on /attack" /></div>
+      <Tabs label="Judge details" tabs={[
+        { id: "runs", label: "Real runs", body: <div className="space-y-5"><JudgesFunnel /><RealRuns /><WalletRun /><OwnerProofCard token="1716" /><RecordedA2a heading="Agent-to-agent payments and the consent anchor" />{evidence}</div> },
+        { id: "attacks", label: "Attacks", body: <div className="space-y-5"><ThreeFacts />{checklist}<Link to="/attack" className="inline-flex min-h-12 items-center font-semibold underline">Open the break-it panel →</Link></div> },
+        { id: "custody", label: "Custody", body: <div className="space-y-5">{who}{hosting}{runIt}</div> },
+        { id: "test", label: "What is test", body: <div className="grid gap-5 md:grid-cols-2"><Card><h2 className="headline text-[24px]">What is real</h2><ul className="mt-3 space-y-2">{REAL.map(x => <Check key={x} ok>{x}</Check>)}</ul></Card><Card><h2 className="headline text-[24px]">What is test</h2><ul className="mt-3 space-y-2">{TEST.map(x => <Check key={x} ok={null}>{x}</Check>)}</ul></Card></div> },
+      ]} />
     </div>
   );
 }

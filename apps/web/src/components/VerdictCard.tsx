@@ -24,7 +24,7 @@ export function VerdictCard({ v }: { v: VerdictT }) {
           <li key={c.id} className="rounded-xl border border-line bg-card p-3" data-testid={`check-${c.id}`}>
             <div className="flex flex-wrap items-center gap-2"><Tag kind={ST[c.status].kind}>{ST[c.status].text}</Tag><span className="font-semibold">{c.title}</span></div>
             <p className="mt-1 text-[14.5px] text-muted">{c.detail}</p>
-            <p className="mt-1 text-[12.5px] text-dim">Source: {c.source}{c.link && <> · <a className="underline" href={c.link.url} target="_blank" rel="noreferrer">{c.link.label} ↗</a></>}</p>
+            <p className="mt-1 text-[13px] text-dim">Source: {c.source}{c.link && <> · <a className="underline" href={c.link.url} target="_blank" rel="noreferrer">{c.link.label} ↗</a></>}</p>
           </li>
         ))}
       </ul>
@@ -36,7 +36,7 @@ export function VerdictCard({ v }: { v: VerdictT }) {
         <p className="mt-1 text-dim">{v.coverage.outOfScope.join(' ')}</p>
       </div>
       <p className="text-[14.5px]"><strong>Why:</strong> {v.reasons.join(' | ')}</p>
-      <p className="text-[12.5px] text-dim">Read {new Date(v.at).toUTCString()}. Fails closed: a check that could not run is never a pass.</p>
+      <p className="text-[13px] text-dim">Read {new Date(v.at).toUTCString()}. Fails closed: a check that could not run is never a pass.</p>
     </div>
   );
 }

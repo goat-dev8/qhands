@@ -28,11 +28,11 @@ export function BusinessProofBlock({ token, compact }: { token: string; compact?
       {p && (
         <div className="mt-1 space-y-1 text-sm">
           <p><Tag kind={p.expired ? 'fail' : 'pass'}>{p.expired ? 'expired' : 'legal name proven'}</Tag> <strong>{p.legalName}</strong>{p.legalCountry ? <> ({p.legalCountry})</> : null}: business account <span className="hash">{short(p.businessAccount, 8, 6)}</span>, designated by the owner account <span className="hash">{short(p.owner, 8, 6)}</span> in its own wallet.</p>
-          {p.simulatedIdentity && <p className="text-xs"><Tag kind="neutral">testnet · test business identity</Tag> Issued by Test IDP (Business). On testnet, Concordium provides Test IDP (Business) for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg. The legal name is test data, not checked against a company register.</p>}
+          {p.simulatedIdentity && <p className="text-[13px]"><Tag kind="neutral">testnet · test business identity</Tag> Issued by Test IDP (Business). On testnet, Concordium provides Test IDP (Business) for company identities (Concordium team guidance, 3 Dec 2026). On mainnet the same flow uses Global FinReg. The legal name is test data, not checked against a company register.</p>}
           {!compact && <p className="text-muted">{p.what}</p>}
-          {!compact && <p className="text-xs text-muted">Issuer: {p.issuer}</p>}
+          {!compact && <p className="text-[13px] text-muted">Issuer: {p.issuer}</p>}
           <p>Request <TxLink hash={p.vraTx.hash} label="VRA" /> · audit <TxLink hash={p.vaaTx.hash} label="VAA" />{p.bindingTx && <> · binding to token {q.data?.token} <TxLink hash={p.bindingTx.hash} label="QHB1 binding" /></>}</p>
-          {!compact && <details className="text-xs"><summary className="cursor-pointer underline">Owner's signed designation (re-check it yourself)</summary><pre className="mt-1 whitespace-pre-wrap break-all rounded bg-raise p-2">{p.designation.message}</pre><p className="hash mt-1 break-all">{JSON.stringify(p.designation.signature)}</p><p className="mt-1 text-muted">{p.designation.check}</p></details>}
+          {!compact && <details className="text-[13px]"><summary className="cursor-pointer underline">Owner's signed designation (re-check it yourself)</summary><pre className="mt-1 whitespace-pre-wrap break-all rounded bg-raise p-2">{p.designation.message}</pre><p className="hash mt-1 break-all">{JSON.stringify(p.designation.signature)}</p><p className="mt-1 text-muted">{p.designation.check}</p></details>}
         </div>
       )}
       <p className="mt-2 text-sm"><Link className="underline" to={`/agents/${token}/business`}>Prove the business with the owner and business wallets →</Link></p>

@@ -20,7 +20,7 @@ export default function Verdict() {
   const newest = live.data?.newestReleased?.id;
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <PageHead title="Would you pay?" lead={<>Paste an agent (token id or badge address) or a QHands task. You get <strong className="text-ink">PAY, HOLD or BLOCK</strong> with six checks, what was not checked, and why. Free, no wallet. Anything that cannot be checked is never a pass.</>} aside={<Source title="Every check reads the official Concordium badge endpoint, the registry and the policy contract when you ask" />} />
+      <PageHead title="Would you pay?" lead={<>Paste an agent or a task. You get <strong className="text-ink">PAY, HOLD or BLOCK</strong> and why. Free, no wallet.</>} aside={<Source title="Every check reads the official Concordium badge endpoint, the registry and the policy contract when you ask" />} />
       <Card>
         <form onSubmit={e => { e.preventDefault(); go(text); }} className="flex flex-col gap-3 sm:flex-row">
           <label className="sr-only" htmlFor="verdict-input">Agent token, badge address or task id</label>
@@ -41,8 +41,8 @@ export default function Verdict() {
       <Card>
         <h2 className="headline text-[24px]">Use it from an agent</h2>
         <p className="mt-2 text-[15px] text-muted">The same verdict is the MCP tool <span className="hash">hire_verdict</span> on the hosted QHands MCP server, and a plain GET:</p>
-        <pre className="hash mt-2 overflow-x-auto whitespace-pre-wrap text-[12.5px]">{`curl -s "https://qhands-api.onrender.com/verdict?agent=1716"\ncurl -s "https://qhands-api.onrender.com/verdict?task=T-f73e0c2780"`}</pre>
-        <p className="mt-3 text-[14px] text-muted">Rate limited to 20 requests a minute per client. {TEAM_RUN}: 1716 and 1722 are run by the QHands team. The paid x402 variant of this verdict is not built yet. To re-check any check without our site, see <A to="/verify" className="underline">/verify</A>.</p>
+        <pre className="hash mt-2 overflow-x-auto whitespace-pre-wrap text-[13px]">{`curl -s "https://qhands-api.onrender.com/verdict?agent=1716"\ncurl -s "https://qhands-api.onrender.com/verdict?task=T-f73e0c2780"`}</pre>
+        <p className="mt-3 text-[15px] text-muted">Rate limited to 20 requests a minute per client. {TEAM_RUN}: 1716 and 1722 are run by the QHands team. The paid x402 variant of this verdict is not built yet. To re-check any check without our site, see <A to="/verify" className="underline">/verify</A>.</p>
       </Card>
     </div>
   );

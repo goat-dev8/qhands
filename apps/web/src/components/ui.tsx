@@ -9,7 +9,7 @@ const TAG: Record<TagKind, string> = {
   testnet: 'bg-transparent text-ink border-line', neutral: 'bg-ink-tint text-ink border-line',
 };
 export function Tag({ kind = 'neutral', children, title }: { kind?: TagKind; children: ReactNode; title?: string }) {
-  return <span title={title} className={`inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold whitespace-nowrap ${TAG[kind]}`}>{(kind === 'live' || kind === 'pass') && <span aria-hidden className="size-1.5 rounded-full bg-current" />}{children}</span>;
+  return <span title={title} className={`inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${TAG[kind]}`}>{(kind === 'live' || kind === 'pass') && <span aria-hidden className="size-1.5 rounded-full bg-current" />}{children}</span>;
 }
 /** Data read from the API/chain right now. In mock API mode the same data is honestly tagged RECORDED. */
 export function Source({ kind = 'live', title }: { kind?: 'live' | 'recorded'; title?: string }) {
@@ -45,7 +45,7 @@ export function TxLink({ hash, label }: { hash: string; label?: string }) {
 export const Mono = ({ children, className = '' }: { children: ReactNode; className?: string }) => <span className={`hash text-[13px] break-all ${className}`}>{children}</span>;
 export function ErrorBox({ children }: { children: ReactNode }) { return <div role="alert" className="rounded-xl border border-bad bg-bad-tint p-3 text-sm text-bad-text">{children}</div>; }
 export function Check({ ok, children }: { ok: boolean | null; children: ReactNode }) {
-  return <li className="flex items-start gap-2 text-sm"><span aria-label={ok ? 'passed' : ok === null ? 'unknown' : 'failed'} className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ok ? 'bg-ok text-paper' : ok === null ? 'bg-raise text-ink' : 'bg-bad text-paper'}`}>{ok ? '✓' : ok === null ? '?' : '✕'}</span><span>{children}</span></li>;
+  return <li className="flex items-start gap-2 text-sm"><span aria-label={ok ? 'passed' : ok === null ? 'unknown' : 'failed'} className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${ok ? 'bg-ok text-paper' : ok === null ? 'bg-raise text-ink' : 'bg-bad text-paper'}`}>{ok ? '✓' : ok === null ? '?' : '✕'}</span><span>{children}</span></li>;
 }
 
 /** Split-flap counter: digits sit on flaps, separators stay small. The full value is the accessible name. */

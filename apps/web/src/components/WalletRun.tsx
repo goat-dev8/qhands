@@ -10,7 +10,7 @@ export function WalletRun({ compact = false }: { compact?: boolean }) {
       <p className="text-sm">On production, a worker proved age 18+ and country of residence from the Concordium Browser Wallet, the verifier checked the presentation, the contract recorded the worker, and the worker then accepted the task by signing in the wallet. The wage was locked in escrow on task <Link className="font-semibold underline" to={`/proof/${WALLET_RUN.taskId}`}>{WALLET_RUN.taskId}</Link>.</p>
       <ol className="mt-3 space-y-2">
         {WALLET_RUN.steps.map((s, i) => (
-          <li key={s.key} className="flex gap-3 text-sm"><span aria-hidden className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-signal text-xs font-bold text-signal">{i + 1}</span>
+          <li key={s.key} className="flex gap-3 text-sm"><span aria-hidden className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-signal text-[13px] font-bold text-signal">{i + 1}</span>
             <div className="min-w-0"><span className="font-semibold">{s.label}</span> <TxLink hash={s.hash} label={`${s.hash.slice(0, 10)}…`} />{!compact && <p className="text-muted">{s.note}</p>}</div></li>
         ))}
       </ol>

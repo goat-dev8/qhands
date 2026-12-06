@@ -11,6 +11,10 @@ import { RingsFacts } from '../components/QuorumRings';
 import { useProofFields } from '../lib/proofFields';
 import { Link } from 'react-router-dom';
 import { OwnerProofCard } from '../components/OwnerProofCard';
+import { Stepper } from '../design/Stepper';
+import { HIRE_STEPS, hireCurrentFromStatus } from '../design/journeys';
+import { Tabs } from '../design/blocks';
+import { Knot } from '../design/Knot';
 
 interface Kit { agentToken: string; tasks: Record<string, string>; kemSecretKey: string; label?: string }
 const parseKit = (s: string): Kit => { const k = JSON.parse(s); if (!k || typeof k.kemSecretKey !== 'string' || typeof k.tasks !== 'object') throw new Error('This is not a QHands owner key file.'); return k; };
@@ -23,17 +27,19 @@ export default function Agent() {
   const load = async (f?: File) => { if (!f) return; try { setKit(parseKit(await f.text())); setKitErr(''); } catch (e) { setKitErr(plain(e)); } };
   return (
     <div className="space-y-5">
-      <PageHead title={<>Agent #{q.data?.agentToken ?? token}: owner console</>} lead={<>Tasks, escrows, signed proofs and the sealed photos. Proofs are decrypted <strong className="text-ink">in this browser</strong> with a key file you load; the key never leaves it.</>} />
+      <PageHead title={<>Agent #{q.data?.agentToken ?? token}: owner console</>} lead="Your hires, their proofs and sealed photos. Decrypted only in this browser." />
+      <Journey tasks={q.data?.tasks} />
       {['1716', '1722'].includes(q.data?.agentToken ?? token) && <p><TeamDemo /> <span className="text-sm text-muted">Team-run agent, not an outside user.</span></p>}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-3 lg:order-1">
       {q.isLoading && <Sk className="h-32 w-full" />}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {q.data && <div className="flex flex-wrap items-center gap-2 text-sm"><Source />{token === '7002' && <TeamDemo />}</div>}
-      {q.data?.tasks.length === 0 && <Card><p className="text-sm text-muted">No tasks for this agent on this server yet.</p></Card>}
+      {q.data?.tasks.length === 0 && <Card><p className="text-[15px] text-muted">No tasks for this agent on this server yet. Connect your agent, then call hire_human.</p></Card>}
       {q.data?.tasks.map(t => <TaskRow key={t.id} t={t} kit={kit} />)}
       </div>
       <div className="space-y-3 lg:sticky lg:top-6 lg:order-2">
+      <Connect />
       <OwnerProofCard token={token} compact />
       <Card>
         <h2 className="headline text-[21px]">Owner key</h2>
@@ -79,7 +85,7 @@ function TaskRow({ t, kit }: { t: Task; kit: Kit | null }) {
             <Link to={`/proof/${t.id}`} className="inline-flex min-h-11 items-center font-semibold underline">Public proof page</Link>
           </div>
           {err && <ErrorBox>{err}</ErrorBox>}
-          {img && <figure><img src={img.url} alt="Decrypted proof photo" className="max-h-80 rounded-xl" /><figcaption className="mt-1 text-xs text-muted">Decrypted in this browser. Hash check passed. Capture: <Mono>{JSON.stringify(img.meta)}</Mono></figcaption></figure>}
+          {img && <figure><img src={img.url} alt="Decrypted proof photo" className="max-h-80 rounded-xl" /><figcaption className="mt-1 text-[13px] text-muted">Decrypted in this browser. Hash check passed. Capture: <Mono>{JSON.stringify(img.meta)}</Mono></figcaption></figure>}
           {rep && <ul className="space-y-1">{rep.map(l => <li key={l.check} className="flex gap-2"><Tag kind={l.ok ? 'pass' : 'fail'}>{l.ok ? 'ok' : 'fail'}</Tag><span>{l.check}</span></li>)}{rep.length === 0 && <li className="text-muted">Nothing to replay yet.</li>}</ul>}
         </div>
       )}
@@ -92,4 +98,39 @@ function ProofFacts({ id }: { id: string }) {
   const { q, fields } = useProofFields(id);
   if (q.isLoading) return <Sk className="h-40 w-full" />;
   return fields ? <div className="rounded-xl border border-line bg-raise px-4 py-2"><RingsFacts f={fields} /></div> : null;
+}
+
+function Journey({ tasks }: { tasks: Task[] | undefined }) {
+  const t = tasks?.[0]; if (!t) return null;
+  const cur = hireCurrentFromStatus(t.status);
+  return (
+    <section aria-label="Newest hire" className="grid items-center gap-5 rounded-3xl border border-line bg-card p-5 sm:grid-cols-[minmax(0,1fr)_200px]">
+      <div><p className="text-[15px] text-muted">Newest hire <span className="hash">{t.id}</span></p><div className="mt-3"><Stepper labels={HIRE_STEPS} current={cur} label="Hire steps for the newest task" /></div></div>
+      <div className="mx-auto hidden w-[200px] sm:block"><Knot keyRoles={null} custody={undefined} signerIdx={null} state={t.status === "released" ? "released" : "waiting"} releaseTx={t.txs.release?.hash} legend={false} /></div>
+    </section>
+  );
+}
+
+function Snip({ label, text }: { label: string; text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div><div className="flex items-center justify-between gap-2"><span className="font-semibold">{label}</span>
+      <button className="min-h-11 rounded-full border border-control px-4 font-semibold hover:bg-raise" onClick={() => { void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1800); }); }}>{done ? "Copied" : "Copy"}</button></div>
+      <pre className="hash mt-1 overflow-x-auto whitespace-pre-wrap rounded-xl bg-raise p-3 text-[13px]">{text}</pre></div>
+  );
+}
+
+function Connect() {
+  const base = "https://qhands-api.onrender.com";
+  return (
+    <Card>
+      <h2 className="headline text-[21px]">Connect your agent</h2>
+      <p className="mt-1 text-[15px] text-muted">Testnet. Pick how your agent calls us.</p>
+      <div className="mt-3"><Tabs label="Connect options" tabs={[
+        { id: "mcp", label: "MCP", body: <Snip label="Add to your MCP client" text={`{ "mcpServers": { "qhands": { "url": "${base}/mcp" } } }`} /> },
+        { id: "a2a", label: "A2A", body: <Snip label="Agent card" text={"https://qhands.vercel.app/.well-known/agent-card.json"} /> },
+        { id: "x402", label: "x402", body: <Snip label="See the 402 challenge" text={`curl -i -X POST ${base}/x402/agent/verify-document-hash`} /> },
+      ]} /></div>
+    </Card>
+  );
 }

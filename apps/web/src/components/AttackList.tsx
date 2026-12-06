@@ -45,7 +45,7 @@ function AttackRow({ c, state, run }: { c: AttackCase; state: RunState; run: () 
         <span className="min-w-0 flex-1 basis-48 text-[15px] font-semibold leading-snug">{plainCopy(c.title)}</span>
         <Tag kind={c.mechanism === 'network' ? 'live' : c.mechanism === 'local' ? 'neutral' : 'recorded'} title={MECH_TITLE[c.mechanism]}>{MECH_LABEL[c.mechanism]}</Tag>
         {done && <Tag kind={unchecked ? 'neutral' : done.pass ? 'pass' : 'fail'} title={unchecked ? done.verdictText : undefined}>{unchecked ? 'not checked' : done.pass ? 'as expected' : 'UNEXPECTED'}</Tag>}
-        {done && <span className="text-xs text-muted" data-testid={`checked-at-${c.id}`}>checked {utcShort(done.at)}</span>}
+        {done && <span className="text-[13px] text-muted" data-testid={`checked-at-${c.id}`}>checked {utcShort(done.at)}</span>}
         <Btn tone="quiet" className="!min-h-10 !px-4 !text-[14.5px]" onClick={run} busy={state.status === 'running'}>{live ? (done ? 'Run again' : 'Run check') : done ? 'Reload evidence' : 'Show evidence'}</Btn>
         <button type="button" className="min-h-10 px-1.5 text-[14px] font-semibold text-muted underline hover:text-ink" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide details' : 'Details'}</button>
       </div>
@@ -56,10 +56,10 @@ function AttackRow({ c, state, run }: { c: AttackCase; state: RunState; run: () 
           <p className="text-muted">Expected: {plainCopy(c.expect)}</p>
           <p><span className="font-semibold">Verdict: </span><Mono>{done.verdictText}</Mono></p>
           {done.checks && <SubChecks checks={done.checks} />}
-          <p className="text-xs text-muted">{done.dryRun ? 'Dry run, no funds can move. ' : ''}{plainCopy(done.source)}. Funds moved: <strong>{done.movedFunds ? 'YES' : 'no'}</strong>. Checked {utcShort(done.at)} ({done.ms} ms).</p>
-          <p className="text-xs text-muted">Evidence: {done.evidence.file ?? 'none'}{done.evidence.probe ? `, probe ${done.evidence.probe} (${done.evidence.status}${done.evidence.checks ? ', checks ' + done.evidence.checks : ''})` : ''}
+          <p className="text-[13px] text-muted">{done.dryRun ? 'Dry run, no funds can move. ' : ''}{plainCopy(done.source)}. Funds moved: <strong>{done.movedFunds ? 'YES' : 'no'}</strong>. Checked {utcShort(done.at)} ({done.ms} ms).</p>
+          <p className="text-[13px] text-muted">Evidence: {done.evidence.file ?? 'none'}{done.evidence.probe ? `, probe ${done.evidence.probe} (${done.evidence.status}${done.evidence.checks ? ', checks ' + done.evidence.checks : ''})` : ''}
             {done.evidence.txs.length === 0 && live ? (done.mechanism === 'network' ? '. Rejected before broadcast, so there is no transaction to link.' : '. No transaction is built, so there is nothing to link.') : ''}</p>
-          {done.evidence.txs.length > 0 && <p className="flex flex-wrap gap-3 text-xs">{done.evidence.txs.map(t => <TxLink key={t.hash} hash={t.hash} label={`${t.label} ${t.hash.slice(0, 10)}…`} />)}</p>}
+          {done.evidence.txs.length > 0 && <p className="flex flex-wrap gap-3 text-[13px]">{done.evidence.txs.map(t => <TxLink key={t.hash} hash={t.hash} label={`${t.label} ${t.hash.slice(0, 10)}…`} />)}</p>}
         </div>
       )}
     </li>

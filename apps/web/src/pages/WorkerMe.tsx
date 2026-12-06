@@ -1,4 +1,4 @@
-import { realRunSteps } from '../lib/realRun';
+import { WorkJourney } from '../design/WorkJourney';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -42,16 +42,10 @@ export default function WorkerMe() {
   const level = me.data?.verification.level;
   const isDemo = !!account && account === demo.data?.team.workerAccount;
   const connected = isDemo || !!(site?.connected && site.accounts.includes(account));
-  const { steps, current: cur } = realRunSteps(account, level, me.data?.tasks ?? [], connected); // progress from real data only
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <h1 className="headline text-[40px] sm:text-[56px]">My account</h1>
-      <ol className="grid grid-cols-5 gap-1.5 text-[12.5px] leading-tight" aria-label="Real run with your Concordium Wallet">
-        {steps.map(([n, d], i) => (
-          <li key={n} aria-current={i === cur ? 'step' : undefined} className={`rounded-lg border px-2 py-2 ${d ? 'border-ok/50 text-ok-text' : i === cur ? 'border-signal text-ink' : 'border-line text-muted'}`}><span className="num block text-[11.5px] text-muted">{d ? '✓ ' : ''}{i + 1}</span>{n}</li>
-        ))}
-      </ol>
-      <p className="text-sm text-muted">Real run on Concordium testnet with your own wallet account. Steps 3 to 5 happen on <Link className="underline" to="/w">Tasks near you</Link> and the task page.</p>
+      <h1 className="headline text-[36px] sm:text-[48px]">My account</h1>
+      <WorkJourney />
       <Card>
         <h2 className="headline text-[21px]">Payout account</h2>
         {wallet && !wallet.present && <div className="mt-2"><WalletInstall /></div>}

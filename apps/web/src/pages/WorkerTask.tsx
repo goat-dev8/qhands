@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Knot } from '../design/Knot';
+import { WorkJourney } from '../design/WorkJourney';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -136,7 +138,8 @@ export default function WorkerTask() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <Link to="/w" className="inline-flex min-h-11 items-center text-sm font-semibold underline">← All tasks</Link>
+      <Link to="/w" className="inline-flex min-h-11 items-center text-[15px] font-semibold underline">← All tasks</Link>
+      <WorkJourney hideNext />
       <div>
         <h1 className="headline text-[32px] sm:text-[44px]">{t.question}</h1>
         <p className="mt-1 text-sm text-muted"><span className="num">{eudemo(t.wageMicro)}</span> EUDemo (test token) · {t.status === 'posted' ? timeLeft(t.deadline) : t.status} · within <span className="num">{t.radiusM}</span> m of {t.place.label || 'the place'} · agent #{t.agentToken}</p>
@@ -160,12 +163,12 @@ export default function WorkerTask() {
           {locked && (
             <div className="mb-5 rounded-xl border border-line bg-raise p-4" data-testid="wage-chip">
               <div className="flex flex-wrap items-center gap-3"><Flap acc value={eudemo(t.wageMicro)} className="text-[36px]" label={`${eudemo(t.wageMicro)} EUDemo`} /><span className="num font-semibold">EUDemo</span><Tag kind="pass">wage locked</Tag>{t.txs.fund && <TxLink hash={t.txs.fund.hash} label="funding tx" />}</div>
-              {t.escrowAccount && <p className="mt-1 text-xs text-muted">Escrow <a className="hash underline" href={EXPLORER_ACCOUNT(t.escrowAccount)} target="_blank" rel="noreferrer">{short(t.escrowAccount, 8, 6)} ↗</a>: {t.custody?.version === 3 ? '4 keys, all 4 needed; you hold 2, the hirer holds none' : t.custody?.version === 2 ? '5 keys, 4 needed; you hold 2' : '4 keys, 3 needed'}.</p>}
-              <p className="mt-1 text-xs">Escrow EUDemo balance now: {escrow.data ? <><strong className="num">{escrow.data.eudemo}</strong> <Source /> <span className="text-muted">(includes a 100 EUDemo testnet faucet credit)</span></> : escrow.isLoading ? 'reading…' : 'unavailable'}</p>
+              {t.escrowAccount && <p className="mt-1 text-[13px] text-muted">Escrow <a className="hash underline" href={EXPLORER_ACCOUNT(t.escrowAccount)} target="_blank" rel="noreferrer">{short(t.escrowAccount, 8, 6)} ↗</a>: {t.custody?.version === 3 ? '4 keys, all 4 needed; you hold 2, the hirer holds none' : t.custody?.version === 2 ? '5 keys, 4 needed; you hold 2' : '4 keys, 3 needed'}.</p>}
+              <p className="mt-1 text-[13px]">Escrow EUDemo balance now: {escrow.data ? <><strong className="num">{escrow.data.eudemo}</strong> <Source /> <span className="text-muted">(includes a 100 EUDemo testnet faucet credit)</span></> : escrow.isLoading ? 'reading…' : 'unavailable'}</p>
             </div>
           )}
           <TaskState task={t} />
-          {note && <p className="mt-2 text-xs text-muted">{note}</p>}
+          {note && <p className="mt-2 text-[13px] text-muted">{note}</p>}
           {refusal && <div className="mt-3"><ErrorBox>{refusal}</ErrorBox></div>}
           {t.status === 'escrow_funded' && creds && cap.data?.phoneSession && (
             <div className="mt-4 rounded-xl border border-signal p-4" data-testid="phone-handover">
@@ -181,16 +184,17 @@ export default function WorkerTask() {
               {!shot ? <Capture taskId={t.id} nonceWord={creds.nonceWord} place={t.place} radiusM={t.radiusM} onCaptured={setShot} /> : (
                 <div className="space-y-3">
                   <img src={shot.previewUrl} alt="Captured proof, not yet sent" className="w-full rounded-xl" />
-                  <p className="text-xs text-muted">Sealed in this browser to the agent's key before it is uploaded. Only hashes will be public.</p>
+                  <p className="text-[13px] text-muted">Sealed in this browser to the agent's key before it is uploaded. Only hashes will be public.</p>
                   <div className="flex gap-3"><Btn tone="primary" busy={submit.isPending} onClick={() => submit.mutate()}>Seal and send</Btn><Btn tone="quiet" onClick={() => setShot(null)}>Retake</Btn></div>
                 </div>
               )}
               {submit.isError && <div className="mt-3"><ErrorBox><strong>Refused before the chain:</strong> {plain(submit.error)}{submit.error instanceof ApiError && submit.error.body.error ? <> <Mono>({String(submit.error.body.error)})</Mono></> : ''}</ErrorBox></div>}
             </div>
           )}
-          {t.proof && <p className="mt-3 text-xs text-muted">Sealed proof hashes: <Mono>{short(t.proof.plaintextSha256, 10, 6)}</Mono> / <Mono>{short(t.proof.ciphertextSha256, 10, 6)}</Mono></p>}
+          {t.proof && <p className="mt-3 text-[13px] text-muted">Sealed proof hashes: <Mono>{short(t.proof.plaintextSha256, 10, 6)}</Mono> / <Mono>{short(t.proof.ciphertextSha256, 10, 6)}</Mono></p>}
           {t.status === 'released' && (
             <div className="mt-4 space-y-2 border-t border-line pt-4">
+              <div className="mx-auto w-full max-w-[340px]"><Knot keyRoles={null} custody={t.custody?.version === 1 || t.custody?.version === 2 || t.custody?.version === 3 ? t.custody.version : undefined} signerIdx={null} state="released" releaseTx={t.txs.release?.hash} legend={false} /></div>
               <p className="font-semibold text-ok-text">Paid: {eudemo(t.wageMicro)} EUDemo is in your account. You held 0 CCD; the fee was sponsored.</p>
               <p className="flex flex-wrap gap-3">{t.txs.release && <TxLink hash={t.txs.release.hash} label="release tx" />}{t.txs.anchor && <TxLink hash={t.txs.anchor.hash} label="proof anchor" />}</p>
               <Link to={`/proof/${t.id}`} className={linkBtn('quiet')}>Open the public proof</Link>

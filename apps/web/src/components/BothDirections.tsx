@@ -38,7 +38,7 @@ export function BothDirections({ taskId }: { taskId: string }) {
           <ul className="space-y-1.5">
             {(['payee_binding', 'worker_credential', 'contract_decision'] as const).map(id => { const c = chk(id); return c ? <Check key={id} ok={ok(c.status)}><strong>{c.title}:</strong> <span className="text-muted">{c.detail}</span></Check> : null; })}
           </ul>
-          <p className="mt-2 text-xs text-dim">Verdict for this task: <strong className="text-ink">{v.data.verdict}</strong>. <a className="underline" href={`/verdict?task=${taskId}`}>All six checks</a>.</p>
+          <p className="mt-2 text-[13px] text-dim">Verdict for this task: <strong className="text-ink">{v.data.verdict}</strong>. <a className="underline" href={`/verdict?task=${taskId}`}>All six checks</a>.</p>
         </>}
         {v.isError && <p className="text-sm text-muted">The contract could not be read right now. Nothing is assumed.</p>}
       </Card>
