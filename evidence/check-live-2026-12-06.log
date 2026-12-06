@@ -1,5 +1,5 @@
 check:live  21 claims: 20 PASS, 0 FAIL, 1 UNKNOWN
-run at 2026-12-06T05:29:24.965Z (UTC), Concordium TESTNET, web https://qhands.vercel.app, api https://qhands-api.onrender.com, repository commit c39cb51
+run at 2026-12-06T07:10:53.836Z (UTC), Concordium TESTNET, web https://qhands.vercel.app, api https://qhands-api.onrender.com, repository commit 9b15745
 UNKNOWN means a hosted dependency answered 429 or 5xx or the network or node was unreachable; it is not a pass.
 
 PASS    L1  The API is up and says testnet
@@ -35,7 +35,7 @@ PASS    L14  The hosted API tells the truth about worker verification: /health n
 PASS    L15  Custody v2 attack escrow (5 keys, threshold 4): the node rejects a release signed by the three team keys alone, and a redirected worker-pre-signed refund (node dry-runs, no funds)
         3GJYqUFL...: team-keys release "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: "; redirected refund "node_rejected INVALID_ARGUMENT RpcError [INVALID_ARGUMENT]: "
 PASS    L19  Custody v3 attack escrow (4 keys, threshold 4, no hirer key): the node refuses all 14 subsets of 1 to 3 keys, a hirer key in any slot, the team keys alone and a redirected worker-pre-signed refund (node dry-runs, no funds)
-        17 cases refused on 4HSLmEYo… (chain: 1 credential, threshold 4, keys 0..3)
+        17 cases refused on 3QX26rET… (chain: 1 credential, threshold 4, keys 0..3)
 PASS    L20  Custody v3 hosted release T-5fefb6d5fb: the escrow on chain has exactly 4 keys and threshold 4 (custody v2 had a fifth, hirer key), and the wage was released by keys 0,1,2,3
         escrow 4hdWB8p7…: threshold 4, keys 0..3 (worker, workerB, verifierA, verifierB); release 6e2c934dbd… by 0,1,2,3
 PASS    L16  Self-custody custody v2 run T-35c9f4f4d8: the worker held both worker keys in their own browser, 0 CCD, the release is on chain signed by keys 1,2,3,4 and /proof says so
