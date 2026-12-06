@@ -11,3 +11,5 @@
 4. The free Postgres database expires after 30 days (see `render.yaml`); export before it does.
 
 **What stays unrecoverable.** The two self-test roots of 2026-12-02 and 2026-12-03 exist only as anchors. They are not claimed as served history.
+
+**Exported day bundles (6 Dec 2026).** `evidence/history/day-2026-12-04.json` (114 seals, anchor `1b0c9166…`) and `evidence/history/day-2026-12-05.json` (55 seals, anchor `ef525a55…`) were exported with `pnpm history:export` from the hosted API. Each one was re-checked with `node packages/verify/dist/cli.js day <date> --file evidence/history/day-<date>.json --chain` and printed DAY VERIFIED (signature, Merkle root, every ML-DSA-65 seal, previous-day link and the Concordium RegisterData anchor). The API's archive loader (`archivedDay`) serves both files as `source: "repository-archive"` when its database does not know the day. 6 Dec is not exported: today is not closed until its UTC day ends.
