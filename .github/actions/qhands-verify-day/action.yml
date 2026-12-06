@@ -20,7 +20,7 @@ inputs:
   cli-package:
     description: 'npm package that provides the qhands-verify CLI. Set it to an empty string to build the CLI from the QHands source repository instead.'
     required: false
-    default: 'qhands-verify@0.1.0'
+    default: 'qhands-verify@0.1.1'
   source-ref:
     description: Git ref of goat-dev8/qhands to build the CLI from when cli-package is empty.
     required: false
