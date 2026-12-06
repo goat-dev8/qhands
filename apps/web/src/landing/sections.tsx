@@ -21,7 +21,7 @@ export function Hero({ facts, task, at, stale }: { facts?: KnotFacts | null; tas
     <section className="relative isolate overflow-hidden px-[var(--gut)] pb-12 pt-8 sm:pt-12" aria-label="QHands">
       <ContourField className="absolute inset-0 -z-10 h-full w-full" />
       <div className="mx-auto max-w-[1240px]">
-        <Rise lines={['Your agent can’t go there.', 'A verified human can.']} className="display text-[clamp(34px,5.8vw,78px)] leading-[.98]" testId="pain" />
+        <Rise lines={['Your agent can’t go there.', 'A verified human can.']} className="display text-[clamp(34px,5.2vw,72px)] leading-[.98]" testId="pain" />
         <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
           <div className="lg:pt-6">
             <p className="max-w-[34ch] text-[19px] leading-snug text-ink sm:text-[22px]" data-testid="what-happens">The wage waits on Concordium until four keys agree the photo is real.</p>
