@@ -26,7 +26,7 @@ export function createRealAttackPort(o: { dataDir?: string; recipient: string })
       const e = await createTaskEscrow({ agent, worker, allocator: new CredentialIndexAllocator() });
       const s: Saved = { address: e.address, credNumber: e.credNumber, createTx: e.txHash, keys: { agent, worker, verifierA: e.verifierKeys.verifierA, verifierB: e.verifierKeys.verifierB } };
       writeFileSync(file, JSON.stringify(s)); return (saved = s);
-    })());
+    })().catch(e => { creating = undefined; throw e; })); // a failed attempt (a busy node) is not cached: the next call tries again
   };
   const attempt = async (roles: EscrowRole[], claimed?: number): Promise<SpendAttempt> => {
     const s = await ensure();
@@ -86,7 +86,7 @@ export function createRealAttackPortV2(o: { dataDir?: string; recipient: string;
       const e = await createTaskEscrow({ agent, worker, workerB, allocator: new CredentialIndexAllocator() });
       const s: SavedV2 = { address: e.address, credNumber: e.credNumber, createTx: e.txHash, keys: { agent, worker, workerB, verifierA: e.verifierKeys.verifierA, verifierB: e.verifierKeys.verifierB } };
       writeFileSync(file, JSON.stringify(s)); return (saved = s);
-    })());
+    })().catch(e => { creating = undefined; throw e; })); // a failed attempt (a busy node) is not cached: the next call tries again
   };
   const send = async (p: TransferParams, signers: KeySigner[]): Promise<SpendAttempt> => {
     try {
@@ -164,7 +164,7 @@ export function createRealAttackPortV3(o: { dataDir?: string; recipient: string;
       const e = await createTaskEscrow({ worker, workerB, allocator: new CredentialIndexAllocator() });
       const s: SavedV3 = { address: e.address, credNumber: e.credNumber, createTx: e.txHash, keys: { worker, workerB, verifierA: e.verifierKeys.verifierA, verifierB: e.verifierKeys.verifierB } };
       writeFileSync(file, JSON.stringify(s)); return (saved = s);
-    })());
+    })().catch(e => { creating = undefined; throw e; })); // a failed attempt (a busy node) is not cached: the next call tries again
   };
   const send = async (p: TransferParams, signers: KeySigner[]): Promise<SpendAttempt> => {
     try {
