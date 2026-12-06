@@ -7,7 +7,7 @@ export interface AnchorRead { found: boolean; matches: boolean; blockHash?: stri
 export interface Deps {
   fetch: (url: string) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
   readAnchor: (txHash: string, expectedDataHex: string, node?: string) => Promise<AnchorRead>;
-  verifyEscrow: (account: string, keys: Record<string, string>, node?: string) => Promise<{ matchesDesign: boolean; credentialThreshold: number; keyIndexes: number[] }>;
+  verifyEscrow: (account: string, keys: Record<string, string>, node?: string, version?: number) => Promise<{ matchesDesign: boolean; credentialThreshold: number; keyIndexes: number[] }>;
   log: (line: string) => void; err: (line: string) => void;
 }
 
@@ -16,7 +16,8 @@ export const USAGE = `qhands-verify: re-check QHands claims yourself. No keys, n
   qhands-verify seal <YYYY-MM-DD> <sealId> [--api URL] [--chain]      inclusion proof of one sealed event in a day root
   qhands-verify task <T-id> [--api URL | --file proof.json] [--chain] [--service-key SHA256]   receipts, Q-Seals and anchor of one task
   qhands-verify receipt <receipt-envelope.json> [--chain TXHASH] [--ed25519-pk HEX] [--mldsa-sha256 HEX]
-  qhands-verify escrow <account> --agent HEX --worker HEX --verifier-a HEX --verifier-b HEX [--worker-b HEX]
+  qhands-verify escrow <account> --agent HEX --worker HEX --verifier-a HEX --verifier-b HEX [--worker-b HEX]   custody v1 (4 keys, threshold 3) or v2 (with --worker-b: 5 keys, threshold 4)
+  qhands-verify escrow <account> --custody v3 --worker HEX --worker-b HEX --verifier-a HEX --verifier-b HEX   custody v3 (4 keys, threshold 4, no agent key; also detected when --agent is omitted and --worker-b is given)
 Every command that reads the chain accepts --grpc host:port (or $QHANDS_GRPC) for another testnet node; the default is grpc.testnet.concordium.com:20000.
 Exit code 0 only when every check passes; 2 on usage or network errors. API default: $QHANDS_API_URL or https://qhands-api.onrender.com`;
 
@@ -88,9 +89,16 @@ export async function run(argv: string[], d: Deps, env: Record<string, string | 
     }
     if (cmd === 'escrow' && argv[1]) {
       const need = (n: string) => { const v = flag(n); if (!v) throw new Error(`missing ${n}`); return v; };
-      const keys = { agent: need('--agent'), worker: need('--worker'), verifierA: need('--verifier-a'), verifierB: need('--verifier-b'), ...(flag('--worker-b') ? { workerB: flag('--worker-b')! } : {}) };
-      const r = await d.verifyEscrow(argv[1], keys, flag('--grpc'));
-      return report([{ name: `credential threshold ${flag('--worker-b') ? '4 of 5' : '3 of 4'} keys, key at each index equals the expected key`, ok: r.matchesDesign, detail: `credential threshold ${r.credentialThreshold}, keys ${r.keyIndexes.join(',')}` }], 'ESCROW STRUCTURE VERIFIED');
+      const named = flag('--custody')?.toLowerCase().replace(/^v/, '');
+      if (named !== undefined && !['1', '2', '3'].includes(named)) throw new Error('--custody must be v1, v2 or v3');
+      const version = named ? Number(named) : !flag('--agent') && flag('--worker-b') ? 3 : flag('--worker-b') ? 2 : 1;
+      if (version === 3 && flag('--agent')) throw new Error('custody v3 has no agent key: drop --agent (or use --custody v2)');
+      const keys = version === 3
+        ? { worker: need('--worker'), workerB: need('--worker-b'), verifierA: need('--verifier-a'), verifierB: need('--verifier-b') }
+        : { agent: need('--agent'), worker: need('--worker'), verifierA: need('--verifier-a'), verifierB: need('--verifier-b'), ...(version === 2 ? { workerB: need('--worker-b') } : {}) };
+      const r = await d.verifyEscrow(argv[1], keys, flag('--grpc'), version);
+      const shape = version === 3 ? '4 of 4 keys, no agent key' : version === 2 ? '4 of 5 keys' : '3 of 4 keys';
+      return report([{ name: `custody v${version}: credential threshold ${shape}, key at each index equals the expected key`, ok: r.matchesDesign, detail: `credential threshold ${r.credentialThreshold}, keys ${r.keyIndexes.join(',')}` }], 'ESCROW STRUCTURE VERIFIED');
     }
   } catch (e) { d.err('error: ' + (e instanceof Error ? e.message : String(e))); return 2; }
   d.err(USAGE); return 2;

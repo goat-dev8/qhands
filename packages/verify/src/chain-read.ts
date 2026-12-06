@@ -56,28 +56,29 @@ export async function readKeyStructure(address: string, node?: string): Promise<
 
 /**
  * Escrow designs, one table row per custody version. Adding a version means adding a row; nothing else changes.
- * TODO(feat/custody-v3): custody v3 (4 keys {worker, workerB, verifierA, verifierB}, threshold 4) is built on the feat/custody-v3 branch; add its row
- * here with the final key indexes once that branch fixes them, and select it from the flags the way `workerB` selects v2.
+ * Custody v3 has four keys {worker 0, workerB 1, verifierA 2, verifierB 3}, credential threshold 4 and NO agent key (the hirer holds no key on the escrow).
  */
 export const CUSTODY_DESIGNS = {
   1: { keys: 4, threshold: 3, index: { agent: 0, worker: 1, verifierA: 2, verifierB: 3 } },
   2: { keys: 5, threshold: 4, index: { agent: 0, worker: 1, verifierA: 2, verifierB: 3, workerB: 4 } },
+  3: { keys: 4, threshold: 4, index: { worker: 0, workerB: 1, verifierA: 2, verifierB: 3 } },
 } as const satisfies Record<number, { keys: number; threshold: number; index: Record<string, number> }>;
 export type CustodyVersion = keyof typeof CUSTODY_DESIGNS;
 export type ExpectedKeys = Partial<Record<'agent' | 'worker' | 'workerB' | 'verifierA' | 'verifierB', string>>;
 
-/** v2 when a second worker key is given, else v1 (or the version named explicitly). */
-export const custodyVersionOf = (k: ExpectedKeys): CustodyVersion => (k.workerB ? 2 : 1);
+/** Auto-detection from the keys given: no agent key but a second worker key is v3; an agent key with a second worker key is v2; an agent key alone is v1. */
+export const custodyVersionOf = (k: ExpectedKeys): CustodyVersion => (!k.agent && k.workerB ? 3 : k.workerB ? 2 : 1);
 
 /** Pure check of a read key structure against the design of its custody version: account threshold 1, the credential threshold, the key count and the key at every index. */
 export function escrowStructureMatches(s: KeyStructure, expected: ExpectedKeys, version: CustodyVersion = custodyVersionOf(expected)) {
   const d = CUSTODY_DESIGNS[version];
   const roles = Object.entries(d.index) as [keyof ExpectedKeys, number][];
-  const keysOk = s.keyIndexes.length === d.keys && roles.every(([role, i]) => !!expected[role] && s.keys[i]?.toLowerCase() === expected[role]!.toLowerCase());
+  const noAgentOk = version !== 3 || !expected.agent; // a v3 escrow has no agent key, so none can be expected
+  const keysOk = noAgentOk && s.keyIndexes.length === d.keys && roles.every(([role, i]) => !!expected[role] && s.keys[i]?.toLowerCase() === expected[role]!.toLowerCase());
   return { custodyVersion: version, matchesDesign: (s.accountThreshold ?? 1) === 1 && s.credentialThreshold === d.threshold && keysOk };
 }
 
-export async function verifyEscrowStructure(address: string, expected: ExpectedKeys, node?: string) {
+export async function verifyEscrowStructure(address: string, expected: ExpectedKeys, node?: string, version?: CustodyVersion) {
   const s = await readKeyStructure(address, node);
-  return { ...s, ...escrowStructureMatches(s, expected) };
+  return { ...s, ...escrowStructureMatches(s, expected, version) };
 }

@@ -37,6 +37,19 @@ describe('chain-read pure logic', () => {
     expect(escrowStructureMatches(v2, { ...want, workerB: k(5) })).toEqual({ custodyVersion: 2, matchesDesign: true });
     expect(CUSTODY_DESIGNS[2].threshold).toBe(4);
   });
+  it('custody v3 (4 keys {worker 0, workerB 1, verifierA 2, verifierB 3}, threshold 4, no agent key)', () => {
+    const v3 = { keyIndexes: [0, 1, 2, 3], credentialThreshold: 4, accountThreshold: 1, keys: { 0: k(2), 1: k(5), 2: k(3), 3: k(4) } };
+    const want3 = { worker: k(2), workerB: k(5), verifierA: k(3), verifierB: k(4) };
+    expect(CUSTODY_DESIGNS[3]).toEqual({ keys: 4, threshold: 4, index: { worker: 0, workerB: 1, verifierA: 2, verifierB: 3 } });
+    expect(escrowStructureMatches(v3, want3)).toEqual({ custodyVersion: 3, matchesDesign: true });
+    expect(escrowStructureMatches(v3, want3, 3).matchesDesign).toBe(true);
+    expect(escrowStructureMatches({ ...v3, credentialThreshold: 3 }, want3).matchesDesign).toBe(false);
+    expect(escrowStructureMatches({ ...v3, keys: { ...v3.keys, 1: k(9) } }, want3).matchesDesign).toBe(false);
+    expect(escrowStructureMatches({ ...v3, accountThreshold: 2 }, want3).matchesDesign).toBe(false);
+    expect(escrowStructureMatches(v3, { ...want3, agent: k(1) }, 3).matchesDesign).toBe(false); // a v3 escrow has no agent key
+    expect(escrowStructureMatches(v2, want3).matchesDesign).toBe(false); // a v2 structure is not v3
+    expect(escrowStructureMatches(v3, { agent: k(1), worker: k(2), verifierA: k(3), verifierB: k(4), workerB: k(5) }).matchesDesign).toBe(false); // v3 structure checked as v2
+  });
   it('rejects a wrong threshold, a wrong key, an extra key, a v1 structure checked as v2 and a missing expected key', () => {
     expect(escrowStructureMatches({ ...v1, credentialThreshold: 2 }, want).matchesDesign).toBe(false);
     expect(escrowStructureMatches(v1, { ...want, verifierB: k(9) }).matchesDesign).toBe(false);

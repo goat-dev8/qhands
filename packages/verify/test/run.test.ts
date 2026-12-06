@@ -3,7 +3,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateHybridKeys, generateHistoryKeys, makeQSeal, dataHashOf, sealId, buildDay, anchorMemo, hybridSign, envelopeHash, inclusionProof } from '@qhands/receipt';
-import { run, HND1, type Deps } from '../src/run.js';
+import { run, HND1, USAGE, type Deps } from '../src/run.js';
 
 const keys = generateHybridKeys(); const hk = generateHistoryKeys();
 const seals = [0, 1, 2, 3, 4].map(i => makeQSeal({ kind: (['post', 'accept', 'proof', 'attest', 'release'] as const)[i]!, taskId: 'T-0123456789', at: `2026-12-04T12:00:1${i}.000Z`, actor: 't', dataHash: dataHashOf({ i }), refs: {} }, keys));
@@ -22,6 +22,33 @@ function mk(routes: Record<string, unknown>, chain: Record<string, string> = {})
   };
   return { d, out, errs };
 }
+
+describe('qhands-verify escrow, custody v3', () => {
+  const calls: { keys: Record<string, string>; version?: number }[] = [];
+  const t = () => { const m = mk({}); m.d.verifyEscrow = async (_a, keys, _n, version) => { calls.push({ keys, version }); return { matchesDesign: true, credentialThreshold: 4, keyIndexes: [0, 1, 2, 3] }; }; return m; };
+  const k3 = ['--worker', 'w', '--worker-b', 'wb', '--verifier-a', 'va', '--verifier-b', 'vb'];
+  it('--custody v3 needs no --agent and sends the four v3 roles', async () => {
+    calls.length = 0; const m = t();
+    expect(await run(['escrow', 'acct', '--custody', 'v3', ...k3], m.d)).toBe(0);
+    expect(calls[0]).toEqual({ keys: { worker: 'w', workerB: 'wb', verifierA: 'va', verifierB: 'vb' }, version: 3 });
+    expect(m.out.join(' ')).toMatch(/custody v3: credential threshold 4 of 4 keys, no agent key/);
+  });
+  it('auto-detects v3 when --agent is omitted and --worker-b is given; keeps v2 and v1', async () => {
+    calls.length = 0; const m = t();
+    expect(await run(['escrow', 'acct', ...k3], m.d)).toBe(0); expect(calls[0].version).toBe(3);
+    expect(await run(['escrow', 'acct', '--agent', 'ag', ...k3], m.d)).toBe(0); expect(calls[1].version).toBe(2); expect(calls[1].keys.agent).toBe('ag');
+    expect(await run(['escrow', 'acct', '--agent', 'ag', '--worker', 'w', '--verifier-a', 'va', '--verifier-b', 'vb'], m.d)).toBe(0); expect(calls[2].version).toBe(1);
+  });
+  it('usage errors: v3 with --agent, v3 without --worker-b, unknown --custody; a failing structure exits 1', async () => {
+    const m = t();
+    expect(await run(['escrow', 'acct', '--custody', 'v3', '--agent', 'ag', ...k3], m.d)).toBe(2);
+    expect(await run(['escrow', 'acct', '--custody', 'v3', '--worker', 'w', '--verifier-a', 'va', '--verifier-b', 'vb'], m.d)).toBe(2);
+    expect(await run(['escrow', 'acct', '--custody', 'v9', ...k3], m.d)).toBe(2);
+    m.d.verifyEscrow = async () => ({ matchesDesign: false, credentialThreshold: 3, keyIndexes: [0, 1, 2, 3] });
+    expect(await run(['escrow', 'acct', '--custody', 'v3', ...k3], m.d)).toBe(1);
+  });
+  it('the usage text documents v3', () => { expect(USAGE).toMatch(/--custody v3/); });
+});
 
 describe('qhands-verify day', () => {
   it('passes for a genuine bundle, with the chain anchor', async () => {
