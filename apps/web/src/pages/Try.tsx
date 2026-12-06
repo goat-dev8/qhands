@@ -6,8 +6,14 @@ import { api, plain, ApiError } from '../lib/api';
 import { DemoStatusSchema, JobSchema, type Job } from '../lib/types';
 import { z } from 'zod';
 import { ms, short } from '../lib/format';
-import { Btn, Card, ErrorBox, Flap, Mono, PageHead, SectionTitle, Sk, Source, StatRow, Tag, TeamDemo, linkBtn } from '../components/ui';
-import { RingsArt, RingsFacts, type RingsStage } from '../components/QuorumRings';
+import { Btn, ErrorBox, Flap, Mono, PageHead, Sk, Source, Tag, TeamDemo, linkBtn } from '../components/ui';
+import { Stepper } from '../design/Stepper';
+import { HIRE_STEPS, hireCurrentFromJob } from '../design/journeys';
+import { Knot } from '../design/Knot';
+import { knotFactsFromProof } from '../design/live';
+import { Fold } from '../design/blocks';
+import { WatchReplay } from '../components/WatchReplay';
+import type { Role } from '../design/knotModel';
 import { useProofFields } from '../lib/proofFields';
 import { StepTimeline } from '../components/StepTimeline';
 import { EXPLORER_ACCOUNT } from '../lib/format';
@@ -44,86 +50,65 @@ export default function Try() {
   const kitHref = useKit(j);
 
   const doneKeys = new Set(j?.steps.filter(s => s.status === 'done').map(s => s.key) ?? []);
-  const stage: RingsStage = doneKeys.has('anchor') ? 4 : doneKeys.has('release') ? 3 : doneKeys.has('approve') ? 2 : doneKeys.has('locked') ? 1 : 0;
   const pf = useProofFields(j?.taskId, running);
   const signers: number[] | undefined = pf.proof?.chain?.releaseSignerSet?.senderKeyIndexes ?? pf.proof?.signerSets?.release;
   // escrow shape: custody v2 runs release with keys 1,2,3,4 of 5; runs from before v2 used keys 1,2,3 of 4. A new run (no signers yet) is v2.
-  const v3 = !signers || signers.includes(0); // custody v3 signs with keys 0,1,2,3 (4 keys, no hirer key); a new run with no signers yet is v3
   const keyTotal = !signers || signers.includes(4) ? 5 : 4;
   const stepsDone = j ? j.steps.filter(s => s.status === 'done').length : 0;
   const secs = j ? (j.state === 'running' ? elapsed : j.elapsedMs ?? 0) / 1000 : 0;
 
+  const hc = hireCurrentFromJob(j?.steps);
+  const tiedRoles: Role[] = !j ? [] : signers ? [] : [...(doneKeys.has("accept") ? ["worker", "workerB"] as Role[] : []), ...(doneKeys.has("release") ? ["verifierA", "verifierB"] as Role[] : [])];
+  const knotState = doneKeys.has("release") ? "released" : "waiting";
   return (
-    <div>
-      <PageHead title="Try it. No wallet." aside={<><TeamDemo /><Tag kind="testnet">testnet</Tag><Source title="Read from the API just now" /></>}
-        lead={<>One click runs the full loop on Concordium <strong className="text-ink">testnet</strong>: an agent hires a human, the wage is locked, a sealed photo is approved, the wage lands, the signed proof is anchored. It uses labelled <TeamDemo /> accounts, not yours.</>} />
-
-      <div className="mt-7"><StatRow n={4}>
-        <div><Flap acc value={`${stepsDone}/${j?.steps.length ?? 10}`} className="text-[34px] sm:text-[44px]" label={`${stepsDone} of ${j?.steps.length ?? 10} steps done`} /><p className="mt-2 text-[14.5px] text-muted">steps done{j ? <>, run <span className="num">{j.id}</span></> : ''}</p></div>
-        <div><Flap value={`${secs.toFixed(1)}s`} className="text-[34px] sm:text-[44px]" label={`${secs.toFixed(1)} seconds`} /><p className="mt-2 text-[14.5px] text-muted">{j?.state === 'done' ? 'hire to anchored proof' : 'elapsed'}</p></div>
-        <div><Flap value={`${signers?.length ?? 0}/${keyTotal}`} className="text-[34px] sm:text-[44px]" label={`${signers?.length ?? 0} of ${keyTotal} keys signed the release`} /><p className="mt-2 text-[14.5px] text-muted">keys signed the release{signers ? <>: <span className="num">{signers.join(', ')}</span>, after the contract decided</> : ', none yet'}</p></div>
-        <div data-testid="left-today">{left !== undefined ? <><Flap value={left} className="text-[34px] sm:text-[44px]" label={`${left} runs left`} /><p className="mt-2 text-[14.5px] text-muted">of {status.data!.limit.perDay} runs left today</p></> : <><Sk className="h-11 w-24" /><p className="mt-2 text-[14.5px] text-muted">runs left today</p></>}</div>
-      </StatRow></div>
-
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
-        <Card className="!p-5 sm:!p-6 lg:col-span-2">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2 className="headline text-[30px] sm:text-[36px]">{stage === 4 ? 'The rings hold.' : stage >= 2 ? 'The contract decided.' : stage === 1 ? 'Wage locked. Gate closed.' : (keyTotal === 5 && !v3 ? 'Five keys, one wage.' : 'Four keys, one wage.')}</h2>
-              <p className="mt-2 max-w-[48ch] text-[15.5px] text-muted">{stage === 4 ? `${v3 ? 'Four keys (both worker keys and both verifiers; the hirer has no key on this escrow)' : keyTotal === 5 ? 'Four keys (both worker keys and both verifiers)' : 'Three keys'} tied the wage after the decision; ${v3 ? 'no key, no pair and no three keys can move it' : 'the agent key alone or in any pair is refused'}; the hash is anchored on chain.` : `The contract records its decision on chain first. Only then can ${v3 || keyTotal === 5 ? 'both worker keys' : 'the worker'} and both verifiers tie the knot that moves the wage.`}</p></div>
-            {pf.fields && <Tag kind="neutral">checked in your browser</Tag>}
-          </div>
-          <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
-            <div className="mx-auto w-full max-w-[440px]"><RingsArt v3={v3} v2={keyTotal === 5 && !v3} stage={stage} wageLabel={pf.fields?.wage?.split(' ')[0]} anchorLabel={pf.fields?.anchor ?? undefined} decidedLabel={pf.fields?.decided ?? undefined} /></div>
-            <RingsFacts f={pf.fields ?? { task: j?.taskId, agent: status.data ? `#${status.data.team.agentToken}` : undefined, worker: status.data ? short(status.data.team.workerAccount, 8, 6) : undefined, wage: '1.0 EUDemo' }} />
-          </div>
-        </Card>
-
-        <div className="contents">
-          <Card className="self-start">
-            {status.isLoading && <div className="space-y-2"><Sk className="h-5 w-64" /><Sk className="h-5 w-72" /></div>}
-            {status.data && (
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[14.5px]">
-                <dt className="text-muted">Agent</dt><dd>token <Mono>#{status.data.team.agentToken}</Mono> (Concordium registry) paying from <a className="hash underline" href={EXPLORER_ACCOUNT(status.data.team.agentAccount)} target="_blank" rel="noreferrer">{short(status.data.team.agentAccount, 8, 6)} ↗</a></dd>
-                <dt className="text-muted">Worker</dt><dd><a className="hash underline" href={EXPLORER_ACCOUNT(status.data.team.workerAccount)} target="_blank" rel="noreferrer">{short(status.data.team.workerAccount, 8, 6)} ↗</a> holds 0 CCD; fees are sponsored</dd>
-                <dt className="text-muted">Wage</dt><dd><span className="num">1.0</span> EUDemo (a test token, not money)</dd>
-              </dl>
-            )}
-            {status.isError && <ErrorBox>{plain(status.error)} Try the live checks on /attack instead.</ErrorBox>}
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Btn tone="primary" busy={running} disabled={left === 0 || status.isError} onClick={() => start.mutate()} className="min-w-56">
-                {running ? 'Running on testnet…' : j ? 'Run it again' : 'Run the full loop'}
-              </Btn>
+    <div className="space-y-8">
+      <PageHead title="Watch a hire." lead="One click runs the whole loop on Concordium testnet. No wallet." aside={<><TeamDemo /><Tag kind="testnet">testnet</Tag><Source title="Read from the API just now" /></>} />
+      <div className="rounded-3xl border border-line bg-card p-5 sm:p-7"><Stepper labels={HIRE_STEPS} current={hc} label="Hire journey" pending={running} /></div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
+        <section aria-label="The knot for this run" className="rounded-3xl border border-line bg-card p-5 sm:p-7">
+          <Knot {...(pf.proof ? knotFactsFromProof(pf.proof) : { custody: 3 as const })} tied={signers ? undefined : tiedRoles} state={knotState} releaseTx={pf.proof?.txs?.release?.hash} replay={j?.id ? j.id.length : 0} caption="The cords tie as the steps land." />
+        </section>
+        <div className="space-y-5">
+          <div className="rounded-3xl border border-line bg-card p-5 sm:p-7">
+            <p className="font-display text-[24px] font-bold leading-tight">{j?.state === "done" ? "Wage paid, proof anchored." : running ? "Running on testnet…" : "Ready when you are."}</p>
+            <p className="mt-1 text-[15.5px] text-muted">{j?.state === "done" ? "Open the public proof and recheck it in your browser." : "An agent hires a human, the wage locks, a sealed photo is approved, four keys release."}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              {j?.state === "done" && j.taskId ? <Link to={`/proof/${j.taskId}`} className={linkBtn("primary")}>Open the public proof <span className="arr" aria-hidden>→</span></Link> : null}
+              <Btn tone={j?.state === "done" ? "quiet" : "primary"} busy={running} disabled={left === 0 || status.isError} onClick={() => start.mutate()}>{running ? "Running on testnet…" : j ? "Run it again" : "Run the full loop"}</Btn>
+              {kitHref && <Link to={kitHref} className="text-[15px] font-semibold underline decoration-line underline-offset-4">Open the owner console with this run’s key</Link>}
             </div>
-            {left === 0 && <p role="alert" className="mt-3 text-sm text-bad-text">The daily limit is used up (it resets at 00:00 UTC). Open the recorded run on <Link className="underline" to="/judges">/judges</Link>: its transactions are real.</p>}
+            {left === 0 && <p role="alert" className="mt-3 text-[14.5px] text-bad-text">The daily limit is used up (resets 00:00 UTC). See the recorded runs on <Link className="underline" to="/judges">/judges</Link>.</p>}
             {startError && <div className="mt-3"><ErrorBox>{startError}</ErrorBox></div>}
-          </Card>
-
-          {jobId && (
-            <Card className="self-start">
-              <SectionTitle aside={j && <span className="num text-sm text-muted" aria-live="off">{j.state === 'running' ? `${ms(elapsed)} …` : `total ${ms(j.elapsedMs)}`}</span>}>Run {j ? <span className="hash text-base font-normal text-muted">{j.id}</span> : ''}</SectionTitle>
-              {!j && !job.isError && <div className="space-y-3">{Array.from({ length: 10 }, (_, i) => <Sk key={i} className="h-6 w-full" />)}</div>}
-              {job.isError && <ErrorBox>{plain(job.error)}</ErrorBox>}
-              {j && <StepTimeline steps={j.steps} />}
-              {j?.state === 'failed' && <div className="mt-3"><ErrorBox>The run stopped: {j.error}. Nothing is hidden: the steps above show how far it got, and every transaction that did happen is linked.</ErrorBox></div>}
-              {j?.state === 'done' && (
-                <div className="mt-4 space-y-3 border-t border-line pt-4">
-                  <p className="flex items-center gap-2 font-semibold text-ok-text"><span aria-hidden>✓</span> Done: wage paid, proof anchored, replay all checks ok.</p>
-                  <div className="flex flex-wrap gap-3">
-                    <Link to={`/proof/${j.taskId}`} className={linkBtn('primary')}>Open the public proof page</Link>
-                    {kitHref && <Link to={kitHref} className={linkBtn('quiet')}>Open the owner console with this run's key</Link>}
-                  </div>
-                </div>
-              )}
-            </Card>
-          )}
+            {status.isError && <div className="mt-3"><ErrorBox>{plain(status.error)} Try the live checks on /attack instead.</ErrorBox></div>}
+            {j?.state === "failed" && <div className="mt-3"><ErrorBox>The run stopped: {j.error}. The steps show how far it got; every transaction that did happen is linked.</ErrorBox></div>}
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-line py-5">
+            <div><Flap acc value={`${stepsDone}/${j?.steps.length ?? 11}`} className="text-[30px] sm:text-[38px]" label={`${stepsDone} of ${j?.steps.length ?? 11} steps done`} /><p className="mt-2 text-[14.5px] text-muted">steps done</p></div>
+            <div><Flap value={`${secs.toFixed(1)}s`} className="text-[30px] sm:text-[38px]" label={`${secs.toFixed(1)} seconds`} /><p className="mt-2 text-[14.5px] text-muted">{j?.state === "done" ? "hire to anchored proof" : "elapsed"}</p></div>
+            <div><Flap value={`${signers?.length ?? 0}/${keyTotal}`} className="text-[30px] sm:text-[38px]" label={`${signers?.length ?? 0} of ${keyTotal} keys signed the release`} /><p className="mt-2 text-[14.5px] text-muted">keys signed the release</p></div>
+            <div data-testid="left-today">{left !== undefined ? <><Flap value={left} className="text-[30px] sm:text-[38px]" label={`${left} runs left`} /><p className="mt-2 text-[14.5px] text-muted">of {status.data!.limit.perDay} runs left today</p></> : <><Sk className="h-10 w-24" /><p className="mt-2 text-[14.5px] text-muted">runs left today</p></>}</div>
+          </div>
         </div>
-        {j?.taskId && pf.proof?.policy && <div className="lg:col-span-2"><PolicyTxs policy={pf.proof.policy} title="The contract's decision on this run" /></div>}
       </div>
-      {status.data && status.data.recent.length > 0 && (
-        <section className="mt-8" aria-label="Recent hire-a-human runs"><h2 className="headline mb-3 text-2xl">Recent hire-a-human runs</h2>
-          <ul className="divide-y divide-line border-y border-line text-sm">{status.data.recent.map(r => <li key={r.jobId} className="flex flex-wrap items-center gap-2 py-2.5"><Tag kind={r.state === 'done' ? 'pass' : 'fail'}>{r.state}</Tag><Mono>{r.jobId}</Mono>{r.taskId && <Link className="underline" to={`/proof/${r.taskId}`}>proof</Link>}<span className="text-muted">{new Date(r.startedAt).toLocaleString()} {r.elapsedMs ? `(${ms(r.elapsedMs)})` : ''}</span></li>)}</ul></section>
-      )}
-      <AgentHireTrack />
+      <div className="space-y-3">
+        {jobId && <Fold title={<>All {j?.steps.length ?? 11} steps, with their transactions {j && <span className="num ml-2 text-[14px] font-normal text-muted">run {j.id}</span>}</>} defaultOpen={running}>
+          {!j && !job.isError && <div className="space-y-3">{Array.from({ length: 10 }, (_, i) => <Sk key={i} className="h-6 w-full" />)}</div>}
+          {job.isError && <ErrorBox>{plain(job.error)}</ErrorBox>}
+          {j && <StepTimeline steps={j.steps} />}
+        </Fold>}
+        {j?.taskId && pf.proof?.policy && <PolicyTxs policy={pf.proof.policy} title="The contract’s decision on this run" />}
+        <Fold title="Who runs this demo">
+          {status.data ? <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+            <dt>Agent</dt><dd>token <Mono>#{status.data.team.agentToken}</Mono> paying from <a className="hash underline" href={EXPLORER_ACCOUNT(status.data.team.agentAccount)} target="_blank" rel="noreferrer">{short(status.data.team.agentAccount, 8, 6)} ↗</a></dd>
+            <dt>Worker</dt><dd><a className="hash underline" href={EXPLORER_ACCOUNT(status.data.team.workerAccount)} target="_blank" rel="noreferrer">{short(status.data.team.workerAccount, 8, 6)} ↗</a>, 0 CCD, fees sponsored</dd>
+            <dt>Wage</dt><dd><span className="num">1.0</span> EUDemo, a test token</dd>
+          </dl> : <Sk className="h-16 w-full" />}
+          <p>Both are <TeamDemo /> accounts run by the team, not yours.</p>
+        </Fold>
+        <Fold title="Replay the newest released task"><WatchReplay /></Fold>
+        {status.data && status.data.recent.length > 0 && <Fold title="Recent hire-a-human runs"><ul className="divide-y divide-line">{status.data.recent.map(r => <li key={r.jobId} className="flex flex-wrap items-center gap-2 py-2.5"><Tag kind={r.state === "done" ? "pass" : "fail"}>{r.state}</Tag><Mono>{r.jobId}</Mono>{r.taskId && <Link className="underline" to={`/proof/${r.taskId}`}>proof</Link>}<span>{new Date(r.startedAt).toLocaleString()} {r.elapsedMs ? `(${ms(r.elapsedMs)})` : ""}</span></li>)}</ul></Fold>}
+        <Fold title="Agent hires agent (x402)"><AgentHireTrack /></Fold>
+      </div>
     </div>
   );
 }

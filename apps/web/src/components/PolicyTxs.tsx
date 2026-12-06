@@ -20,7 +20,7 @@ export function PolicyTxs({ policy, title = "The contract's decision" }: { polic
       <ul className="space-y-2 text-sm" data-testid="policy-txs">
         {ROWS.map(([k, label, what]) => { const h = hashOf(txs[k]); return (
           <li key={k} className="grid gap-x-3 sm:grid-cols-[120px_minmax(0,1fr)]"><span className="font-medium"><span className="hash text-[13px]">{label}</span></span>
-            <span className="min-w-0">{h ? <TxLink hash={h} label={short(h, 12, 8)} /> : <span className="text-muted">not sent for this task</span>}<span className="block text-xs text-muted">{what}</span></span></li>
+            <span className="min-w-0">{h ? <TxLink hash={h} label={short(h, 12, 8)} /> : <span className="text-muted">not sent for this task</span>}<span className="block text-[13px] text-muted">{what}</span></span></li>
         ); })}
       </ul>
       {policy.memo && <p className="mt-3 text-sm">Release memo <Mono>{policy.memo}</Mono>, which links the payment to the contract's attest.</p>}

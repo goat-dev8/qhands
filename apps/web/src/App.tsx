@@ -9,6 +9,7 @@ import Worker from './pages/Worker';
 
 const WorkerTask = lazy(() => import('./pages/WorkerTask'));
 const WorkerMe = lazy(() => import('./pages/WorkerMe'));
+const Overview = lazy(() => import('./pages/Overview'));
 const Agent = lazy(() => import('./pages/Agent'));
 const Phone = lazy(() => import('./pages/Phone'));
 const OwnerProof = lazy(() => import('./pages/OwnerProof'));
@@ -31,6 +32,7 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
+          <Route path="app" element={<Overview />} />
           <Route path="try" element={<Try />} />
           <Route path="attack" element={<Attack />} />
           <Route path="w" element={<Worker />} />

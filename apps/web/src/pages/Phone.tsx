@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Stepper } from '../design/Stepper';
 import { photoCheckWords } from '../lib/walletTx';
 import { phoneSteps } from '../lib/phoneSteps';
 import { Link, useParams } from 'react-router-dom';
@@ -42,10 +43,11 @@ export default function Phone() {
   return (
     <div className="mx-auto max-w-md space-y-4">
       <PageHead title={<>Photo task, from your phone</>} lead="A real task on Concordium testnet. You only do the camera step; a verified worker account in a wallet does the rest." />
+      <Stepper labels={['Share location', 'Agent posts task', 'Worker accepts', 'Take the photo', 'Photo sent']} current={Math.min(step, 5)} label="Phone steps" />
       {secret.length <= 8 && <ErrorBox>This link is incomplete: it must end with # and the session secret.</ErrorBox>}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {s && (
-        <ol className="grid grid-cols-5 gap-1 text-[11.5px] leading-tight" aria-label="Steps">
+        <ol className="grid grid-cols-5 gap-1 text-[13px] leading-tight" aria-label="Steps">
           {phoneSteps(s, t).map(p => <li key={p.n} data-state={p.state} className={`rounded-lg border px-1.5 py-1.5 ${p.state === 'done' ? 'border-ok/50 text-ok-text' : p.state === 'refused' ? 'border-bad/50 bg-bad-tint text-bad-text' : p.state === 'current' ? 'border-signal text-ink' : 'border-line text-muted'}`}><span className="num block">{p.n}</span>{p.label}</li>)}
         </ol>
       )}
@@ -71,7 +73,7 @@ export default function Phone() {
           {!shot ? <Capture taskId={t.id} nonceWord={s.nonceWord} place={t.place} radiusM={t.radiusM} onCaptured={setShot} /> : (
             <div className="space-y-3">
               <img src={shot.previewUrl} alt="Captured proof, not yet sent" className="w-full rounded-xl" />
-              <p className="text-xs text-muted">It is sealed on this phone to the hirer agent's key before upload. After you send it, the hirer agent opens it and shows it for a minute at a temporary link so agent 1722 can hash it (a paid check); then it is deleted. Only hashes stay public.</p>
+              <p className="text-[13px] text-muted">It is sealed on this phone to the hirer agent's key before upload. After you send it, the hirer agent opens it and shows it for a minute at a temporary link so agent 1722 can hash it (a paid check); then it is deleted. Only hashes stay public.</p>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-5" checked={agree} onChange={e => setAgree(e.target.checked)} />I agree to that temporary link.</label>
               <div className="flex gap-3"><Btn tone="primary" busy={busy} disabled={!agree} onClick={() => void send()}>Seal and send</Btn><Btn tone="quiet" onClick={() => setShot(null)}>Retake</Btn></div>
             </div>

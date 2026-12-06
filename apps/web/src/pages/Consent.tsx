@@ -43,7 +43,7 @@ export default function Consent() {
       {blob && <Card>
         <h2 className="headline text-[21px]">Approved and verified</h2>
         <p className="mt-1 text-sm">The signature checks out against the keys the chain holds for your account. Give this to the agent as <code>consent_wallet</code>; it works for this one hire, within one hour.</p>
-        <pre className="hash mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-raise p-2 text-xs" data-testid="consent-blob">{blob}</pre>
+        <pre className="hash mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-raise p-2 text-[13px]" data-testid="consent-blob">{blob}</pre>
       </Card>}
       <Card>
         <h2 className="headline text-[21px]">Two ways to say yes</h2>
@@ -53,7 +53,7 @@ export default function Consent() {
           <div className="rounded-xl border border-line p-3"><p className="font-semibold">On-chain anchor <code>consent_tx</code></p>
             <p className="mt-1 text-muted">The owner account sends a RegisterData transaction carrying <code>QHC1</code> + the SHA-256 of the exact question. Anyone can recheck it on the explorer later, without trusting QHands. It costs one transaction fee and is also single-use. Recorded run: <a className="underline" href="https://ccdexplorer.io/testnet/transaction/264b335c963c768eb62d8766c01d96b27e86393919f19444b1f95da5040e3993" target="_blank" rel="noreferrer">264b335c…3993</a> (agent-to-agent hire above the cap; the replay was refused).</p></div>
         </div>
-        <p className="mt-2 text-xs text-muted">The agent passes one of the two to <code>hire_human</code> or <code>hire_agent</code>. Concordium's Human Consent Request in the ID App is on Concordium's roadmap; QHands does not use it yet.</p>
+        <p className="mt-2 text-[13px] text-muted">The agent passes one of the two to <code>hire_human</code> or <code>hire_agent</code>. Concordium's Human Consent Request in the ID App is on Concordium's roadmap; QHands does not use it yet.</p>
       </Card>
       <Card>
         <h2 className="headline text-[21px]">Recorded run</h2>

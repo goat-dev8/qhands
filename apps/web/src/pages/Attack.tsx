@@ -6,8 +6,10 @@ import { api, plain } from '../lib/api';
 import { AttackCaseSchema, AttackResultSchema } from '../lib/types';
 import { AttackList, errState, type RunState } from '../components/AttackList';
 import { KeyGrid } from '../components/KeyGrid';
-import { Btn, Card, ErrorBox, Flap, PageHead, Sk, Source, StatRow, Tag } from '../components/ui';
-import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
+import { Btn, ErrorBox, Flap, PageHead, Sk, Source, StatRow, Tag } from '../components/ui';
+import { KeyPanel } from '../design/KeyPanel';
+import { Fold, ThreeFacts, RealVsTest } from '../design/blocks';
+import { Reveal } from '../design/motion';
 import { RevokePanel } from '../components/RevokePanel';
 import { NOT_CHECKED_VERDICTS, runOneAtATime } from '../lib/attackRun';
 
@@ -45,68 +47,33 @@ export default function Attack() {
   const movedVal = mine ? moved : sv ? sv.movedFunds : 0;
   const big = 'text-[34px] sm:text-[44px]';
   return (
-    <div>
-      <PageHead title="Try to break it." lead={<>Network checks offer a signed transaction to the Concordium node, which refuses it. Local checks run API code or read the registry. <strong className="text-ink">No funds move in either.</strong> <Tag kind="recorded">recorded tx</Tag> cases are real transactions from an earlier run, linked, not re-run.</>}
-        aside={q.data && <Source title="Live checks run against the node or the API code on request" />} />
-      <div className="mt-5"><StatRow n={3}>
-        <div><Flap acc value={live.length} className={big} label={`${live.length} live checks`} /><p className="mt-2 text-[14.5px] text-muted" data-testid="attack-split">{network.length} network checks (the node) · {local.length} local checks (API code, no transaction)</p></div>
+    <div className="space-y-8">
+      <PageHead title="Break it yourself." lead="Pick the keys. Ask the real Concordium node to move the wage." aside={q.data && <Source title="Live checks run against the node or the API code on request" />} />
+      <Reveal className="rounded-3xl border border-line bg-card p-5 sm:p-8"><KeyPanel /></Reveal>
+      <ThreeFacts />
+      <StatRow n={3}>
+        <div><Flap acc value={live.length} className={big} label={`${live.length} live checks`} /><p className="mt-2 text-[14.5px] text-muted" data-testid="attack-split">{network.length} network (the node) · {local.length} local (API code)</p></div>
         <div><Flap value={scoreVal} className={big} label={scoreSub} testId="attack-score-flap" /><p className="mt-2 text-[14.5px] text-muted">{scoreSub}</p></div>
         <div><Flap value={movedVal} className={big} label={`${movedVal} checks moved funds`} /><p className="mt-2 text-[14.5px] text-muted">times the wage moved</p></div>
-      </StatRow></div>
-      <div className="mt-5 flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <div className="flex flex-col gap-5">
-          <Card className="!p-5 sm:!p-6">
-            <div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="headline text-[28px] sm:text-[32px]">Who can move the wage?</h2><Tag kind="pass">custody v3 · new tasks · 4 keys, threshold 4, no hirer key</Tag></div>
-            {q.isLoading ? <Sk className="h-72 w-full" /> : q.data ? <KeyGrid version={3} cases={q.data.cases} states={states} run={id => void run(id)} /> : null}
-          </Card>
-          <Card className="!p-5 sm:!p-6">
-            <div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="headline text-[24px] sm:text-[28px]">The custody v2 escrow</h2><Tag kind="neutral">custody v2 · tasks before v3 · 5 keys, threshold 4</Tag></div>
-            {q.isLoading ? <Sk className="h-72 w-full" /> : q.data ? <KeyGrid version={2} cases={q.data.cases} states={states} run={id => void run(id)} /> : null}
-          </Card>
-          <Card className="!p-5 sm:!p-6">
-            <div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="headline text-[24px] sm:text-[28px]">The older escrow shape</h2><Tag kind="neutral">custody v1 · tasks posted before v2 · 4 keys, threshold 3</Tag></div>
-            {q.isLoading ? <Sk className="h-60 w-full" /> : q.data ? <KeyGrid version={1} cases={q.data.cases} states={states} run={id => void run(id)} /> : null}
-          </Card>
-        </div>
-        <Card className="order-first flex flex-col gap-4 !p-5 sm:!p-6 lg:order-none">
-          <h2 className="headline text-[28px] sm:text-[32px]">No key alone. No pair.</h2>
-          <p className="text-[15.5px] text-muted">The first grid is the escrow every new task gets (custody v3: four keys, needs all four, no hirer key); the second is custody v2 (five keys, needs four) and the third the oldest shape (four keys, needs three), which earlier tasks keep. {ENFORCEMENT} {ENFORCEMENT_NOTE} <a className="underline decoration-signal underline-offset-4" href="https://github.com/goat-dev8/qhands/blob/main/docs/E4b.md" target="_blank" rel="noreferrer">E4b (hirer key + both worker keys + one verifier) cannot be assembled on a v3 escrow because the hirer has no key on it; it stays open for tasks created under custody v1 and v2. Read the status and what remains →</a></p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Btn tone="primary" onClick={runAll} busy={all || q.isLoading} disabled={!q.data}>{q.isLoading ? 'Waking the API (free host, up to a minute)…' : 'Run all now'}</Btn>
-            <span className="text-sm text-muted">{live.length} checks, one at a time</span>
-            <span className="num text-sm text-muted" data-testid="attack-score">{answered.length > 0 ? <><strong className="text-ink">{passed}</strong> of {answered.length} behaved as expected</> : 'not run yet'}</span>
-          </div>
-          <p className="text-sm text-muted" data-testid="attack-server-live">{sv && sv.newestAt
-            ? <>Stored results kept by the API (anyone's run counts): <strong className="text-ink">{sv.passed} of {sv.run}</strong> behaved as expected, the wage moved {sv.movedFunds} times, {storedLabel(sv)}. Your own run above starts from zero.</>
-            : 'No live results stored on the API yet: yours will be the first.'}</p>
-          <p className="text-sm text-muted">First node check on a fresh server creates the one-time attack escrows (custody v3: 4 keys, threshold 4, no hirer key; custody v2: 5 keys, threshold 4; and the older custody v1 shape: 4 keys, threshold 3; all hold nothing), which can take a minute. Cases are labelled with the escrow they run against.</p>
-        </Card>
+      </StatRow>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Btn tone="quiet" onClick={runAll} busy={all || q.isLoading} disabled={!q.data}>{q.isLoading ? "Waking the API (up to a minute)…" : "Run all now"}</Btn>
+        <span className="text-[14.5px] text-muted">{live.length} checks, one at a time</span>
+        <span className="num text-[14.5px] text-muted" data-testid="attack-score">{answered.length > 0 ? <><strong className="text-ink">{passed}</strong> of {answered.length} behaved as expected</> : "not run yet"}</span>
       </div>
-      <div className="mt-8 space-y-10">
-        {q.isLoading && <div className="space-y-3">{Array.from({ length: 6 }, (_, i) => <Sk key={i} className="h-20 w-full" />)}</div>}
+      <p className="text-[14.5px] text-muted" data-testid="attack-server-live">{sv && sv.newestAt ? <>Stored by the API: <strong className="text-ink">{sv.passed} of {sv.run}</strong> behaved as expected, wage moved {sv.movedFunds} times, {storedLabel(sv)}.</> : "No live results stored yet: yours will be the first."}</p>
+      <div className="space-y-3">
+        <Fold title="Every key set on the custody v3 escrow" defaultOpen><div className="mb-3"><Tag kind="pass">custody v3 · 4 keys, all needed, no hirer key</Tag></div>{q.isLoading ? <Sk className="h-72 w-full" /> : q.data ? <KeyGrid version={3} cases={q.data.cases} states={states} run={id => void run(id)} /> : null}</Fold>
+        <Fold title="Older escrows (custody v2 and v1)"><div className="space-y-6"><div><Tag kind="neutral">custody v2 · 5 keys, threshold 4</Tag><div className="mt-3">{q.data ? <KeyGrid version={2} cases={q.data.cases} states={states} run={id => void run(id)} /> : <Sk className="h-60 w-full" />}</div></div><div><Tag kind="neutral">custody v1 · 4 keys, threshold 3</Tag><div className="mt-3">{q.data ? <KeyGrid version={1} cases={q.data.cases} states={states} run={id => void run(id)} /> : <Sk className="h-48 w-full" />}</div></div></div></Fold>
+        <RealVsTest title="What is real, what is test"><p><a className="underline decoration-signal underline-offset-4" href="https://github.com/goat-dev8/qhands/blob/main/docs/E4b.md" target="_blank" rel="noreferrer">E4b (hirer key + both worker keys + one verifier) cannot be assembled on a v3 escrow because the hirer has no key on it; it stays open for tasks created under custody v1 and v2. Read the status and what remains →</a></p></RealVsTest>
+      </div>
+      <div className="space-y-3">
+        {q.isLoading && <div className="space-y-3">{Array.from({ length: 3 }, (_, i) => <Sk key={i} className="h-16 w-full" />)}</div>}
         {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
-        {q.data && network.length > 0 && (
-          <section aria-label="Network checks">
-            <h2 className="headline mb-1 text-[28px]">Network checks: {network.length}</h2>
-            <p className="mb-4 text-sm text-muted">Each one offers a signed transaction to the Concordium node, which refuses it before broadcast. No funds move.</p>
-            <AttackList cases={network} run={run} states={states} />
-          </section>
-        )}
-        {q.data && local.length > 0 && (
-          <section aria-label="Local checks">
-            <h2 className="headline mb-1 text-[28px]">Local checks: {local.length}</h2>
-            <p className="mb-4 text-sm text-muted">These run API code on a synthetic input, or read the registry. They build and send no transaction. No funds move.</p>
-            <AttackList cases={local} run={run} states={states} />
-          </section>
-        )}
-        {q.data && recorded.length > 0 && (
-          <section aria-label="Recorded transactions">
-            <h2 className="headline mb-1 text-[28px]">Recorded transactions: {recorded.length}</h2>
-            <p className="mb-4 text-sm text-muted">Real transactions from an earlier run, linked here. They are not re-run.</p>
-            <AttackList cases={recorded} run={run} states={states} />
-          </section>
-        )}
-        <section aria-label="Revoke demo"><RevokePanel /></section>
+        {q.data && network.length > 0 && <Fold title={<h2 className="headline text-[22px]">Network checks: {network.length}</h2>}><p className="mb-4">Each offers a signed transaction to the node, which refuses it before broadcast. No funds move.</p><AttackList cases={network} run={run} states={states} /></Fold>}
+        {q.data && local.length > 0 && <Fold title={<h2 className="headline text-[22px]">Local checks: {local.length}</h2>}><p className="mb-4">API code on a synthetic input, or a registry read. No transaction. No funds move.</p><AttackList cases={local} run={run} states={states} /></Fold>}
+        {q.data && recorded.length > 0 && <Fold title={<h2 className="headline text-[22px]">Recorded transactions: {recorded.length}</h2>}><p className="mb-4">Real transactions from earlier runs, linked, not re-run.</p><AttackList cases={recorded} run={run} states={states} /></Fold>}
+        <Fold title="Revoke the worker, and the payment stops"><RevokePanel /></Fold>
       </div>
     </div>
   );

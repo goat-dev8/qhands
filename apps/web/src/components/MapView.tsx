@@ -55,7 +55,7 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
       if (me) { const d = document.createElement('div'); d.className = 'size-4 rounded-full border-[3px] border-paper bg-ink shadow-[0_0_0_6px_rgba(215,242,90,.25)]'; d.setAttribute('aria-label', 'You are here'); markers.current.push(new ml.Marker({ element: d }).setLngLat([me.lon, me.lat]).addTo(m)); }
       for (const p of pins) {
         const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Task ${p.label}`); b.textContent = p.label;
-        b.className = `rounded-full border-2 border-paper px-2.5 py-1 text-xs font-bold shadow-[0_4px_14px_rgba(0,0,0,.5)] ${p.selected ? 'bg-ink text-paper' : 'bg-signal text-paper'}`;
+        b.className = `rounded-full border-2 border-paper px-2.5 py-1 text-[13px] font-bold shadow-[0_4px_14px_rgba(0,0,0,.5)] ${p.selected ? 'bg-ink text-paper' : 'bg-signal text-paper'}`;
         b.onclick = e => { e.stopPropagation(); onPick(p.id); };
         markers.current.push(new ml.Marker({ element: b }).setLngLat([p.lon, p.lat]).addTo(m));
       }
@@ -76,8 +76,8 @@ export default function MapView({ center, pins, onPick, me }: { center: { lat: n
   return (
     <div className="relative">
       <div ref={el} role="region" aria-label="Map of nearby tasks" className="h-64 overflow-hidden rounded-2xl border border-line bg-card sm:h-[420px]" />
-      {tiles !== 'ok' && <p role="status" className="pointer-events-none absolute left-3 top-3 max-w-[80%] rounded-full border border-line bg-paper/90 px-3 py-1 text-[12.5px] text-muted">{tiles === 'loading' ? 'Loading the base map…' : 'Base map tiles did not load here; the task pins and the list below are the same live data.'}</p>}
-      {pins.length === 0 && <p role="status" className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-line bg-paper/90 px-3 py-1 text-[12.5px] text-muted">No open task in this area right now.</p>}
+      {tiles !== 'ok' && <p role="status" className="pointer-events-none absolute left-3 top-3 max-w-[80%] rounded-full border border-line bg-paper/90 px-3 py-1 text-[13px] text-muted">{tiles === 'loading' ? 'Loading the base map…' : 'Base map tiles did not load here; the task pins and the list below are the same live data.'}</p>}
+      {pins.length === 0 && <p role="status" className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-line bg-paper/90 px-3 py-1 text-[13px] text-muted">No open task in this area right now.</p>}
     </div>
   );
 }

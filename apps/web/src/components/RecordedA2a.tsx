@@ -10,7 +10,7 @@ export function RecordedA2a({ heading = 'Recorded agent-to-agent runs (real test
         {A2A_RUNS.map(r => (
           <li key={r.key} className="py-2.5">
             <div>{r.label} <span className="text-muted">· {r.at}</span></div>
-            <a className="break-all font-mono text-[12.5px] underline" href={explorerTx(r.hash)} target="_blank" rel="noreferrer">{r.hash}</a>
+            <a className="break-all font-mono text-[13px] underline" href={explorerTx(r.hash)} target="_blank" rel="noreferrer">{r.hash}</a>
           </li>
         ))}
       </ul>

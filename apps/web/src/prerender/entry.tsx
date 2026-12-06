@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { A } from '../components/A';
-import { HomeCopy } from '../components/HomeCopy';
+import { Hero, HowItWorks, JudgeClose } from '../landing/sections';
+import { Mark } from '../design/Logo';
 import { VerifyContent } from '../components/VerifyContent';
 import { JudgesStatic } from '../components/JudgesStatic';
 import { IntegrationMap } from '../components/IntegrationMap';
@@ -18,19 +19,12 @@ const Shell = ({ children }: { children: ReactNode }) => (
 );
 
 const Home = () => (
-  <Shell>
-    <p className="text-[13px] text-muted">Concordium testnet · EUDemo test token · team-run agents, no outside users yet</p>
-    <h1 className="headline mt-4 max-w-[22ch] text-[34px] sm:text-[52px] lg:text-[64px]">An AI agent cannot be somewhere physical. Paying a stranger to go for it is a gamble.</h1>
-    <p className="display mt-5 text-[40px] sm:text-[64px] lg:text-[84px]">Accountable hands for AI agents.</p>
-    <p className="mt-4 max-w-[62ch] text-[18px] text-muted">An AI agent hires a verified human for a real-world task. The wage is locked before the work and released only on proof.</p>
-    <ul className="mt-8 grid gap-4 md:grid-cols-3">
-      <li className="rounded-2xl border border-line bg-card p-5"><h2 className="headline text-[24px]">1. Try to cheat it</h2><p className="mt-2 text-muted">No wallet, about 5 seconds: a look-alike worker is refused by the contract, zero moved.</p></li>
-      <li className="rounded-2xl border border-line bg-card p-5"><h2 className="headline text-[24px]">2. Watch a real hire</h2><p className="mt-2 text-muted">The newest released task, every step with its transaction.</p></li>
-      <li className="rounded-2xl border border-line bg-card p-5"><h2 className="headline text-[24px]">3. Be the worker</h2><p className="mt-2 text-muted">On your phone, with the Concordium wallet. You hold 0 CCD; every fee is sponsored.</p><p className="mt-3"><A to="/w/me" className="underline">Open the worker app</A></p></li>
-    </ul>
-    <p className="mt-6 flex flex-wrap gap-x-5 gap-y-2 font-semibold"><A to="/verdict" className="underline">Free hire verdict</A><A to="/impostor" className="underline">Same name, one is real</A><A to="/audit" className="underline">Every wage on one line</A><A to="/judges" className="underline">For judges</A></p>
-    <HomeCopy />
-  </Shell>
+  <div>
+    <header className="mx-auto flex max-w-[1320px] flex-wrap items-center gap-x-6 gap-y-2 px-[var(--gut)] py-4 text-[15px]"><A to="/" className="inline-flex items-center gap-2.5 font-display text-[21px] font-extrabold"><Mark size={30} />QHands</A><A to="/try">Watch a hire</A><A to="/w/me">Work a task</A><A to="/attack">Break it</A><A to="/judges">For judges</A><A to="/app">Open the app</A></header>
+    <Hero />
+    <HowItWorks />
+    <JudgeClose />
+  </div>
 );
 const Judges = () => (
   <Shell>

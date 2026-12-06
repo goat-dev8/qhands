@@ -9,7 +9,7 @@ const TAG: Record<TagKind, string> = {
   testnet: 'bg-transparent text-ink border-line', neutral: 'bg-ink-tint text-ink border-line',
 };
 export function Tag({ kind = 'neutral', children, title }: { kind?: TagKind; children: ReactNode; title?: string }) {
-  return <span title={title} className={`inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold whitespace-nowrap ${TAG[kind]}`}>{(kind === 'live' || kind === 'pass') && <span aria-hidden className="size-1.5 rounded-full bg-current" />}{children}</span>;
+  return <span title={title} className={`inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${TAG[kind]}`}>{(kind === 'live' || kind === 'pass') && <span aria-hidden className="size-1.5 rounded-full bg-current" />}{children}</span>;
 }
 /** Data read from the API/chain right now. In mock API mode the same data is honestly tagged RECORDED. */
 export function Source({ kind = 'live', title }: { kind?: 'live' | 'recorded'; title?: string }) {
@@ -20,19 +20,19 @@ export const TeamDemo = () => <Tag kind="team" title="Run by the Hands team on t
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'ink' | 'quiet' | 'danger'; busy?: boolean };
 const BTN = {
-  primary: 'bg-signal text-paper hover:brightness-105 border-signal', ink: 'bg-ink text-paper hover:bg-white border-ink',
+  primary: 'bg-signal text-paper border-signal [--wipe:rgba(20,18,14,.16)]', ink: 'bg-ink text-paper hover:bg-white border-ink',
   quiet: 'bg-transparent text-ink border-line hover:border-control hover:bg-raise', danger: 'bg-bad text-paper border-bad',
 };
 export function Btn({ tone = 'ink', busy, className = '', children, disabled, ...rest }: BtnProps) {
   return (
     <button {...rest} disabled={disabled || busy} aria-busy={busy || undefined}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] px-5 py-2 text-[15.5px] font-semibold transition-[background-color,border-color,filter] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${BTN[tone]} ${className}`}>
+      className={`btn inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] px-5 py-2 text-[15.5px] font-semibold transition-[background-color,border-color,filter] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${BTN[tone]} ${className}`}>
       {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}{children}
     </button>
   );
 }
 export const linkBtn = (tone: 'primary' | 'ink' | 'quiet' = 'ink') =>
-  `inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] px-5 py-2 text-[15.5px] font-semibold no-underline transition-[background-color,border-color,filter] duration-150 ${BTN[tone]}`;
+  `btn inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] px-5 py-2 text-[15.5px] font-semibold no-underline transition-[background-color,border-color,filter] duration-150 ${BTN[tone]}`;
 
 export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`rounded-2xl border border-line bg-card p-4 sm:p-5 ${className}`}>{children}</div>;
 export const Sk = ({ className = '' }: { className?: string }) => <div aria-hidden className={`skeleton ${className}`} />;
@@ -45,7 +45,7 @@ export function TxLink({ hash, label }: { hash: string; label?: string }) {
 export const Mono = ({ children, className = '' }: { children: ReactNode; className?: string }) => <span className={`hash text-[13px] break-all ${className}`}>{children}</span>;
 export function ErrorBox({ children }: { children: ReactNode }) { return <div role="alert" className="rounded-xl border border-bad bg-bad-tint p-3 text-sm text-bad-text">{children}</div>; }
 export function Check({ ok, children }: { ok: boolean | null; children: ReactNode }) {
-  return <li className="flex items-start gap-2 text-sm"><span aria-label={ok ? 'passed' : ok === null ? 'unknown' : 'failed'} className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ok ? 'bg-ok text-paper' : ok === null ? 'bg-raise text-ink' : 'bg-bad text-paper'}`}>{ok ? '✓' : ok === null ? '?' : '✕'}</span><span>{children}</span></li>;
+  return <li className="flex items-start gap-2 text-sm"><span aria-label={ok ? 'passed' : ok === null ? 'unknown' : 'failed'} className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${ok ? 'bg-ok text-paper' : ok === null ? 'bg-raise text-ink' : 'bg-bad text-paper'}`}>{ok ? '✓' : ok === null ? '?' : '✕'}</span><span>{children}</span></li>;
 }
 
 /** Split-flap counter: digits sit on flaps, separators stay small. The full value is the accessible name. */
@@ -68,8 +68,8 @@ export function StatRow({ children, n }: { children: ReactNode; n: number }) {
 /** Page header: big Archivo headline, one lead line, optional actions on the right. */
 export function PageHead({ title, lead, aside }: { title: ReactNode; lead?: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0"><h1 className="headline text-[44px] sm:text-[64px] lg:text-[76px]">{title}</h1>{lead && <div className="mt-3 max-w-[60ch] text-[17.5px] text-muted">{lead}</div>}</div>
+    <div className="pagehead flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0"><h1 className="headline">{title}</h1>{lead && <div className="mt-2 max-w-[58ch] text-[17px] text-muted">{lead}</div>}</div>
       {aside && <div className="flex flex-wrap items-center gap-2">{aside}</div>}
     </div>
   );

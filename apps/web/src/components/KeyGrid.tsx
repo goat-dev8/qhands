@@ -21,9 +21,9 @@ export function KeyGrid({ cases, states, run, version = 1 }: { cases: AttackCase
     return (
       <button key={id} type="button" onClick={() => run(id)} disabled={st.status === 'running'}
         aria-label={`${name}: ${done ? (done.pass ? 'refused by the node, as expected' : 'UNEXPECTED, check the result') : st.status === 'running' ? 'checking' : 'not checked yet, run this check'}`}
-        className={`relative grid min-h-16 place-items-center overflow-hidden rounded-xl border-[1.5px] px-1 text-center font-mono text-[12px] font-semibold transition-[border-color,color] sm:min-h-20 sm:text-[13px] ${cls}`}>
+        className={`relative grid min-h-16 place-items-center overflow-hidden rounded-xl border-[1.5px] px-1 text-center font-mono text-[13px] font-semibold transition-[border-color,color] sm:min-h-20 sm:text-[13px] ${cls}`}>
         {done?.pass && <span aria-hidden className="absolute inset-x-[-10%] top-1/2 h-[2.5px] -rotate-[24deg] bg-bad" />}
-        <span className="relative">{i === j ? `${i}` : `${i}+${j}`}<span className="block font-sans text-[11.5px] font-semibold">{done ? (done.pass ? 'refused' : 'MOVED?') : st.status === 'running' ? 'checking' : 'run'}</span></span>
+        <span className="relative">{i === j ? `${i}` : `${i}+${j}`}<span className="block font-sans text-[13px] font-semibold">{done ? (done.pass ? <>refused<br />0 moved</> : 'MOVED?') : st.status === 'running' ? 'checking' : <span aria-hidden className="inline-block size-1.5 rounded-full bg-dim" />}</span></span>
       </button>
     );
   };
@@ -36,19 +36,19 @@ export function KeyGrid({ cases, states, run, version = 1 }: { cases: AttackCase
     return (
       <button key={id} type="button" onClick={() => run(id)} disabled={st.status === 'running'}
         aria-label={`${name}: ${done ? (done.pass ? 'refused by the node, as expected' : 'UNEXPECTED, check the result') : st.status === 'running' ? 'checking' : 'not checked yet, run this check'}`}
-        className={`relative grid min-h-16 place-items-center overflow-hidden rounded-xl border-[1.5px] px-1 text-center font-mono text-[12px] font-semibold transition-[border-color,color] sm:min-h-20 sm:text-[13px] ${cls}`}>
+        className={`relative grid min-h-16 place-items-center overflow-hidden rounded-xl border-[1.5px] px-1 text-center font-mono text-[13px] font-semibold transition-[border-color,color] sm:min-h-20 sm:text-[13px] ${cls}`}>
         {done?.pass && <span aria-hidden className="absolute inset-x-[-10%] top-1/2 h-[2.5px] -rotate-[24deg] bg-bad" />}
-        <span className="relative">{idx.join('+')}<span className="block font-sans text-[11.5px] font-semibold">{done ? (done.pass ? 'refused' : 'MOVED?') : st.status === 'running' ? 'checking' : `all but ${ROLES[omit][1]}`}</span></span>
+        <span className="relative">{idx.join('+')}<span className="block font-sans text-[13px] font-semibold">{done ? (done.pass ? <>refused<br />0 moved</> : 'MOVED?') : st.status === 'running' ? 'checking' : `all but ${ROLES[omit][1]}`}</span></span>
       </button>
     );
   };
   return (
     <div>
       <div className={`grid ${version === 2 ? 'grid-cols-[minmax(64px,auto)_repeat(5,minmax(0,1fr))]' : 'grid-cols-[minmax(64px,auto)_repeat(4,minmax(0,1fr))]'} gap-1.5 sm:gap-2`}>
-        <div />{ROLES.map(([, n, k]) => <div key={n} className="pb-1 text-center text-[12.5px] leading-tight text-muted"><span className="block font-semibold text-ink">{n}</span>{k}</div>)}
-        {ROLES.map(([, n, k], i) => [<div key={`l${i}`} className="flex flex-col justify-center pr-1 text-[12.5px] leading-tight text-muted"><span className="font-semibold text-ink">{n}</span>{k}</div>, ...ROLES.map((_, j) => cell(i, j))])}
+        <div />{ROLES.map(([, n, k]) => <div key={n} className="pb-1 text-center text-[13px] leading-tight text-muted"><span className="block font-semibold text-ink">{n}</span>{k}</div>)}
+        {ROLES.map(([, n, k], i) => [<div key={`l${i}`} className="flex flex-col justify-center pr-1 text-[13px] leading-tight text-muted"><span className="font-semibold text-ink">{n}</span>{k}</div>, ...ROLES.map((_, j) => cell(i, j))])}
       </div>
-      {version === 3 && <div className="mt-3"><p className="mb-1.5 text-[12.5px] font-semibold text-ink">Any three of the four keys</p><div className="grid grid-cols-4 gap-1.5 sm:gap-2">{ROLES.map((_, k) => triple(k))}</div></div>}
+      {version === 3 && <div className="mt-3"><p className="mb-1.5 text-[13px] font-semibold text-ink">Any three of the four keys</p><div className="grid grid-cols-4 gap-1.5 sm:gap-2">{ROLES.map((_, k) => triple(k))}</div></div>}
       <p className="mt-3 text-[13.5px] text-muted">Diagonal: one key alone. Above it: every pair. Tap a cell to ask the node.{version === 3 ? ' All four signatures are needed, so any set of three or fewer is short. There is no hirer key on this escrow at all.' : version === 2 ? ' Four signatures are needed, so any set of three or fewer is short.' : ''}</p>
     </div>
   );

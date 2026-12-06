@@ -11,7 +11,8 @@ import { getWorkerAccount } from '../lib/worker';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
 import { useAgentProofs } from '../lib/agentProofs';
 import { Btn, Card, ErrorBox, Flap, PageHead, Sk, Source, StatRow, linkBtn } from '../components/ui';
-import { ENFORCEMENT, ENFORCEMENT_NOTE, ENFORCEMENT_V2, ENFORCEMENT_NOTE_V2 } from '../lib/copy';
+import { WorkJourney } from '../design/WorkJourney';
+import { RealVsTest } from '../design/blocks';
 
 const MapView = lazy(() => import('../components/MapView'));
 const DEFAULT = { lat: R.place.lat, lon: R.place.lon };
@@ -44,6 +45,7 @@ export default function Worker() {
     <div>
       <PageHead title="Tasks near you" lead="You see who's behind the agent. Your wage is locked before you leave."
         aside={<Link to="/w/me" className={linkBtn('quiet')}>{account ? 'My account' : 'Set up my account'}</Link>} />
+      <div className="mt-4"><WorkJourney /></div>
       {geo.status !== 'ok' && (
         <p className="mt-3 text-sm text-muted" role="status">
           {geo.status === 'asking' ? 'Asking for your location…' : geo.status === 'idle' ? '' : `${geo.message} Showing tasks around the recorded test place.`}{' '}
@@ -96,9 +98,9 @@ export function TaskCard({ t, onWho }: { t: Task; onWho: () => void }) {
       <div className="flex flex-wrap items-end gap-3"><Flap acc value={eudemo(t.wageMicro)} className="text-[38px]" label={`wage ${eudemo(t.wageMicro)} EUDemo`} /><span className="pb-1 text-[14px] leading-snug text-muted">EUDemo test wage,<br />locked on chain when you accept</span></div>
       <p className="text-sm text-muted"><span className="num">{t.distanceM !== undefined ? km(t.distanceM) : ''}</span>{t.distanceM !== undefined ? ' away · ' : ''}<span className="num">{timeLeft(t.deadline)}</span> · {t.place.label || 'place'} · agent #{t.agentToken}</p>
       <div className={`grid ${t.custody?.version === 2 ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5`} aria-label={t.custody?.version === 3 ? 'Who can release the wage: all four of these keys, after the contract records its decision; you hold two, there is no hirer key' : t.custody?.version === 2 ? 'Who can release the wage: four of these five keys, after the contract records its decision; you hold two' : 'Who can release the wage: three of these four keys, after the contract records its decision (task from before custody v2)'}>
-        {(t.custody?.version === 3 ? KEYS_V3 : t.custody?.version === 2 ? KEYS_V2 : KEYS_V1).map(([k, n]) => <span key={k} className={`rounded-lg border px-2 py-1.5 text-[12px] leading-tight ${n === 'You' ? 'border-signal text-signal' : 'border-line text-muted'}`}>{k}<b className={`block text-[13px] ${n === 'You' ? '' : 'text-ink'}`}>{n}</b></span>)}
+        {(t.custody?.version === 3 ? KEYS_V3 : t.custody?.version === 2 ? KEYS_V2 : KEYS_V1).map(([k, n]) => <span key={k} className={`rounded-lg border px-2 py-1.5 text-[13px] leading-tight ${n === 'You' ? 'border-signal text-signal' : 'border-line text-muted'}`}>{k}<b className={`block text-[13px] ${n === 'You' ? '' : 'text-ink'}`}>{n}</b></span>)}
       </div>
-      <p className="text-[14px] text-muted">{t.custody?.version === 3 ? <>{ENFORCEMENT} {ENFORCEMENT_NOTE}</> : <>{ENFORCEMENT_V2} {ENFORCEMENT_NOTE_V2}</>}</p>
+      <RealVsTest v3={t.custody?.version === 3} title="What is real, what is test" />
       <div className="flex flex-wrap gap-2">
         <Btn tone="quiet" onClick={onWho}>Who's behind this agent</Btn>
         <Link to={`/w/task/${t.id}`} className={linkBtn('primary')}>Open task</Link>

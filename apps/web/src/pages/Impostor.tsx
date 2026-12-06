@@ -15,7 +15,7 @@ export default function Impostor() {
   const bad = tx(/LOOK-ALIKE/), good = tx(/HONEST/);
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <PageHead title="Same name. One is real." lead={<>An agent posts a task that needs a worker resident in <strong className="text-ink">{live.data?.country ?? ev.data?.country ?? 'US'}</strong>. Two workers show the name <strong className="text-ink">{live.data?.displayName ?? ev.data?.displayNameShownToTheAgent ?? 'Sam Rivera'}</strong>. The contract, not a human, picks the right one.</>}
+      <PageHead title="Same name. One is real." lead="Two workers, one display name. The contract, not a human, picks the right one."
         aside={<><Tag kind="team">TEAM DEMO</Tag><Source title="Contract answers read from testnet just now" /></>} />
       <p className="text-[14.5px] text-muted">Both workers are TEAM DEMO accounts run by the team (no outside users). The display name lives only in the app; the chain knows accounts. No new agent registration was made for this.</p>
       {(live.isLoading || ev.isLoading) && <Sk className="h-72 w-full" />}
@@ -52,7 +52,7 @@ export default function Impostor() {
         </ol>
         {ev.data && <p className="mt-3 text-sm text-muted">Recorded run <span className="hash">{ev.data.file}</span> ({ev.data.at.slice(0, 19).replace('T', ' ')} UTC). {ev.data.label}.</p>}
         <div className="mt-3 flex flex-wrap gap-3"><A to="/attack" className="underline">All attack cases</A><A to="/verdict" className="underline">Free hire verdict</A>{live.data && <Btn tone="quiet" onClick={() => void live.refetch()} busy={live.isFetching}>Ask the contract again</Btn>}</div>
-        <p className="mt-2 text-xs text-dim">Contract read at {live.data?.readAt} · {live.data?.source} · <Mono>{live.data?.lookAlike.account ? short(live.data.lookAlike.account, 8, 4) : ''}</Mono></p>
+        <p className="mt-2 text-[13px] text-dim">Contract read at {live.data?.readAt} · {live.data?.source} · <Mono>{live.data?.lookAlike.account ? short(live.data.lookAlike.account, 8, 4) : ''}</Mono></p>
       </Card>
     </div>
   );
