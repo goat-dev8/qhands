@@ -35,13 +35,16 @@ export class WorkerSide {
       if (p.kind === 'refund_presign') {
         // custody v2: the only refund the escrow can make without me: the whole wage back to the hirer, escrow nonce 1
         const task = (await this.http.get(`/tasks/${this.taskId}`)).task;
-        const v = await verifyPresignedRefund(p.params as TransferParams, p.digest, { escrow: task.escrowAccount, agentAccount: task.agentAccount, micro: task.wageMicro, taskId: this.taskId });
+        const ver = task.custody?.version === 3 ? 3 : 2;
+        const v = await verifyPresignedRefund(p.params as TransferParams, p.digest, { escrow: task.escrowAccount, agentAccount: task.agentAccount, micro: task.wageMicro, taskId: this.taskId, version: ver });
         if (!v.ok) throw new Error('refusing to pre-sign the refund: ' + v.reason);
-        await this.http.post(`/tasks/${this.taskId}/signatures`, { role: 'worker', actionId: p.actionId, signature: await signDigestHex(p.digest, this.key.signingKey) }, this.hdr());
+        // custody v3: BOTH worker keys pre-sign the same fixed refund (the hirer holds no escrow key, so nobody else can complete it)
+        await this.http.post(`/tasks/${this.taskId}/signatures`, { role: 'worker', actionId: p.actionId, signature: await signDigestHex(p.digest, this.key.signingKey), ...(ver === 3 ? { signatureB: await signDigestHex(p.digest, this.keyB.signingKey) } : {}) }, this.hdr());
         done.push(p.kind); continue;
       } else if (p.kind === 'escrow_deploy') {
         const prep = p.params as PreparedEscrow;
-        const v = this.verifyEscrow(prep, { worker: this.key.publicKey, ...(p.signatureB ? { workerB: this.keyB.publicKey } : {}) });
+        const task = (await this.http.get(`/tasks/${this.taskId}`)).task;
+        const v = this.verifyEscrow(prep, { worker: this.key.publicKey, ...(p.signatureB ? { workerB: this.keyB.publicKey } : {}) }, task.custody?.version ? { version: task.custody.version } : {});
         if (!v.ok) throw new Error('refusing to sign escrow deployment: ' + v.reason);
       } else if (p.kind === 'policy_accept' || p.kind === 'policy_submit_proof') {
         if (!this.opts.accountKey) throw new Error(`${p.kind} needs the worker account key`);

@@ -12,7 +12,7 @@ export interface VerifierPartialSigs { verifierA?: string; verifierB?: string }
 export interface VerifierPartialKeys { verifierA?: string; verifierB?: string }
 export type VerifierRole = 'a' | 'b' | 'ab';
 
-export interface CosignDeployRequest { taskId: string; prep: PreparedEscrow; agentSig: string; workerSig: string; /** custody v2: the worker's second key */ workerSigB?: string }
+export interface CosignDeployRequest { taskId: string; prep: PreparedEscrow; /** absent in custody v3 (no hirer key on the escrow) */ agentSig?: string; workerSig: string; /** custody v2: the worker's second key */ workerSigB?: string }
 
 export type ReleaseReason = 'approved' | 'auto_release' | 'arbiter_release';
 export type RefundReason = 'no_proof_by_deadline' | 'arbiter_refund';
@@ -63,6 +63,8 @@ export interface AttestRequest {
   taskId: string; policyTaskId: string; kind: 'release' | 'refund'; reason: ReleaseReason | RefundReason;
   /** release by the agent: signature of the agent's escrow key over approvalDigestHex(policyTaskId, proofHash) */
   approvalSig?: string;
+  /** custody v3 only: the hirer's approval key (the escrow holds no hirer key, so the approval is checked against the key announced at hire) */
+  agentPublicKey?: string;
   /** the task's qhands_policy instance "<index,subindex>" (absent = the verifier's current instance) */
   policyInstance?: string;
 }
