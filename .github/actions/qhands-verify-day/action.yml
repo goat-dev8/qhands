@@ -1,9 +1,10 @@
 name: qhands-verify-day
-description: Re-verify the QHands daily history root (SLH-DSA signature, Merkle root, ML-DSA seals, chain link, Concordium anchor) without trusting Ed25519.
+description: Re-verify the QHands daily history root (SLH-DSA signature, Merkle root, ML-DSA seals, chain link, Concordium testnet anchor) without trusting Ed25519 or the API.
 inputs:
   api-url:
     description: Base URL of a QHands API serving /history/<date>
-    required: true
+    required: false
+    default: https://qhands-api.onrender.com
   date:
     description: Day to verify (YYYY-MM-DD). Defaults to yesterday (UTC).
     required: false
@@ -12,16 +13,47 @@ inputs:
     description: Pinned sha256 of the SLH-DSA history public key (recommended).
     required: false
     default: ''
+  task:
+    description: Optional QHands task id (T-...) whose receipts and Q-Seals are re-verified as well.
+    required: false
+    default: ''
+  cli-package:
+    description: 'npm package that provides the qhands-verify CLI. Empty (default) builds the CLI from the QHands source repository, because it is not on npm yet.'
+    required: false
+    default: ''
+  source-ref:
+    description: Git ref of goat-dev8/qhands to build the CLI from when cli-package is empty.
+    required: false
+    default: main
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@v4
       with: { node-version: 22 }
-    - shell: bash
+    - name: Get the CLI from the source repository
+      if: inputs.cli-package == ''
+      shell: bash
+      env: { REF: '${{ inputs.source-ref }}' }
+      run: |
+        git clone --depth 1 --branch "$REF" https://github.com/goat-dev8/qhands.git "$RUNNER_TEMP/qhands-src"
+        cd "$RUNNER_TEMP/qhands-src"
+        corepack enable
+        pnpm install --frozen-lockfile --filter @qhands/verify...
+        node scripts/build-verify.mjs
+        echo "QHANDS_VERIFY=node $RUNNER_TEMP/qhands-src/packages/verify/dist/cli.js" >> "$GITHUB_ENV"
+    - name: Use the published CLI
+      if: inputs.cli-package != ''
+      shell: bash
+      env: { PKG: '${{ inputs.cli-package }}' }
+      run: echo "QHANDS_VERIFY=npx --yes $PKG" >> "$GITHUB_ENV"
+    - name: Verify
+      shell: bash
       env:
         QHANDS_API_URL: ${{ inputs.api-url }}
         DAY: ${{ inputs.date }}
         PIN: ${{ inputs.history-key-sha256 }}
+        TASK: ${{ inputs.task }}
       run: |
         DAY="${DAY:-$(date -u -d 'yesterday' +%F)}"
-        npx --yes @qhands/verify day "$DAY" --api "$QHANDS_API_URL" --chain ${PIN:+--history-key "$PIN"}
+        $QHANDS_VERIFY day "$DAY" --api "$QHANDS_API_URL" --chain ${PIN:+--history-key "$PIN"}
+        if [ -n "$TASK" ]; then $QHANDS_VERIFY task "$TASK" --api "$QHANDS_API_URL" --chain; fi

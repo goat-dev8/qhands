@@ -363,6 +363,37 @@ importers:
 
   packages/verify:
     dependencies:
+      '@concordium/web-sdk':
+        specifier: 12.0.3
+        version: 12.0.3(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
+      '@grpc/grpc-js':
+        specifier: ^1.14.7
+        version: 1.14.7
+      '@noble/ciphers':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/curves':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/post-quantum':
+        specifier: 0.7.1
+        version: 0.7.1
+      '@scure/bip39':
+        specifier: ^2.0.1
+        version: 2.4.0
+      dotenv:
+        specifier: ^17.0.0
+        version: 17.4.2
+      pg:
+        specifier: ^8.13.0
+        version: 8.23.1
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
+    devDependencies:
       '@qhands/chain':
         specifier: workspace:*
         version: link:../chain

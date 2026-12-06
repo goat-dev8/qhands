@@ -30,6 +30,8 @@ jobs:
         run: pnpm --filter ./apps/web typecheck
       - name: tests (packages, API, MCP, verifier, factory)
         run: pnpm exec vitest run --reporter=default --reporter=json --outputFile=vitest-core.json
+      - name: build the verification CLI bundle
+        run: pnpm build:verify
       - name: tests (web)
         working-directory: apps/web
         run: pnpm exec vitest run --reporter=default --reporter=json --outputFile=../../vitest-web.json

@@ -1,12 +1,57 @@
 {
   "name": "@qhands/verify",
   "version": "0.1.0",
-  "description": "Verify QHands records without any keys: daily SLH-DSA history roots, hybrid receipts and escrow key structures on Concordium.",
+  "description": "Re-verify QHands records yourself, with no keys and no trust in the API: daily SLH-DSA history roots, per-seal inclusion proofs, task receipts and Q-Seals, and escrow key structures, checked against Concordium testnet.",
   "license": "MIT",
   "type": "module",
-  "bin": { "qhands-verify": "src/cli.ts" },
-  "main": "src/cli.ts",
-  "files": ["src", "README.md"],
-  "publishConfig": { "access": "public" },
-  "dependencies": { "@qhands/chain": "workspace:*", "@qhands/receipt": "workspace:*" }
+  "bin": {
+    "qhands-verify": "dist/cli.js"
+  },
+  "main": "dist/cli.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "concordium",
+    "verification",
+    "merkle",
+    "slh-dsa",
+    "ml-dsa",
+    "testnet",
+    "qhands"
+  ],
+  "homepage": "https://qhands.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/goat-dev8/qhands.git",
+    "directory": "packages/verify"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-verify.mjs",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@concordium/web-sdk": "12.0.3",
+    "@grpc/grpc-js": "^1.14.7",
+    "@noble/ciphers": "^2.4.0",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "0.7.1",
+    "@scure/bip39": "^2.0.1",
+    "dotenv": "^17.0.0",
+    "pg": "^8.13.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@qhands/chain": "workspace:*",
+    "@qhands/receipt": "workspace:*"
+  }
 }

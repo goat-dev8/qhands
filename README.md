@@ -9,7 +9,7 @@
   <a href="https://www.npmjs.com/package/qhands"><img alt="npm qhands" src="https://img.shields.io/npm/v/qhands?style=for-the-badge&label=npx%20qhands&color=D7F25A&labelColor=11100D"></a>
   <a href="https://ccdexplorer.io/testnet"><img alt="Concordium testnet" src="https://img.shields.io/badge/Concordium-testnet_only-EDE6D6?style=for-the-badge&labelColor=11100D"></a>
   <a href="https://github.com/goat-dev8/qhands/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/goat-dev8/qhands/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=11100D&color=D7F25A"></a>
-  <a href="https://github.com/goat-dev8/qhands/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/badge/tests-569_passing_in_CI-D7F25A?style=for-the-badge&labelColor=11100D"></a>
+  <a href="https://github.com/goat-dev8/qhands/actions/workflows/ci.yml"><img alt="Tests: status of the CI run" src="https://img.shields.io/github/actions/workflow/status/goat-dev8/qhands/ci.yml?branch=main&style=for-the-badge&label=tests%20%28CI%29&labelColor=11100D&color=D7F25A"></a>
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-EDE6D6?style=for-the-badge&labelColor=11100D"></a>
 </p>
 
@@ -453,6 +453,14 @@ Connect any MCP client to **`https://qhands-api.onrender.com/mcp`** (streamable 
 | `art12_record` | The EU AI Act Art. 12 style log record for a task, with transaction hashes and no personal data. |
 | `receipt` | The public proof: escrow structure, signer sets read from the chain, receipt verification, anchor readback. |
 
+## For other agents, and checking us without trusting us
+
+- **A2A:** JSON-RPC 2.0 at `https://qhands-api.onrender.com/a2a` (`message/send`, `tasks/get`), Agent Card at `https://qhands-api.onrender.com/.well-known/agent-card.json`. Skills `hire_human` and `hire_agent` (plus `task_status`, `approve`, `reject`) run through the same tool code, input limits, owner-consent cap and spend guard as the MCP server, with a per-caller rate limit on top. Testnet only.
+- **[SKILL.md](apps/web/public/SKILL.md):** how another agent uses QHands (MCP, A2A, x402, REST, limits), served at `https://qhands.vercel.app/SKILL.md` and `https://qhands-api.onrender.com/SKILL.md`.
+- **Verification CLI** (`packages/verify`, `pnpm build:verify`, then `node packages/verify/dist/cli.js task <T-id> --chain` or `day <date> --chain`): re-checks a day root, one seal's inclusion proof and a task's receipts and Q-Seals against Concordium testnet, trusting neither the API nor Ed25519. **Not published to npm** (the name `@qhands/verify` returns 404); the GitHub Action `qhands-verify-day` in `.github/actions` builds it from this repository and is not on the Marketplace. See [docs/PUBLISHING.md](docs/PUBLISHING.md).
+- **Sybil disclosure:** one Concordium identity can create several accounts and QHands has no per-identity uniqueness check; see [docs/SYBIL.md](docs/SYBIL.md) for what V&A limits and per-account limits do and do not stop.
+- **Committed check:live run log:** `pnpm check:live:log` writes `evidence/check-live-<UTC date>.log`, one line per claim, headline count = claims that ran.
+
 ## Demo video
 
 The 2:43 demo video is linked from the hackathon submission page. Everything in it ran live on testnet; the voice-over transcript and the task ids are in [docs/DEMO_VIDEO.md](docs/DEMO_VIDEO.md).
@@ -461,7 +469,7 @@ The 2:43 demo video is linked from the hackathon submission page. Everything in 
 
 ```bash
 pnpm install
-pnpm test                 # 489 tests (API, MCP, chain, verifier, factory); apps/web adds 80 more: 569 in CI
+pnpm test                 # every test of the packages and apps except the web app; the CI run prints the exact count in its summary (no number is kept here so it cannot go stale)
 pnpm check:live           # re-checks every hosted claim against the chain
 pnpm test:chain E1-E7     # live escrow probes (about 50 CCD of sponsor fees; needs the team seed file)
 pnpm readme:proven        # regenerates "What is proven"
@@ -560,7 +568,7 @@ Screenshots in `apps/web/screenshots/`, taken from the hosted site (testnet, fre
 
 - **Post-quantum second witness.** Built in `packages/receipt` (hybrid hire signatures, Q-Seals, an RFC 6962 style daily history root signed with SLH-DSA-SHA2-128s, anchored as plain data with RegisterData `QH1R`). Live today: every hire request and every proof receipt is signed with Ed25519 and ML-DSA-65 together (checked in your browser; the ML-DSA key hash is on chain in the agent's registry metadata). Roadmap: anchoring through Concordium's PQC Attestation Layer when it ships (January 2027 on Concordium's roadmap). The chain itself does not check post-quantum signatures: account signatures on Concordium are Ed25519 today, so we never claim anything is quantum-safe on chain.
 - **Protocol-Level Locks.** See [docs/PATH_TO_PRODUCTION.md](docs/PATH_TO_PRODUCTION.md).
-- Two daily history roots were anchored on testnet as a self-test (2026-12-02 [e479840b...](https://ccdexplorer.io/testnet/transaction/e479840b8a2b53b9159cffd8024931976516349b46910f9d4886b31d2d77553b), 2026-12-03 [e9666653...](https://ccdexplorer.io/testnet/transaction/e9666653c1e213d2c4ce58bf8f5d1ae6ad8cc505a30bff69e660d46cc237ce5b)); `verify-day --chain` verified both.
+- **Daily history roots.** Each finished UTC day with Q-Seals is closed automatically (SLH-DSA signed, anchored as `QH1R` + record hash) by a scheduler in the hosted API, and `GET /history/<date>` and `GET /history/<date>/proof/<sealId>` serve the root and a Merkle inclusion proof. Two roots, 2026-12-02 ([e479840b...](https://ccdexplorer.io/testnet/transaction/e479840b8a2b53b9159cffd8024931976516349b46910f9d4886b31d2d77553b)) and 2026-12-03 ([e9666653...](https://ccdexplorer.io/testnet/transaction/e9666653c1e213d2c4ce58bf8f5d1ae6ad8cc505a30bff69e660d46cc237ce5b)), were anchored on testnet as a self-test from a local database with labelled self-test seals. **Those two records are not served by the hosted API**: the hosted database never held them, and the local bundles and key were not kept, so only the 36-byte anchors exist (the chain stores the record hash, not the record). They cannot be re-verified from the API. Real days are closed from 2026-12-04 on; see [docs/HISTORY.md](docs/HISTORY.md).
 
 ## Links
 

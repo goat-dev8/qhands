@@ -26,7 +26,10 @@
     "hosted:factory": "tsx apps/factory/src/server.ts",
     "hosted:verifier": "tsx apps/verifier/src/server.ts",
     "hosted:verifier-b": "tsx apps/verifier-b/src/server.ts",
-    "check:live": "tsx scripts/check-live.ts"
+    "check:live": "tsx scripts/check-live.ts",
+    "check:live:log": "tsx scripts/check-live.ts --log",
+    "history:export": "tsx scripts/export-history.ts",
+    "build:verify": "node scripts/build-verify.mjs"
   },
   "devDependencies": {
     "@concordium/web-sdk": "12.0.3",

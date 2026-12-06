@@ -7,6 +7,7 @@ import type { Hands } from './service.js';
 import { SplitVerifier } from './verifier-client.js';
 import { mountDemoRoutes, type DemoRouteDeps } from './demo/routes.js';
 import { mountConsentRoutes, type ConsentRouteDeps } from './consent-routes.js';
+import { mountHistoryRoutes } from './history-routes.js';
 
 /** The one real Browser Wallet run on production (task T-6b49fdfa8c), every value a testnet transaction at https://ccdexplorer.io/testnet/transaction/<hash>. The live-camera proof step was not done on that task. */
 const WALLET_RUN_EVIDENCE = {
@@ -107,7 +108,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
   // Q2 / Q3: Q-Seal attestations and the daily SLH-DSA history root
   app.get('/tasks/:id/qseals', c => c.json({ qseals: h.qsealsFor(c.req.param('id')) }));
   app.get('/history', c => c.json(h.historyDays()));
-  app.get('/history/:date', c => c.json(h.dayBundle(c.req.param('date'))));
+  mountHistoryRoutes(app, h); // GET /history/:date (database, then repository archive) and GET /history/:date/proof/:sealId
   app.post('/history/:date/close', async c => { h.requireArbiter(key(c, 'x-arbiter-key')); return c.json(await h.closeDay(c.req.param('date'), { anchor: c.req.query('anchor') !== '0' })); });
   app.get('/replay', async c => {
     const agent = c.req.query('agent'), date = c.req.query('date');
