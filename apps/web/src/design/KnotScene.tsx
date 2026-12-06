@@ -17,7 +17,6 @@ const HIRER = { x: 280, y: 150 };
 const SLOT: Record<string, number> = { worker: 0, workerB: 1, verifierA: 2, verifierB: 3 };
 const slack = (p: { x: number; y: number }, bias = 0) => `M${p.x} ${p.y} Q${Math.round((p.x + K.x) / 2 + bias)} ${Math.round((p.y + K.y) / 2 + 46)} ${K.x} ${K.y}`;
 /** After release the signed cords let go of the knot and hang from their keys. */
-const hung = (p: { x: number; y: number }) => { const e = { x: Math.round(p.x + (K.x - p.x) * 0.5), y: Math.round(p.y + (K.y - p.y) * 0.5 + 44) }; return `M${p.x} ${p.y} Q${Math.round(p.x + (K.x - p.x) * 0.15)} ${Math.round(p.y + (K.y - p.y) * 0.45 + 40)} ${e.x} ${e.y}`; };
 const straight = (p: { x: number; y: number }) => `M${p.x} ${p.y} L${K.x} ${K.y}`;
 
 export interface SceneProps {
@@ -71,7 +70,7 @@ export function KnotScene({ cords, phase, scenery, focus, onFocus, refunded, sha
       {/* cords and anchors */}
       {showKeys && cords.map(c => {
         const p = anchorOf(c); const tied = phase.tied.includes(c.role) && !c.grey; const f = focus === c.role;
-        const d = tied && fell ? hung(p) : tied ? straight(p) : slack(p, c.grey ? 36 : 0);
+        const d = tied ? straight(p) : slack(p, c.grey ? 36 : 0);
         const col = tied ? 'var(--color-signal)' : c.grey ? 'var(--color-dim)' : 'var(--color-ink)';
         const gd = !c.grey ? ANCHORS[slotOf(c)].side : 'hirer';
         const sx = p.x; const nm = c.grey ? 'hirer key' : ROLE_NAME[c.role];
