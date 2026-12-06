@@ -1,0 +1,28 @@
+{
+  "network": "concordium-testnet",
+  "label": "card update of existing agent token 1716 (not a registration): custody v3 wording, A2A, verdict and verify services",
+  "token": "1716",
+  "owner": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+  "cardUrl": "https://qhands.vercel.app/agents/1716/agent-card-v4.json",
+  "cardSha256": "c42f4c2514e6ed7480f406524273c3dffa739c323e5975ced31dac8605eaf7f6",
+  "before": {
+    "agentUri": "https://qhands.vercel.app/agents/1716/agent-card-v3.json",
+    "metadataHashHex": "25ee88dc5c59666b122e6d4e64fa9607c033db46a231876a344244506a29c125"
+  },
+  "txs": [
+    {
+      "label": "setAgentURI",
+      "hash": "3e36adcc67c9566716fcb68815b57fa5d2d1dd662df5788c8d175afc6bb57748",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/3e36adcc67c9566716fcb68815b57fa5d2d1dd662df5788c8d175afc6bb57748"
+    }
+  ],
+  "after": {
+    "officialBadgeCheck": "https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9XHSN14FyNf5JMmunJ?network=testnet",
+    "agentUri": "https://qhands.vercel.app/agents/1716/agent-card-v4.json",
+    "metadataHashHex": "c42f4c2514e6ed7480f406524273c3dffa739c323e5975ced31dac8605eaf7f6",
+    "checksFalse": [],
+    "checksCount": 15,
+    "servedSha256": "c42f4c2514e6ed7480f406524273c3dffa739c323e5975ced31dac8605eaf7f6"
+  },
+  "checkedAt": "2026-12-06"
+}

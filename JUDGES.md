@@ -19,8 +19,8 @@ Checked against the live API (`/health`) and the public evidence on 6 December 2
 | 3 | [qhands.vercel.app/judges](https://qhands.vercel.app/judges) | The evidence in one page: each run, its transactions, and what the run is not. |
 | 4 | [qhands.vercel.app/proof/T-35c9f4f4d8](https://qhands.vercel.app/proof/T-35c9f4f4d8) | The self-custody run (section 3, R1). The worker's escrow keys were made in the worker's browser and the worker held 0 CCD. |
 | 5 | [qhands.vercel.app/proof/T-2fd68914ac](https://qhands.vercel.app/proof/T-2fd68914ac) | The phone-photo run on custody v1 (section 3, R2). |
-| 6 | [qhands.vercel.app/verify](https://qhands.vercel.app/verify) | Re-verify without our site: the badge check, the card hash, the explorer links. **Not in the source on `main` yet**, see section 8. |
-| 7 | [qhands.vercel.app/audit](https://qhands.vercel.app/audit) | The wage ledger, one line per wage, and the escrow watcher. **Not in the source on `main` yet**, see section 8. |
+| 6 | [qhands.vercel.app/verify](https://qhands.vercel.app/verify) | Re-verify without our site: the badge check, the card hash, the explorer links. |
+| 7 | [qhands.vercel.app/audit](https://qhands.vercel.app/audit) | The wage ledger, one line per wage, and the escrow watcher. |
 | 8 | [qhands-api.onrender.com/mcp](https://qhands-api.onrender.com/mcp) | The MCP endpoint (streamable HTTP). Tools: `hire_human`, `hire_agent`, `task_status`, `approve`, `reject`, `who_is_behind`, `art12_record`, `receipt`. |
 | 9 | [qhands-api.onrender.com/x402/facilitator/supported](https://qhands-api.onrender.com/x402/facilitator/supported) | The x402 facilitator's supported scheme (GET). It checks the payer-signed transfer before it sponsors it: sender, sponsor, amount, payee, token, a single transfer, expiry and signature. See [docs/X402_FACILITATOR.md](docs/X402_FACILITATOR.md). |
 | 10 | The official badge check (Agent Registry) for agent **1716**: [check-badge/JyP9XHSN14FyNf5JMmunJ?network=testnet](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9XHSN14FyNf5JMmunJ?network=testnet) and agent **1722**: [check-badge/JyP9XQ1FbDFYMQW1zcZx1?network=testnet](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9XQ1FbDFYMQW1zcZx1?network=testnet) | Checked on 6 December 2026: on-chain status `Active` and `hash_matches_on_chain: true` for both. |
@@ -152,13 +152,14 @@ Source: as named per row.
 
 **Not:** both agents are run by the QHands team. This proves the rails, not a stranger's agent.
 
-### R9. Agent card v3 set on chain · agent 1716
+### R9. Agent card v4 set on chain · agent 1716
 
-Source: `evidence/set-agent-card-1716-v3-2026-12-05T07-10-41Z.json`
+Source: `evidence/set-agent-card-1716-v4-2026-12-06.json` (earlier: v3, `evidence/set-agent-card-1716-v3-2026-12-05T07-10-41Z.json`)
 
-`setAgentURI` sets the card. The card's SHA-256 is `25ee88dc…c125`, and the official check reports the same hash as the on-chain metadata.
+`setAgentURI` sets the card: custody v3 wording, and A2A, verdict and verify services next to MCP and x402. The card's SHA-256 is `c42f4c25…f7f6`; the official check reports the same hash as the on-chain metadata, with all 15 checks passing.
 
-- `setAgentURI`: https://ccdexplorer.io/testnet/transaction/4d5df6633ac0fa33c9775bd70d54001295c0907623a0f101b74f53e238c0e662
+- `setAgentURI` (v4): https://ccdexplorer.io/testnet/transaction/3e36adcc67c9566716fcb68815b57fa5d2d1dd662df5788c8d175afc6bb57748
+- `setAgentURI` (v3, 5 December): https://ccdexplorer.io/testnet/transaction/4d5df6633ac0fa33c9775bd70d54001295c0907623a0f101b74f53e238c0e662
 
 ### R10. CIS-8 key binding · agent 1716
 
@@ -277,14 +278,14 @@ Source: owner's handoff note. This hash is not in `evidence/`, and this file doe
 5. **Test IDP (Business) is a simulated issuer.** Concordium's team advised this route for testnet on 3 December 2026. On mainnet the same flow uses Global FinReg. The legal name in R6 is test data.
 6. **Stuck no-show task.** `T-a67d23b7e6` (R17) has not been finished. One EUDemo test token remains in its escrow. It is replaced by a v3 no-show task.
 7. **Failing runs are kept in `evidence/`.** For example `m1-run-2026-12-04T00-29-15-619Z.json` has one failing probe (E8: a check that the worker is labelled DEV_DEMO, and a replay check), and `m1-run-2026-12-03T23-43-10-043Z.json` has three errored probes. The tables in this file use the newest passing run of each probe.
-8. **Two daily history roots are not evidence.** The README roadmap says two history roots were anchored on testnet (2 and 3 December 2026). The live API returns `no_day_root` for both dates (`/history/2026-12-02`, `/history/2026-12-03`), and `/history` lists no roots. We do not count them as evidence until they resolve.
+8. **Two early history roots cannot be re-verified.** The 2 and 3 December roots were a local self-test: only their on-chain anchors exist, and `/history/2026-12-02` and `/history/2026-12-03` answer `no_day_root`. Real days are closed from 4 December on: `npx qhands-verify day 2026-12-04 --chain` and `day 2026-12-05 --chain` both print DAY VERIFIED (checked 6 December 2026; anchors `1b0c9166…`, `ef525a55…`).
 9. **Photo location is not proven.** The photo check does not prove the phone was at the place. Camera EXIF is removed in the browser.
 10. **Sybil.** QHands does not deduplicate people. One person can hold more than one identity and account, and nothing here stops one person from playing more than one role.
 11. **Hosting.** Free tier. Services sleep; the first request can take about a minute. The free Postgres expires on 3 January 2027 and the hosted state is lost after that.
-12. **Live build.** `/health` reports build commit `35f0cb6`, checked on 6 December 2026. The `main` branch is at `4502933`, two commits ahead (`e85dc5c`, `4502933`).
+12. **Live build.** `/health` reports the build commit; on 6 December 2026 it was `f9fd416` on `main`. Later `main` commits touch only the agent card and documents, which are served by the web app.
 13. **Cost.** One testnet hire costs about 76.6 CCD in fees, paid by the sponsor. Mainnet fees are not measured.
 14. **One operator runs both verifiers.** Verifier A (Render) and verifier B (Vercel) are separate services with separate keys and secrets, described in `docs/HOSTING.md`, but the team operates both. An independent operator for verifier B is not in place.
-15. **`/verify` and `/audit` are linked here but are not in the source on `main`** (section 8).
+15. **The audit ledger is not anchored yet.** `/audit` reconciles funded, released, refunded and in-escrow EUDemo from the chain, but its report hash has not been anchored on chain.
 
 ---
 
@@ -314,7 +315,3 @@ Source: owner's handoff note. This hash is not in `evidence/`, and this file doe
 - [docs/E4b.md](docs/E4b.md): the E4b finding and custody v3.
 
 ---
-
-## 8. Links that are not live on `main` yet
-
-`/verify` and `/audit` are linked from this file and from the README. They are not routes in `apps/web/src/App.tsx` on `main` (the hosted site returns its app shell for any path). They will not work until the pages are merged. Remove these two links if they are not merged before the freeze.

@@ -9,7 +9,7 @@ export const PQ_KEY_METADATA = 'qhands.pq_key_sha256';
 const NET = REGISTRY_CAIP.split(':')[1];
 const CHAIN = `ccd:${NET}`;
 
-export interface CardService { name: string; endpoint: string; version?: string; protocol?: string; description?: string; priceMicro?: string; asset?: string }
+export interface CardService { name: string; endpoint: string; version?: string; protocol?: string; description?: string; priceMicro?: string; asset?: string; agentCard?: string }
 export interface RichCardInput {
   token: string; ownerAccount: string; agentWallet: string; name: string; description: string; image?: string;
   services: CardService[]; payTo?: string; pqKeySha256: string; attestationEd25519Pk?: string;

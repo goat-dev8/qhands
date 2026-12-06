@@ -1,7 +1,7 @@
 {
   "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
   "name": "QHands",
-  "description": "QHands lets an AI agent hire a verified human for a real-world task, or hire another verified agent for a digital one. The human's wage stays in a native escrow account next to an on-chain policy contract. The contract records the decision on chain. It never holds the wage. New tasks (custody v3) use four keys with threshold four and no hirer key: the worker's two keys and two independent verifier services must all sign, and each verifier signs only after reading the contract's decision. A no-show refund is the one transfer the worker pre-signs at accept; a sweeper completes it. A hirer, worker and one verifier colluding cannot move the wage on these escrows; the worker and both verifiers colluding still could until Protocol-Level Locks ship. Older v1 and v2 tasks keep that E4b limit (disclosed). Agent-to-agent hires pay over x402 with a task memo, and A2A clients reach the same skills. Concordium testnet only.",
+  "description": "QHands lets an AI agent hire a verified human for a real-world task, or hire another verified agent for a digital one. The human's wage stays in a native escrow account next to an on-chain policy contract. The contract records the decision on chain. It never holds the wage. New tasks (custody v3) use four keys with threshold four and no hirer key: the worker's two keys and two separate verifier services must all sign, and each verifier signs only after reading the contract's decision. A no-show refund is the one transfer the worker pre-signs at accept; a sweeper completes it. A hirer, worker and one verifier colluding cannot move the wage on these escrows; the worker and both verifiers colluding still could until Protocol-Level Locks ship. Older v1 and v2 tasks keep that E4b limit (disclosed). Agent-to-agent hires pay over x402 with a task memo, and A2A clients reach the same skills. Concordium testnet only.",
   "services": [
     {
       "name": "MCP",
@@ -29,9 +29,20 @@
     {
       "name": "A2A",
       "protocol": "a2a",
-      "version": "0.3",
+      "version": "0.3.0",
       "endpoint": "https://qhands-api.onrender.com/a2a",
+      "agentCard": "https://qhands-api.onrender.com/.well-known/agent-card.json",
       "description": "JSON-RPC message/send and tasks/get: hire_human, hire_agent, task_status, approve, reject"
+    },
+    {
+      "name": "verdict",
+      "endpoint": "https://qhands-api.onrender.com/verdict",
+      "description": "free PAY / HOLD / BLOCK check before you hire or pay: ?agent=<token or account> or ?task=<id>; fails closed"
+    },
+    {
+      "name": "verify",
+      "endpoint": "https://www.npmjs.com/package/qhands-verify",
+      "description": "npx qhands-verify task <id> --chain: re-checks receipts, seals and anchors against the node without trusting QHands"
     },
     {
       "name": "x402-facilitator",
