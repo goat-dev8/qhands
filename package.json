@@ -29,6 +29,7 @@
     "check:live": "tsx scripts/check-live.ts",
     "check:live:log": "tsx scripts/check-live.ts --log",
     "history:export": "tsx scripts/export-history.ts",
+    "check:judges-txs": "tsx scripts/check-judges-txs.ts",
     "build:verify": "node scripts/build-verify.mjs"
   },
   "devDependencies": {
