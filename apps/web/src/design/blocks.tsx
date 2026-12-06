@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Logo';
 import { ENFORCEMENT, ENFORCEMENT_NOTE, ENFORCEMENT_V2, ENFORCEMENT_NOTE_V2, CUSTODY_LIMIT_V3 } from '../lib/copy';
 import { ROLE_NAME, ROLE_HOLDER } from './knotModel';
@@ -45,5 +45,19 @@ export function RealVsTest({ v3 = true, title = 'What is real, what is test', ch
       {v3 && <p>{CUSTODY_LIMIT_V3}</p>}
       <p>Everything runs on the Concordium <strong>testnet</strong>. EUDemo is a test token. Accounts marked <strong>TEAM DEMO</strong> are run by the team. No outside users yet.</p>{children}
     </Fold>
+  );
+}
+
+/** Tabs for detail: one panel at a time, arrow keys move between tabs. */
+export function Tabs({ tabs, label, initial = 0 }: { tabs: { id: string; label: string; body: ReactNode }[]; label: string; initial?: number }) {
+  const [i, setI] = useState(initial);
+  const key = (e: KeyboardEvent<HTMLButtonElement>) => { if (e.key === 'ArrowRight') setI(x => (x + 1) % tabs.length); else if (e.key === 'ArrowLeft') setI(x => (x - 1 + tabs.length) % tabs.length); };
+  return (
+    <div>
+      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
+        {tabs.map((t, k) => <button key={t.id} role="tab" id={`tab-${t.id}`} aria-selected={k === i} aria-controls={`panel-${t.id}`} tabIndex={k === i ? 0 : -1} onKeyDown={key} onClick={() => setI(k)} className={`relative min-h-12 shrink-0 px-4 font-semibold transition-colors ${k === i ? 'text-ink' : 'text-muted hover:text-ink'}`}>{t.label}{k === i && <span aria-hidden className="absolute inset-x-3 bottom-[-1px] h-[3px] rounded-full bg-signal" />}</button>)}
+      </div>
+      <div role="tabpanel" id={`panel-${tabs[i].id}`} aria-labelledby={`tab-${tabs[i].id}`} className="pt-5">{tabs[i].body}</div>
+    </div>
   );
 }
