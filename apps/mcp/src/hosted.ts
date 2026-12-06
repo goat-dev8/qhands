@@ -3,10 +3,11 @@ import { getRequestListener } from '@hono/node-server';
 import { resolve } from 'node:path';
 import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr, roleAddress, roleSigner, signControl, roleSigningKeyHex, ConsentLedger, defaultConfig } from '@qhands/chain';
 import { hireAgent } from '@qhands/worker-agent';
-import { buildServer, AgentSide, HandsHttp, FactoryClient, fileKeyStore } from '@qhands/api';
+import { buildServer, AgentSide, HandsHttp, FactoryClient, fileKeyStore, startHistoryScheduler } from '@qhands/api';
 import { createMcpHandler } from './http.js';
 import { mountX402 } from './x402-hosted.js';
 import { mountA2aDemo } from './a2a-demo.js';
+import { createA2a, createInProcessMcp } from './a2a.js';
 
 /**
  * The hosted QHands API service: REST API, demo routes and the streamable-HTTP MCP endpoint (/mcp) on one port.
@@ -51,16 +52,24 @@ async function main() {
       return { status: 'paid', tx: r.payment.tx, explorer: r.payment.explorer, match: (r.response as { match?: boolean } | undefined)?.match === true, attestationOk: r.attestation.signatureOk, payTo: r.payment.payTo, amountMicro: r.payment.amountMicro };
     });
   }
+  // A2A (JSON-RPC) door for agent 1716: the same tool code as /mcp through an in-process client, its own per-caller limits on top
+  const publicApi = process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com', publicWeb = process.env.PUBLIC_WEB_URL ?? 'https://qhands.vercel.app';
+  const a2aMcp = await createInProcessMcp({ agent, http, a2a: { payer, hire: guardedHire }, consent: { ownerAccount: owner, ledger } });
+  const a2a = createA2a({ callTool: a2aMcp.callTool, urls: { api: publicApi, web: publicWeb }, worker: process.env.WORKER_TOKEN ? { endpoint: `${publicApi}/x402/worker`, token: process.env.WORKER_TOKEN } : undefined,
+    getTask: async id => { const r = await fetch(`http://127.0.0.1:${port}/tasks/${encodeURIComponent(id)}`); return r.ok ? ((await r.json()) as { task: never }).task : null; } });
+  const a2aListener = getRequestListener(a2a.app.fetch);
   const rest = getRequestListener(built.app.fetch);
   const x402 = await mountX402({ token, demo: (app, workerOn) => { if (workerOn && process.env.WORKER_TOKEN) mountA2aDemo(app, { payer, hire: guardedHire, ledger, endpoint: `${process.env.PUBLIC_API_URL ?? 'https://qhands-api.onrender.com'}/x402/worker`, workerToken: process.env.WORKER_TOKEN, perDay: Number(process.env.QHANDS_DEMO_A2A_PER_DAY ?? '40'), maxPriceMicro: capPerHire }); } });
   console.log('x402', JSON.stringify(x402.status));
   const x402Listener = getRequestListener(x402.app.fetch);
-  const server = createServer((req, res) => { if (req.url?.startsWith('/mcp')) void mcp.handler(req, res); else if (req.url?.startsWith('/x402/')) void x402Listener(req, res); else void rest(req, res); });
+  const server = createServer((req, res) => { if (req.url?.startsWith('/mcp')) void mcp.handler(req, res); else if (req.url?.startsWith('/a2a') || req.url === '/SKILL.md' || req.url?.startsWith('/.well-known/agent-card.json')) void a2aListener(req, res); else if (req.url?.startsWith('/x402/')) void x402Listener(req, res); else void rest(req, res); });
   await new Promise<void>(r => server.listen(port, process.env.HOST ?? '0.0.0.0', r));
   console.log(`qhands-api listening on :${port} (testnet, free tier; REST + /mcp)`);
   // time rules (no-show refund after deadline + 24 h, auto-release after an agent stays silent) open their signature requests without anyone calling /admin/sweep
   const sweep = setInterval(() => { void built.hands.sweepTimeouts().then(o => { if (o.length) console.log('sweep opened', JSON.stringify(o)); }).catch(e => console.error('sweep failed', safeErr(e))); }, Number(process.env.QHANDS_SWEEP_MS ?? 10 * 60_000));
   sweep.unref?.();
-  for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { void (async () => { await mcp.close(); await built.state?.sync.stop(); process.exit(0); })(); });
+  // close finished UTC days (SLH-DSA root, anchored on chain) without anyone calling the arbiter-only route; state is flushed to Postgres after a close
+  startHistoryScheduler(built.hands, { onChange: () => built.state?.sync.schedule() });
+  for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { void (async () => { await mcp.close(); await a2aMcp.close(); await built.state?.sync.stop(); process.exit(0); })(); });
 }
 main().catch(e => { console.error(safeErr(e)); process.exit(2); });

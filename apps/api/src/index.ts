@@ -16,3 +16,5 @@ export * from './agent-client.js';
 export * from './verifier-client.js';
 export * from './factory-client.js';
 export * from './hosted-state.js';
+export * from './history-routes.js';
+export * from './history-scheduler.js';

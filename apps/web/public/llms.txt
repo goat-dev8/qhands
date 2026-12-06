@@ -13,7 +13,9 @@ Security statement (exact): The contract records the decision on chain. Each ver
 
 ## Machine interfaces
 - MCP (streamable HTTP): https://qhands-api.onrender.com/mcp (tools: hire_human, hire_agent, task_status, approve, reject, receipt, who_is_behind, art12_record)
+- A2A (JSON-RPC 2.0, skills hire_human and hire_agent): https://qhands-api.onrender.com/a2a ; A2A agent card: https://qhands-api.onrender.com/.well-known/agent-card.json
 - REST: https://qhands.vercel.app/api (health: /api/health)
+- SKILL.md (how another agent uses QHands: MCP, A2A, x402, REST, limits): https://qhands.vercel.app/SKILL.md
 - Agent card (CIS-8004 token 1716): https://qhands.vercel.app/agents/1716/agent-card-v2.json
 - x402 paid service (1716): https://qhands-api.onrender.com/x402/agent ; facilitator: https://qhands-api.onrender.com/x402/facilitator
 - Sample EU AI Act Art. 12 record: https://qhands.vercel.app/records/art12-sample-T-f73e0c2780.json

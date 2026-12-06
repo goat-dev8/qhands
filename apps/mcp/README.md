@@ -23,4 +23,4 @@ The agent must be registered in the CIS-8004 registry `<12802,0>` and hold a val
 
 ## Status
 
-Prepared for npm and the official MCP registry (`server.json`), **not published**. Before publishing: compile `src/` to `dist/` and point `bin` and `main` at it, and make the repository public. Source and evidence: <https://qhands.vercel.app/judges>.
+**Not published.** `@qhands/mcp` is the workspace server code (it returns 404 on npm and has no registry entry). What is published is the stdio bridge `qhands` on npm (`packages/qhands-mcp-bridge`) and the MCP Registry entry `io.github.goat-dev8/qhands` described by the root `server.json`; see `docs/PUBLISHING.md`. Source and evidence: <https://qhands.vercel.app/judges>.

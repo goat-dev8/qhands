@@ -363,9 +363,28 @@ importers:
 
   packages/verify:
     dependencies:
-      '@qhands/chain':
-        specifier: workspace:*
-        version: link:../chain
+      '@concordium/web-sdk':
+        specifier: 12.0.3
+        version: 12.0.3(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
+      '@grpc/grpc-js':
+        specifier: ^1.14.7
+        version: 1.14.7
+      '@noble/ciphers':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/curves':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/post-quantum':
+        specifier: 0.7.1
+        version: 0.7.1
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
+    devDependencies:
       '@qhands/receipt':
         specifier: workspace:*
         version: link:../receipt

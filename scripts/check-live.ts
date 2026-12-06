@@ -254,4 +254,10 @@ const w = Math.max(...rows.map(r => r.id.length));
 for (const r of rows) console.log(`${r.verdict.padEnd(7)} ${r.id.padEnd(w)}  ${r.claim}\n${' '.repeat(9 + w)}${r.detail}`);
 const n = (v: Verdict) => rows.filter(r => r.verdict === v).length;
 console.log(`\ncheck:live  ${n('PASS')} PASS, ${n('FAIL')} FAIL, ${n('UNKNOWN')} UNKNOWN  (web ${LIVE.web}, api ${LIVE.api})`);
+// --log: also write the full run to evidence/check-live-<UTC date>.log (headline count = number of claims that ran)
+if (process.argv.includes('--log')) {
+  const { formatLog, logName } = await import('./lib/check-live-log.js'); const { writeFileSync } = await import('node:fs'); const { execSync } = await import('node:child_process'); const now = new Date();
+  let commit: string | undefined; try { commit = execSync('git rev-parse --short HEAD', { cwd: REPO_ROOT }).toString().trim(); } catch { /* not a git checkout */ }
+  const f = resolve(REPO_ROOT, 'evidence', logName(now)); writeFileSync(f, formatLog(rows, { web: LIVE.web, api: LIVE.api, now, commit })); console.log('log written to ' + f);
+}
 process.exit(n('FAIL') ? 1 : 0);

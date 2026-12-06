@@ -20,14 +20,9 @@
   },
   "files": [
     "src",
-    "server.json",
     "README.md"
   ],
-  "mcpName": "io.github.qhands/qhands-mcp",
-  "publishConfig": {
-    "access": "public"
-  },
-  "private": false,
+  "private": true,
   "keywords": [
     "mcp",
     "model-context-protocol",
