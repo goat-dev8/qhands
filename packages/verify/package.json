@@ -1,5 +1,5 @@
 {
-  "name": "@qhands/verify",
+  "name": "qhands-verify",
   "version": "0.1.0",
   "description": "Re-verify QHands records yourself, with no keys and no trust in the API: daily SLH-DSA history roots, per-seal inclusion proofs, task receipts and Q-Seals, and escrow key structures, checked against Concordium testnet.",
   "license": "MIT",
@@ -35,7 +35,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node ../../scripts/build-verify.mjs",
+    "build": "cd ../.. && node scripts/build-verify.mjs",
     "prepublishOnly": "pnpm build"
   },
   "dependencies": {

@@ -18,9 +18,9 @@ inputs:
     required: false
     default: ''
   cli-package:
-    description: 'npm package that provides the qhands-verify CLI. Empty (default) builds the CLI from the QHands source repository, because it is not on npm yet.'
+    description: 'npm package that provides the qhands-verify CLI. Set it to an empty string to build the CLI from the QHands source repository instead.'
     required: false
-    default: ''
+    default: 'qhands-verify@0.1.0'
   source-ref:
     description: Git ref of goat-dev8/qhands to build the CLI from when cli-package is empty.
     required: false
@@ -38,7 +38,7 @@ runs:
         git clone --depth 1 --branch "$REF" https://github.com/goat-dev8/qhands.git "$RUNNER_TEMP/qhands-src"
         cd "$RUNNER_TEMP/qhands-src"
         corepack enable
-        pnpm install --frozen-lockfile --filter @qhands/verify...
+        pnpm install --frozen-lockfile --filter qhands-verify...
         node scripts/build-verify.mjs
         echo "QHANDS_VERIFY=node $RUNNER_TEMP/qhands-src/packages/verify/dist/cli.js" >> "$GITHUB_ENV"
     - name: Use the published CLI

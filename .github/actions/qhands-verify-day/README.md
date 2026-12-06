@@ -17,4 +17,4 @@ jobs:
 
 The job fails when the daily root, any seal, the chain link or the Concordium anchor does not verify. A day that was never closed answers `no_day_root` and the job reports an error: the history scheduler closes a day after 00:00 UTC.
 
-**Status.** This action lives inside the QHands repository and is **not published to the GitHub Marketplace**. It does not need npm: by default it builds the CLI (`packages/verify`) from the QHands source. The CLI (`@qhands/verify`) is **not published to npm**; set `cli-package` once it is.
+**Status.** The CLI is published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify) (0.1.0), and the action runs it by default (`cli-package: qhands-verify@0.1.0`). Set `cli-package: ''` to build the CLI from this repository instead. A standalone copy of this action is at [goat-dev8/qhands-verify-action](https://github.com/goat-dev8/qhands-verify-action).

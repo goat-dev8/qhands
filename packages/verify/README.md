@@ -1,13 +1,12 @@
-# @qhands/verify
+# qhands-verify
 
 Re-check QHands claims yourself. No keys and no account are needed, and the QHands API is not trusted. Concordium **testnet** only.
 
-**Status: prepared, not published to npm.** Run it from the QHands repository:
+```
+npx qhands-verify task T-35c9f4f4d8 --chain
+```
 
-```
-pnpm install && node scripts/build-verify.mjs
-node packages/verify/dist/cli.js task T-35c9f4f4d8 --chain
-```
+Or from the QHands repository: `pnpm install && node scripts/build-verify.mjs && node packages/verify/dist/cli.js task T-35c9f4f4d8 --chain`.
 
 Commands (API default `https://qhands-api.onrender.com`, or `$QHANDS_API_URL`):
 
