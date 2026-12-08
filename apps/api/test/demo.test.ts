@@ -101,6 +101,15 @@ describe('POST /demo/attack/:case', () => {
     for (const i of ['agent-worker-no-verifier', 'wrong-nonce', 'out-of-radius', 'stale-capture', 'invalid-agent-badge', 'tampered-receipt']) expect(ids).toContain(i);
     expect(ATTACK_CASES.every(c => c.kind === 'live check' || c.kind === 'recorded tx')).toBe(true);
   });
+  it('serves the 13 hire rows (numbered 1..13, each with its expected code) and flags the key grid cases', async () => {
+    const { app } = rig();
+    const cases = (await call(app, 'GET', '/demo/attacks')).json.cases as any[];
+    const hire = cases.filter(c => c.hire).map(c => c.hire);
+    expect(hire.map(h => h.n).sort((a, b) => a - b)).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));
+    for (const h of hire) { expect(h.expectCode).toBeTruthy(); expect(h.source).toBeTruthy(); }
+    expect(hire.filter(h => h.badgeCheck === 'refuses')).toHaveLength(1);
+    expect(cases.filter(c => c.keyGrid).length).toBeGreaterThan(10);
+  });
   it('every key and pair is rejected, and the verdict text is the node verdict, funds are not moved', async () => {
     const { app } = rig();
     for (const c of ATTACK_CASES.filter(c => c.roles)) {
@@ -157,13 +166,13 @@ describe('POST /demo/attack/:case', () => {
     expect(r.json.kind).toBe('recorded tx'); expect(r.json.evidence.txs[0].explorer).toContain('ccdexplorer.io/testnet/transaction/' + 'd'.repeat(64)); expect(r.json.dryRun).toBe(false);
     expect((await call(app, 'POST', '/demo/attack/nope')).status).toBe(404);
   });
-  it('splits the 51 live checks into 45 network and 6 local, with the recorded ones listed apart; every live result is a dry run with its own time', async () => {
+  it('splits the 56 live checks into 46 network and 10 local, with the recorded ones listed apart; every live result is a dry run with its own time', async () => {
     const { app } = rig();
     const l = (await call(app, 'GET', '/demo/attacks')).json;
-    expect(l.split).toEqual({ network: 45, local: 6, recorded: 7, liveCases: 51 });
-    expect(l.note).toMatch(/51 live checks are dry runs and move no funds: 45 network checks/);
+    expect(l.split).toEqual({ network: 46, local: 10, recorded: 7, liveCases: 56 });
+    expect(l.note).toMatch(/56 live checks are dry runs and move no funds: 46 network checks/);
     const local = ATTACK_CASES.filter(c => c.mechanism === 'local').map(c => c.id).sort();
-    expect(local).toEqual(['invalid-agent-badge', 'out-of-radius', 'payee-not-registry-wallet', 'stale-capture', 'tampered-receipt', 'wrong-nonce']);
+    expect(local).toEqual(['dispute-refund-unsigned', 'duplicate-photo', 'funder-refund-no-fund-tx', 'invalid-agent-badge', 'out-of-radius', 'payee-not-registry-wallet', 'recipient-drift', 'stale-capture', 'tampered-receipt', 'wrong-nonce']);
     expect(ATTACK_CASES.filter(c => c.mechanism === 'network').every(c => c.roles || c.rolesV2 || c.rolesV3 || c.id.startsWith('v3-') || c.id === 'v2-team-keys-release' || c.id === 'v2-redirected-refund')).toBe(true);
     const r = await call(app, 'POST', '/demo/attack/single-agent');
     expect(r.json).toMatchObject({ mechanism: 'network', dryRun: true, pass: true }); expect(r.json.at).toMatch(/^\d{4}-\d\d-\d\dT/);
@@ -171,7 +180,7 @@ describe('POST /demo/attack/:case', () => {
     const rec = await call(app, 'POST', '/demo/attack/release-correct-set');
     expect(rec.json).toMatchObject({ mechanism: 'recorded', dryRun: false });
     const live = (await call(app, 'GET', '/demo/attacks/live')).json;
-    expect(live.byMechanism).toEqual({ network: { cases: 45, run: 1, passed: 1, movedFunds: 0 }, local: { cases: 6, run: 1, passed: 1, movedFunds: 0 } });
+    expect(live.byMechanism).toEqual({ network: { cases: 46, run: 1, passed: 1, movedFunds: 0 }, local: { cases: 10, run: 1, passed: 1, movedFunds: 0 } });
     expect(live.lastFullRunAt).toBeNull();
   });
   it('custody v3 attack cases: every 1-, 2- and 3-key subset, the missing hirer key, team alone and the redirected refund are refused; a wrongly accepted spend would be flagged', async () => {
