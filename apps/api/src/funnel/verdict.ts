@@ -10,7 +10,7 @@
  */
 export type CheckId = 'badge' | 'card_hash' | 'payee_binding' | 'worker_credential' | 'owner_proof' | 'contract_decision';
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'not_checked' | 'not_applicable';
-export interface Check { id: CheckId; title: string; status: CheckStatus; detail: string; source: string; link?: { label: string; url: string } }
+export interface Check { id: CheckId; title: string; status: CheckStatus; detail: string; source: string; link?: { label: string; url: string }; reason?: string }
 export type VerdictWord = 'PAY' | 'HOLD' | 'BLOCK';
 export interface Verdict {
   verdict: VerdictWord;
@@ -21,7 +21,7 @@ export interface Verdict {
   labels: string[];
   failClosed: true;
   at: string;
-  network: 'concordium-testnet';
+  network: 'concordium-testnet' | 'concordium-mainnet';
 }
 
 export const CHECK_TITLES: Record<CheckId, string> = {
@@ -51,7 +51,37 @@ export function coverageOf(checks: Check[]): Verdict['coverage'] {
 }
 
 // ---------------------------------------------------------------- facts and the six checks
-export type OfficialBadgeAnswer = { status: number; json?: { badge_valid?: boolean; issues?: unknown[]; checks?: Record<string, unknown> } } | { error: string };
+export type OfficialBadgeAnswer = { status: number; json?: { badge_valid?: boolean; issues?: unknown[]; checks?: Record<string, unknown>; network?: string; queried_network?: string } } | { error: string };
+export type Network = 'testnet' | 'mainnet';
+/** Registry (CIS-8004) and badge (CIS-8) contracts per network. The badge address encodes the registry index. */
+export const NETWORK_CONTRACTS: Record<Network, { registry: string; registryIndex: number; cis8: string }> = {
+  testnet: { registry: '<12802,0>', registryIndex: 12802, cis8: '<12801,0>' },
+  mainnet: { registry: '<10082,0>', registryIndex: 10082, cis8: '<10081,0>' },
+};
+export const officialBadgeUrl = (addr: string, network: Network = 'testnet') => `https://agent-registry-mcp.concordium.com/v1/check-badge/${encodeURIComponent(addr)}?network=${network}`;
+
+/** One issue from the official endpoint as text. Issues are objects ({ severity, field, message, ... }); never print "[object Object]". */
+export function issueText(issue: unknown): string {
+  if (issue == null) return 'unknown issue';
+  if (typeof issue === 'string') return issue;
+  if (typeof issue === 'object') {
+    const o = issue as { code?: unknown; message?: unknown };
+    if (typeof o.code === 'string' && o.code) return o.code;
+    if (typeof o.message === 'string' && o.message) return o.message;
+    try { return JSON.stringify(issue); } catch { return 'unreadable issue'; }
+  }
+  return String(issue);
+}
+
+/** The official endpoint verifies a badge against its own network and only WARNS when you queried another one. For a payment that is a failure. */
+export function networkMismatch(o: OfficialBadgeAnswer, queried: Network): string | null {
+  if ('error' in o || !o.json) return null;
+  const j = o.json;
+  const issue = (Array.isArray(j.issues) ? j.issues : []).find(i => !!i && typeof i === 'object' && (i as { field?: unknown }).field === 'network');
+  if (issue) return issueText(issue);
+  if (typeof j.network === 'string' && j.network !== queried) return `this is a ${j.network} badge; you asked about ${queried}`;
+  return null;
+}
 export interface AgentFacts {
   /** own chain read of the registry and the card (authority) */
   state: 'valid' | 'invalid' | 'unknown'; reason: string; registered: boolean; active: boolean; hashMatchesChain: boolean | null;
@@ -65,6 +95,8 @@ export interface TaskFacts {
 }
 export interface VerdictFacts {
   token: string; badgeAddress: string; official: OfficialBadgeAnswer; agent: AgentFacts; ownerProof: OwnerProofFacts | null; task?: TaskFacts; worker?: WorkerFacts; nowMs: number;
+  /** defaults to testnet */
+  network?: Network;
 }
 
 const explorer = (h: string) => `https://ccdexplorer.io/testnet/transaction/${h}`;
@@ -74,22 +106,26 @@ export function runChecks(f: VerdictFacts): Check[] {
   const add = (id: CheckId, status: CheckStatus, detail: string, source: string, link?: Check['link']) => out.push({ id, title: CHECK_TITLES[id], status, detail, source, ...(link ? { link } : {}) });
 
   // 1. official badge endpoint
-  const officialUrl = `https://agent-registry-mcp.concordium.com/v1/check-badge/${f.badgeAddress}?network=testnet`;
+  const net: Network = f.network ?? 'testnet';
+  const officialUrl = officialBadgeUrl(f.badgeAddress, net);
   const o = f.official;
+  const mismatch = networkMismatch(o, net);
+  const reg = NETWORK_CONTRACTS[net].registry;
   if ('error' in o) add('badge', 'not_checked', `the official endpoint did not answer (${o.error.slice(0, 80)}); this is not a pass`, 'Concordium agent-registry-mcp check-badge', { label: 'official check', url: officialUrl });
   else if (o.status === 429 || o.status >= 500) add('badge', 'not_checked', `the official endpoint answered HTTP ${o.status}${o.status === 429 ? ' (rate limited)' : ''}; this is not a pass`, 'Concordium agent-registry-mcp check-badge', { label: 'official check', url: officialUrl });
-  else if (o.status === 200 && o.json?.badge_valid === true) add('badge', 'pass', 'badge_valid is true for this token on testnet', 'Concordium agent-registry-mcp check-badge', { label: 'official check', url: officialUrl });
-  else if (o.status === 200 || o.status === 404) add('badge', 'fail', o.status === 404 ? 'the official endpoint does not know this token' : `badge_valid is false${Array.isArray(o.json?.issues) && o.json!.issues!.length ? ': ' + o.json!.issues!.map(String).join('; ').slice(0, 160) : ''}`, 'Concordium agent-registry-mcp check-badge', { label: 'official check', url: officialUrl });
+  else if (o.status === 200 && mismatch) { add('badge', 'fail', `network_mismatch: ${mismatch.slice(0, 160)}`, 'Concordium agent-registry-mcp check-badge', { label: 'official check', url: officialUrl }); out[out.length - 1].reason = 'network_mismatch'; }
+  else if (o.status === 200 && o.json?.badge_valid === true) add('badge', 'pass', `badge_valid is true for this token on ${net}`, 'Concordium agent-registry-mcp check-badge', { label: 'official check', url: officialUrl });
+  else if (o.status === 200 || o.status === 404) add('badge', 'fail', o.status === 404 ? 'the official endpoint does not know this token' : `badge_valid is false${Array.isArray(o.json?.issues) && o.json!.issues!.length ? ': ' + o.json!.issues!.map(issueText).join('; ').slice(0, 160) : ''}`, 'Concordium agent-registry-mcp check-badge', { label: 'official check', url: officialUrl });
   else add('badge', 'not_checked', `the official endpoint answered HTTP ${o.status}; this is not a pass`, 'Concordium agent-registry-mcp check-badge', { label: 'official check', url: officialUrl });
 
   // 2. card hash against our own read of the chain
   const a = f.agent;
-  if (a.state === 'unknown') add('card_hash', 'not_checked', a.reason, 'registry <12802,0> metadata_hash vs sha256 of the served card');
-  else if (!a.registered) add('card_hash', 'fail', 'the token is not registered in the registry', 'registry <12802,0>');
-  else if (!a.active) add('card_hash', 'fail', 'the registry status of this agent is not Active', 'registry <12802,0>');
-  else if (a.hashMatchesChain === true) add('card_hash', 'pass', 'sha256 of the served card equals the on-chain metadata_hash', 'registry <12802,0> metadata_hash vs sha256 of the served card');
-  else if (a.hashMatchesChain === false) add('card_hash', 'fail', 'sha256 of the served card differs from the on-chain metadata_hash', 'registry <12802,0> metadata_hash vs sha256 of the served card');
-  else add('card_hash', 'fail', a.reason, 'registry <12802,0> metadata_hash vs sha256 of the served card');
+  if (a.state === 'unknown') add('card_hash', 'not_checked', a.reason, `registry ${reg} metadata_hash vs sha256 of the served card`);
+  else if (!a.registered) add('card_hash', 'fail', 'the token is not registered in the registry', `registry ${reg}`);
+  else if (!a.active) add('card_hash', 'fail', 'the registry status of this agent is not Active', `registry ${reg}`);
+  else if (a.hashMatchesChain === true) add('card_hash', 'pass', 'sha256 of the served card equals the on-chain metadata_hash', `registry ${reg} metadata_hash vs sha256 of the served card`);
+  else if (a.hashMatchesChain === false) add('card_hash', 'fail', 'sha256 of the served card differs from the on-chain metadata_hash', `registry ${reg} metadata_hash vs sha256 of the served card`);
+  else add('card_hash', 'fail', a.reason, `registry ${reg} metadata_hash vs sha256 of the served card`);
 
   // 3. payee binding
   if (!f.task) {
@@ -144,12 +180,13 @@ export function runChecks(f: VerdictFacts): Check[] {
 export function buildVerdict(f: VerdictFacts): Verdict {
   const checks = runChecks(f);
   const d = decide(checks);
-  const labels: string[] = ['testnet', 'EUDemo test token'];
+  const net: Network = f.network ?? 'testnet';
+  const labels: string[] = net === 'mainnet' ? ['mainnet (read-only)'] : ['testnet', 'EUDemo test token'];
   if (f.worker?.demoRecord) labels.push('TEAM DEMO worker record');
   if (f.task) labels.push('team-run agent' + (f.token === '1716' ? ' 1716' : ''));
   return {
     verdict: d.verdict,
     subject: { kind: f.task ? 'task' : 'agent', agentToken: f.token, badgeAddress: f.badgeAddress, ...(f.task ? { taskId: f.task.id, policyTaskId: f.task.policyTaskId, worker: f.task.workerAccount } : {}) },
-    checks, coverage: coverageOf(checks), reasons: d.reasons, labels, failClosed: true, at: new Date(f.nowMs).toISOString(), network: 'concordium-testnet',
+    checks, coverage: coverageOf(checks), reasons: d.reasons, labels, failClosed: true, at: new Date(f.nowMs).toISOString(), network: net === 'mainnet' ? 'concordium-mainnet' : 'concordium-testnet',
   };
 }

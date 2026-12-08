@@ -8,7 +8,7 @@ import { Knot } from '../design/Knot';
 import { knotFactsFromProof } from '../design/live';
 import { Fold, RealVsTest, Tabs } from '../design/blocks';
 import { useProofFields } from '../lib/proofFields';
-import { short } from '../lib/format';
+import { short, EXPLORER_ACCOUNT } from '../lib/format';
 import { WalletRun } from '../components/WalletRun';
 import { RealRunNote } from '../components/RealRuns';
 import { WALLET_RUN } from '../lib/walletRun';
@@ -16,6 +16,18 @@ import { PolicyTxs } from '../components/PolicyTxs';
 import { CaptureInfoCard } from '../components/CaptureInfoCard';
 import { BothDirections } from '../components/BothDirections';
 import { STUCK_LABELS, honestStatus } from '../lib/labels';
+
+const PTP_21 = 'https://github.com/goat-dev8/qhands/blob/main/docs/PATH_TO_PRODUCTION.md#21-field-by-field-mapping-for-simple-pll';
+
+/** Who decided and who can move the money: the verifier account that attested, and the escrow's key rule. */
+export function DecidedBy({ account, v3 }: { account?: string | null; v3: boolean }) {
+  return (
+    <p className="rounded-xl border border-line bg-card p-3 text-[15px]" data-testid="decided-by">
+      Decided by verifier account {account ? <a className="hash underline" href={EXPLORER_ACCOUNT(account)} target="_blank" rel="noreferrer">{short(account, 8, 6)} ↗</a> : <span className="text-muted">(not read right now)</span>} (team-run). {v3 ? 'Money moves only with all 4 keys.' : 'Money moves only with 4 keys of the escrow.'}{' '}
+      <a className="underline" href={PTP_21} target="_blank" rel="noreferrer">Path to production, 2.1 ↗</a>
+    </p>
+  );
+}
 
 export default function Proof() {
   const { taskId = '' } = useParams();
@@ -33,20 +45,23 @@ export default function Proof() {
   // the refund was attested on chain but the transfer back has not landed yet
   const refundDecided = !rel && !refunded && (p?.refundState === "decided" || p?.refundState === "blocked");
   const kf = knotFactsFromProof(p);
+  const refundTx = p?.txs?.refund?.hash as string | undefined;
+  const refundKeys: number[] | undefined = chain.refundSignerSet?.senderKeyIndexes ?? (refunded ? p?.signerSets?.release ?? undefined : undefined);
   const row = (k: string, v: React.ReactNode) => <div className="flex items-baseline justify-between gap-4 border-t border-line py-2.5 first:border-t-0"><dt className="text-muted">{k}</dt><dd className="min-w-0 text-right font-semibold">{v}</dd></div>;
   const detail = !p ? null : [
-    { id: "who", label: "Who", body: <div className="space-y-4">{taskId && <BothDirections taskId={taskId} />}<CaptureInfoCard taskId={taskId} /></div> },
+    { id: "who", label: "Who", body: <div className="space-y-4">{p.policy?.decision && <DecidedBy account={p.policy.decidedBy} v3={v3} />}{taskId && <BothDirections taskId={taskId} />}<CaptureInfoCard taskId={taskId} /></div> },
     { id: "chain", label: "Chain", body: <div className="grid gap-5 lg:grid-cols-2">
-      <Card><SectionTitle aside={<Source />}>The task</SectionTitle><p>Status <Tag kind={p.status === "released" ? "pass" : "neutral"}>{p.status}</Tag> · agent #{p.agentToken} · wage {p.wage}</p><p className="mt-1 text-[15px] text-muted">{p.escrow.design}</p><p className="mt-2">Worker <Mono>{workerAccount ?? "nobody has accepted yet"}</Mono></p><p className="mt-1">Escrow <Mono>{p.escrow.account ?? "not created yet"}</Mono></p></Card>
-      {p.policy && <PolicyTxs policy={p.policy} />}
+      <Card><SectionTitle aside={<Source />}>The task</SectionTitle><p>Status <Tag kind={p.status === "released" || p.status === "refunded" ? "pass" : "neutral"}>{p.status}</Tag> · agent #{p.agentToken} · wage {p.wage}</p><p className="mt-1 text-[15px] text-muted">{p.escrow.design}</p><p className="mt-2">Worker <Mono>{workerAccount ?? "nobody has accepted yet"}</Mono></p><p className="mt-1">Escrow <Mono>{p.escrow.account ?? "not created yet"}</Mono></p></Card>
+      {p.policy && <PolicyTxs policy={p.policy} refunded={refunded} />}
       <Card><SectionTitle>Transactions and signer sets</SectionTitle>
         <ul className="space-y-2">{(["deploy", "fund", "release", "refund", "anchor"] as const).filter(k => p.txs[k]).map(k => <li key={k} className="flex flex-wrap items-center gap-2"><span className="w-16 font-medium">{k}</span><TxLink hash={p.txs[k].hash} label={short(p.txs[k].hash, 12, 8)} /></li>)}</ul>
         {chain.releaseSignerSet && <p className="mt-3">Release signed by key indexes <strong className="num">{chain.releaseSignerSet.senderKeyIndexes.join(", ")}</strong>, sponsor key {chain.releaseSignerSet.sponsorKeyIndexes.join(", ")} <Source title="Read from the chain block for this transaction" /></p>}
-        {p.signerSets?.release && !chain.releaseSignerSet && <p className="mt-3 text-muted">Signer set recorded by the service: {p.signerSets.release.join(", ")} (the chain read is unavailable).</p>}
+        {chain.refundSignerSet && <p className="mt-3">Refund signed by key indexes <strong className="num">{chain.refundSignerSet.senderKeyIndexes.join(", ")}</strong>, sponsor key {chain.refundSignerSet.sponsorKeyIndexes.join(", ")} <Source title="Read from the chain block for this transaction" /></p>}
+        {p.signerSets?.release && !chain.releaseSignerSet && !chain.refundSignerSet && <p className="mt-3 text-muted">Signer set recorded by the service: {p.signerSets.release.join(", ")} (the chain read is unavailable).</p>}
       </Card></div> },
     { id: "receipt", label: "Signed proof", body: <div className="grid gap-5 lg:grid-cols-2">
       <Card><SectionTitle aside={<Tag kind="neutral">checked in your browser</Tag>}>Signatures and anchor</SectionTitle>
-        {!env && <p className="text-muted">No signed proof yet: it is issued when the wage is released.</p>}
+        {!env && <p className="text-muted">{refunded ? "No signed proof: no photo came by the deadline, so the wage went back to the account that funded the escrow." : "No signed proof yet: it is issued when the wage is released."}</p>}
         {rc && <ul className="space-y-2">
           <Check ok={rc.verdict.ed25519}>Ed25519 signature {rc.verdict.ed25519 ? "valid" : "INVALID"}</Check>
           <Check ok={rc.verdict.mldsa65}>ML-DSA-65 second-witness signature {rc.verdict.mldsa65 ? "valid" : "INVALID"}, key pinned to <Mono>{short(p.receipt.pqKeyHashPinned, 8, 6)}</Mono></Check>
@@ -81,9 +96,15 @@ export default function Proof() {
             <dl className="mt-5">
               {row("Wage", fields?.wage ?? p.wage)}
               {row("Worker", workerAccount ? <Mono>{short(workerAccount, 8, 6)}</Mono> : "nobody yet")}
-              {row("Release", rel ? <TxLink hash={rel} /> : "not yet")}
-              {row("Anchor", p.txs?.anchor ? <TxLink hash={p.txs.anchor.hash} /> : "not yet")}
-              {row("Signed proof", rc ? (rc.verdict.ok ? <Tag kind="pass">valid</Tag> : <Tag kind="fail">fails</Tag>) : "none yet")}
+              {refunded ? <>
+                {row("Refund", refundTx ? <TxLink hash={refundTx} label={short(refundTx, 8, 6)} /> : "recorded")}
+                {p.policy?.memo && row("Refund memo", <Mono>{p.policy.memo}</Mono>)}
+                {row("Signer set", refundKeys ? <span data-testid="refund-signers">keys <span className="num">{refundKeys.join(", ")}</span>{v3 ? " of 4, no hirer key" : ""}</span> : "not read")}
+              </> : <>
+                {row("Release", rel ? <TxLink hash={rel} /> : "not yet")}
+                {row("Anchor", p.txs?.anchor ? <TxLink hash={p.txs.anchor.hash} /> : "not yet")}
+                {row("Signed proof", rc ? (rc.verdict.ok ? <Tag kind="pass">valid</Tag> : <Tag kind="fail">fails</Tag>) : "none yet")}
+              </>}
             </dl>
             <p className="mt-4 flex flex-wrap items-center gap-3 text-[14.5px] text-muted">{fields && <Tag kind="neutral">checked in your browser</Tag>}<Link className="font-semibold text-ink underline decoration-signal underline-offset-4" to={`/verdict?task=${taskId}`}>Would you pay? Open the verdict →</Link></p>
           </div>
