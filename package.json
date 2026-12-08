@@ -30,7 +30,10 @@
     "check:live:log": "tsx scripts/check-live.ts --log",
     "history:export": "tsx scripts/export-history.ts",
     "check:judges-txs": "tsx scripts/check-judges-txs.ts",
-    "build:verify": "node scripts/build-verify.mjs"
+    "build:verify": "node scripts/build-verify.mjs",
+    "facts": "tsx scripts/fact-ledger.ts",
+    "facts:prod": "tsx scripts/fact-ledger.ts --prod",
+    "window:check": "tsx scripts/window-check.ts"
   },
   "devDependencies": {
     "@concordium/web-sdk": "12.0.3",

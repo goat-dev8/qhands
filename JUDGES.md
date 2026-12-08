@@ -6,7 +6,7 @@
 
 **What is not real.** Testnet only, with the EUDemo test token. No mainnet, no real funds, no contract holds funds. There are **zero outside users** so far. Worker accounts in the hosted demo are TEAM DEMO accounts that the team holds.
 
-Checked against the live API (`/health`) and the public evidence on 6 December 2026. Evidence files are in `evidence/`. Each transaction link below is copied from the evidence file named above it.
+Checked against the live API and the public evidence on 6 December 2026; runs after that date carry their own date where they appear (R18). The live build is whatever `/health` reports now (`build.commit` is the commit the hosted API runs; the site footer shows the site build), so compare it with `main` yourself rather than trusting a date here. Evidence files are in `evidence/`. Each transaction link below is copied from the evidence file named above it.
 
 ---
 
@@ -297,8 +297,8 @@ Source: owner's handoff note. This hash is not in `evidence/`, and this file doe
 9. **Photo location is not proven.** The photo check does not prove the phone was at the place. Camera EXIF is removed in the browser.
 10. **Sybil.** QHands does not deduplicate people. One person can hold more than one identity and account, and nothing here stops one person from playing more than one role.
 11. **Hosting.** Free tier. Services sleep; the first request can take about a minute. The free Postgres expires on 3 January 2027 and the hosted state is lost after that.
-12. **Live build.** `/health` reports the build commit; on 6 December 2026 it was `f9fd416` on `main`. Later `main` commits touch only the agent card and documents, which are served by the web app.
-13. **Cost.** One testnet hire costs about 76.6 CCD in fees, paid by the sponsor. Mainnet fees are not measured.
+12. **Live build.** Open [`/health`](https://qhands-api.onrender.com/health): `build.commit` is the commit the hosted API runs and `build.startedAt` is when it started. The site footer shows the commit of the site bundle next to it. Commits on `main` after those may not be deployed yet; the two shas are the source of truth, not this file.
+13. **Cost.** One hosted testnet hire (custody v3, `T-5fefb6d5fb`) cost 95.034294 CCD in fees over 8 transactions: 75.699586 CCD paid by the sponsor and 19.334708 CCD by the policy verifier for its attest. Per transaction in [docs/PATH_TO_PRODUCTION.md](docs/PATH_TO_PRODUCTION.md) section 6. Mainnet fees are not measured.
 14. **One operator runs both verifiers.** Verifier A (Render) and verifier B (Vercel) are separate services with separate keys and secrets, described in `docs/HOSTING.md`, but the team operates both. An independent operator for verifier B is not in place.
 15. **The audit ledger is not anchored yet.** `/audit` reconciles funded, released, refunded and in-escrow EUDemo from the chain, but its report hash has not been anchored on chain.
 
