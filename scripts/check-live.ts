@@ -148,7 +148,7 @@ await claim('L9', 'Every task of the hosted service uses a distinct escrow crede
   const l = await get(LIVE.api + '/tasks?limit=50'); const accts: string[] = (l.json?.tasks ?? []).map((t: any) => t.escrow?.account ?? t.escrowAccount).filter(Boolean);
   need(new Set(accts).size === accts.length, 'two tasks share an escrow account'); return `${accts.length} task escrows, all distinct`;
 });
-await claim('L10', 'No-show refund: a funded task with no proof was refunded to the agent after deadline + 24 h, with the attest tx in the memo (evidence/no-show-*.json)', async () => {
+await claim('L10', 'No-show refund: a funded task with no proof was refunded to the account that funded it after deadline + 24 h, tied to the attest_refund tx (evidence/no-show-*.json)', async () => {
   const { readdirSync } = await import('node:fs');
   const f = readdirSync(resolve(REPO_ROOT, 'evidence')).filter(x => /^no-show-/.test(x)).sort().pop();
   if (!f) { const st = (() => { for (const d of [process.env.QHANDS_NOSHOW_DIR, resolve(REPO_ROOT, 'data/no-show')]) { try { if (d) return JSON.parse(readFileSync(resolve(d, 'state.private.json'), 'utf8')); } catch { /* next */ } } return null; })(); throw new Unknown(st?.refundDueAt ? `pending: the contract allows the refund after ${st.refundDueAt}` : 'pending: a hosted run is in progress (task T-a67d23b7e6), refund due 2026-12-05 23:08 Cairo time (21:08 UTC); then run scripts/hosted-no-show.ts finish. Not run yet if no such task exists: scripts/hosted-no-show.ts start'); }
@@ -156,7 +156,17 @@ await claim('L10', 'No-show refund: a funded task with no proof was refunded to 
   const refund = link(ev.txs.refund); need(refund, 'evidence has no refund tx');
   const t = await readTransferAny(refund); need(t.ok, `refund tx rejected: ${t.rejectReason}`);
   need(t.transfers.length === 1 && t.transfers[0].from === ev.escrow && BigInt(t.transfers[0].amountMicro) > 0n, 'refund did not move the wage out of the task escrow');
-  const attest = link(ev.txs.attestRefund); need(attest && t.transfers[0].memo === 'HND1A:' + attest, 'refund memo does not name the attest_refund tx');
+  const attest = link(ev.txs.attestRefund); need(attest, 'evidence has no attest_refund tx');
+  if (ev.kind === 'no-show-refund-custody-v3') {
+    // custody v3: the worker pre-signs the refund at accept, before any attest exists, so its memo names the task; the attest_refund tx is checked on its own
+    need(t.transfers[0].memo === 'QHR3:' + ev.taskId, 'v3 refund memo is not QHR3:<task id>');
+    const a = await readTransferAny(attest); need(a.ok, 'attest_refund tx did not succeed');
+    const fundTx = link(ev.txs.fund); need(fundTx, 'evidence has no fund tx'); const fund = await readTransferAny(fundTx!); const into = fund.transfers.filter((x: any) => x.to === ev.escrow);
+    need(into.length === 1 && into[0].from === t.transfers[0].to && into[0].amountMicro === t.transfers[0].amountMicro, 'the refund does not return exactly the wage to the account that funded the escrow');
+    need(JSON.stringify(ev.refundSignerSet?.senderKeyIndexes) === '[0,1,2,3]', 'refund not signed by keys 0,1,2,3');
+    return `task ${ev.taskId}: refund ${refund.slice(0, 10)}... back to the funder ${t.transfers[0].to.slice(0, 8)}..., memo QHR3, attest_refund ${attest.slice(0, 10)}..., keys 0,1,2,3`;
+  }
+  need(t.transfers[0].memo === 'HND1A:' + attest, 'refund memo does not name the attest_refund tx');
   need(Date.parse(ev.finishedAt) >= Date.parse(ev.refundDueAt), 'refund is earlier than deadline + 24 h');
   return `task ${ev.taskId}: refund ${refund.slice(0, 10)}..., attest_refund ${attest.slice(0, 10)}...`;
 });
