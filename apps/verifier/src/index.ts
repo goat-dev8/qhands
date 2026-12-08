@@ -1,5 +1,6 @@
 export * from './keystore.js';
 export * from './core.js';
+export * from './dispute.js';
 export * from './app.js';
 export * from './chain-real.js';
 export * from './server.js';

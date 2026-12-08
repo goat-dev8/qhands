@@ -5,6 +5,7 @@ import type { VerifierCore } from './core.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 const hex = z.string().regex(/^[0-9a-f]+$/i);
+const policyTaskId = z.string().regex(/^\d{1,18}$/);
 
 /**
  * Every request must carry an HMAC over method, path, timestamp and body hash. Signatures are single use inside the time window.
@@ -43,11 +44,11 @@ export function createVerifierApp(core: VerifierCore, hmacSecret: string, role: 
   app.post('/cosign/deploy', async c => c.json(await core.cosignDeploy(z.object({ taskId: id, prep: z.any(), agentSig: hex.length(128).optional(), workerSig: hex.length(128), workerSigB: hex.length(128).optional() }).parse(body(c)) as never)));
   app.post('/cosign/transfer', async c => c.json(await core.cosignTransfer(z.object({ taskId: id, kind: z.enum(['release', 'refund']), params: z.any(), digest: hex, partySignature: hex.length(128), extraSignatures: z.record(z.string().regex(/^[0-9]$/), hex.length(128)).optional(), facts: z.any(), policyAttest: z.object({ policyTaskId: z.string(), attestTx: z.string().length(64) }).optional(), policyInstance: z.string().regex(/^<\d{1,12},\d{1,6}>$/).optional() }).parse(body(c)) as never)));
   app.post('/record/worker', async c => c.json(await core.recordWorker(z.object({ workerAccount: z.string().length(50), mode: z.literal('DEV_DEMO'), residence: z.string().length(2), ttlDays: z.number().int().min(1).max(365).optional() }).parse(body(c)))));
-  app.post('/v1/request', async c => c.json(await core.createV1Request(z.object({ workerAccount: z.string().length(50) }).parse(body(c)))));
-  app.post('/v1/record', async c => c.json(await core.recordFromPresentation(z.object({ workerAccount: z.string().length(50), requestJson: z.unknown(), requestMac: z.string().max(200), presentationJson: z.unknown(), ttlDays: z.number().int().min(1).max(365).optional() }).parse(body(c)) as never)));
+  app.post('/v1/request', async c => c.json(await core.createV1Request(z.object({ workerAccount: z.string().length(50), taskId: policyTaskId.optional() }).parse(body(c)))));
+  app.post('/v1/record', async c => c.json(await core.recordFromPresentation(z.object({ workerAccount: z.string().length(50), requestJson: z.unknown(), requestMac: z.string().max(200), presentationJson: z.unknown(), ttlDays: z.number().int().min(1).max(365).optional(), taskId: policyTaskId.optional() }).parse(body(c)) as never)));
   app.post('/v1/business/request', async c => c.json(await core.createBusinessRequest(z.object({ account: z.string().length(50), context: z.string().min(1).max(200) }).parse(body(c)))));
   app.post('/v1/business/audit', async c => c.json(await core.auditBusinessPresentation(z.object({ account: z.string().length(50), requestJson: z.unknown(), requestMac: z.string().max(200), presentationJson: z.unknown() }).parse(body(c)) as never)));
-  app.post('/v1/audit', async c => c.json(await core.recordFromPresentation({ ...(z.object({ workerAccount: z.string().length(50), requestJson: z.unknown(), requestMac: z.string().max(200), presentationJson: z.unknown(), ttlDays: z.number().int().min(1).max(365).optional() }).parse(body(c)) as object), auditOnly: true } as never)));
-  app.post('/attest', async c => c.json(await core.attest(z.object({ taskId: id, policyTaskId: z.string().regex(/^\d{1,18}$/), kind: z.enum(['release', 'refund']), reason: z.string(), approvalSig: hex.length(128).optional(), agentPublicKey: hex.length(64).optional(), policyInstance: z.string().regex(/^<\d{1,12},\d{1,6}>$/).optional() }).parse(body(c)) as never)));
+  app.post('/v1/audit', async c => c.json(await core.recordFromPresentation({ ...(z.object({ workerAccount: z.string().length(50), requestJson: z.unknown(), requestMac: z.string().max(200), presentationJson: z.unknown(), ttlDays: z.number().int().min(1).max(365).optional(), taskId: policyTaskId.optional() }).parse(body(c)) as object), auditOnly: true } as never)));
+  app.post('/attest', async c => c.json(await core.attest(z.object({ taskId: id, policyTaskId, kind: z.enum(['release', 'refund']), reason: z.string(), approvalSig: hex.length(128).optional(), agentPublicKey: hex.length(64).optional(), disputeProof: z.object({ signature: hex.length(128), reasonSha256: hex.length(64) }).optional(), policyInstance: z.string().regex(/^<\d{1,12},\d{1,6}>$/).optional() }).parse(body(c)) as never)));
   return app;
 }
