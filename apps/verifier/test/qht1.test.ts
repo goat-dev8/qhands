@@ -83,3 +83,13 @@ describe('verifier HTTP routes keep the new optional fields', () => {
     expect(seen.at(-1).taskId).toBe('41');
   });
 });
+
+describe('dispute record: early refusal', () => {
+  it('an arbiter refund request without any dispute record is refused before any key, contract or chain read', async () => {
+    const t = mk();
+    // unknown task, unreadable policy task: the refusal is still no_dispute_record, and nothing is sent
+    expect(await code(t.core.attest({ taskId: 'T-never-provisioned', policyTaskId: '0', kind: 'refund', reason: 'arbiter_refund' }))).toBe('no_dispute_record');
+    expect(await code(t.core.attest({ taskId: 'T-never-provisioned', policyTaskId: '0', kind: 'refund', reason: 'no_proof_by_deadline' }))).toBe('unknown_task');
+    expect(t.policy.calls).toHaveLength(0);
+  });
+});

@@ -285,6 +285,8 @@ export class VerifierCore implements VerifierPort {
   /** Runs on the task's own policy instance (only the instances in config/deployment.json are accepted). */
   async attest(req: AttestRequestWithDispute): Promise<AttestResult> { return withPolicyInstance(req.policyInstance, () => this.attestOn(req)); }
   private async attestOn(req: AttestRequestWithDispute): Promise<AttestResult> {
+    // no dispute record at all: refused before any key, contract or chain read (the full check against the agent key follows below)
+    if (req.kind === 'refund' && req.reason === 'arbiter_refund' && !req.disputeProof) refuse('no_dispute_record', 'An arbiter refund needs the agent\'s signed rejection (QHD1) of this task, proof hash and reason; the request carries none.');
     if (!this.store.has(req.taskId)) refuse('unknown_task', 'No verifier keys were provisioned for this task.');
     const k = this.store.getOrCreate(req.taskId); const pc = this.policy();
     const t = await pc.viewTask(req.policyTaskId);
