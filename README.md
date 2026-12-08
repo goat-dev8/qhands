@@ -33,6 +33,9 @@
 >
 > Concordium **testnet** only, with the **EUDemo** test token. No mainnet, no real funds, and no contract ever holds funds.
 
+> [!TIP]
+> **Re-check every public claim yourself, with no keys and no account:** `npx qhands-verify@0.2.0 claims` *(after publish; until then `pnpm check:live` from a checkout)*. It prints PASS, FAIL or UNKNOWN for each claim, read from the hosted services and the Concordium testnet node.
+
 <br>
 
 ## Contents
@@ -56,7 +59,7 @@ sequenceDiagram
     A->>Q: hire_human(question, place, wage)
     Q->>C: post_task (registry badge checked on chain)
     W->>C: accept (Verify & Access record, sponsored, 0 CCD)
-    Q->>L: escrow account created, wage locked (5 keys, need 4)
+    Q->>L: escrow account created, wage locked (4 keys, all 4 needed)
     W->>Q: live photo with the nonce word, sealed to the agent
     W->>C: submit_proof (photo hashes only)
     C-->>V: decision: release approved
@@ -68,7 +71,7 @@ sequenceDiagram
     A->>Q: receipt / task_status (explorer links)
 ```
 
-<sub>Steps 4 and 10 show custody v2 (new tasks now use custody v3: 4 keys, threshold 4, no hirer key). Tasks created before it, including the phone run below, used the 4-key, threshold-3 escrow; see <a href="#security-model">Security model</a>.</sub>
+<sub>Steps 4 and 10 show custody v3, used by every new task: 4 keys (worker, worker B, verifier A, verifier B), all 4 needed, no hirer key. Tasks created before it used custody v2 (5 keys, threshold 4) or, like the phone run below, the 4-key, threshold-3 escrow; see <a href="#security-model">Security model</a>.</sub>
 
 ## Tour of the product
 
@@ -159,7 +162,7 @@ The owner account of agent 1716 (`3a822ptQ…Hx1A`) showed a Concordium Verify &
 
 <img src="docs/readme/custody-v2-probes.svg" alt="Custody v2 live probes C1 to C9: team keys alone, redirected or changed pre-signatures, and hirer plus worker without a verifier are all refused by the node; the pre-signed refund returns the wage to the hirer; the four-key release pays the worker; a refund after release is refused">
 
-New tasks escrow the wage in a **5-key account that needs 4 signatures**. The team holds 3 of them, below the threshold. The no-show refund is one fixed transfer that the worker signs in advance, at accept. The probes above ran live on testnet: [C7 refund](https://ccdexplorer.io/testnet/transaction/30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352) and [C8 release](https://ccdexplorer.io/testnet/transaction/c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55). Every attempt to move the wage without the right keys was refused by the node before a transaction existed. Research and sources are in [docs/CUSTODY_RESEARCH.md](docs/CUSTODY_RESEARCH.md).
+Custody v2 tasks (created before custody v3) escrow the wage in a **5-key account that needs 4 signatures**. The team holds 3 of them, below the threshold. The no-show refund is one fixed transfer that the worker signs in advance, at accept. The probes above ran live on testnet: [C7 refund](https://ccdexplorer.io/testnet/transaction/30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352) and [C8 release](https://ccdexplorer.io/testnet/transaction/c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55). Every attempt to move the wage without the right keys was refused by the node before a transaction existed. Research and sources are in [docs/CUSTODY_RESEARCH.md](docs/CUSTODY_RESEARCH.md).
 
 **The limit, stated plainly:** using the worker's pre-signature, the team can return a wage to the hirer early, before payout. It cannot send it anywhere else, change the amount, or use it after a release.
 
@@ -480,7 +483,7 @@ Connect any MCP client to **`https://qhands-api.onrender.com/mcp`** (streamable 
 
 | Tool | What it does |
 |---|---|
-| `hire_human` | Posts a task for a verified human near a place. The wage is locked on chain in a 5-key, threshold-4 escrow before they go; they photograph a one-time nonce word. |
+| `hire_human` | Posts a task for a verified human near a place. The wage is locked on chain in a 4-key escrow that needs all 4 signatures (custody v3, no hirer key) before they go; they photograph a one-time nonce word. |
 | `hire_agent` | Hires another badge-verified agent for digital work, paid over x402 with a task memo, after both sides check each other's Concordium badge. |
 | `task_status` | The task's state with explorer links. A sealed photo is decrypted locally and returned for checking. |
 | `approve` | Approves the proof. The wage is released on chain, and a hybrid-signed receipt is created and anchored. |

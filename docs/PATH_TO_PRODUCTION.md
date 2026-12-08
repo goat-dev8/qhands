@@ -16,6 +16,24 @@ The money rule today and tomorrow: **The contract records the decision on chain.
 - **Contract.** Deploy `qhands_policy` to mainnet, set the verifier, and point `config/deployment.json` at the mainnet instance. The code reads either network; the registry and identity indices change with the network. Testnet today: new tasks run on `<13232,0>`.
 - **Badge re-check.** Repeat the badge flow against the mainnet registry before any real money moves.
 
+### 1.1 What switching to mainnet changes
+
+**Testnet stays the primary deployment.** Nothing of QHands is deployed on mainnet today: no contract, no registry entry, no escrow and no account. A mainnet account itself needs a verified identity from a mainnet identity provider, so even the first mainnet transaction waits for a real identity. `npx qhands-verify claims --network mainnet --dry` (after publish) prints, check by check, what would pass on mainnet today and what needs a deploy; it only reads.
+
+| Part | Testnet today | Mainnet |
+|---|---|---|
+| Agent registry (CIS-8004) | `<12802,0>` | `<10082,0>`. Token ids differ per network, so agent 1716 is registered again; the mainnet token 1716 belongs to another registrant. |
+| CIS-8 key binding | `<12801,0>` | `<10081,0>` |
+| Policy contract | `qhands_policy` at `<13232,0>` (new tasks) and `<13225,0>` | Deployed again from the same module, verifier set, `config/deployment.json` pointed at it |
+| Business identity of the agent owner | Test IDP (Business), a simulated issuer | Global FinReg, a real company check |
+| Worker identity | Testnet identity provider, Verify & Access V1 | Mainnet identity provider, same Verify & Access flow |
+| Wage token | EUDemo (test PLT, allow-listed, no value) | A mainnet PLT (a regulated euro token once an issuer agreement exists, section 10) |
+| Fee sponsor | Team sponsor account, testnet CCD | A funded mainnet sponsor account with a daily cap and monitoring |
+
+**One-time costs, measured on testnet** (fees in CCD from `config/deployment.json` and `evidence/`; mainnet fees follow the same energy rules but are not measured): module deploy 574.19 CCD (first module) and 613.99 CCD (A2A module); contract init 9.48 and 9.49 CCD; agent registration 19.86 CCD (`register_agent`); CIS-8 key binding 18.44 CCD (`registerExternalKey`) plus 27.58 CCD (`setExternalReference`). On mainnet one module deploy and one init are enough.
+
+**What Simple PLL (27 January 2027, Concordium's announced target) removes.** The per-task escrow account and its four-key co-signing: the wage would sit in a lock whose recipients are only the worker and the hirer, with `send` granted to the 2-of-2 verifier account (section 2.1). That also removes the escrow account creation step and the worker's pre-signed refund. Lock fees are not measured yet (to confirm on testnet protocol version 11).
+
 ## 2. Protocol-Level Locks (PLL)
 
 The end state for E4b. Today the contract's decision is enforced by our verifier services, not by the protocol.
@@ -78,8 +96,22 @@ Options we have looked at and not used: the Tether WDK module for Concordium (be
 
 ## 6. Costs and sponsor economics
 
-- **Measured on testnet.** One full hire (escrow creation, wage lock, four contract calls, release, proof anchor) cost about **76.6 CCD** in fees on 4 December 2026, read from the node's block summaries. Every fee was paid by the sponsor, except the policy verifier's attest transaction (about 15.8 CCD). The per-transaction read is not yet committed under `evidence/`, so treat the total as a note, not a checked figure.
-- **In euros, as an estimate.** At **0.00236473 EUR per CCD** (CoinGecko `simple/price`, `concordium`/`eur`, read on 4 December 2026: <https://api.coingecko.com/api/v3/simple/price?ids=concordium&vs_currencies=eur>), that is about **EUR 0.18 per hire**. This is one worker, no retry and no dispute. The rate moves. Mainnet fees can differ.
+- **Measured on testnet, per transaction.** Hosted custody v3 hire `T-5fefb6d5fb` (6 December 2026), each fee read from the public wallet-proxy (`/v0/submissionStatus/<tx>`, fields `cost` and `sponsor.cost`); the read is committed as [`docs/evidence/per-hire-fees-T-5fefb6d5fb.json`](evidence/per-hire-fees-T-5fefb6d5fb.json):
+
+  | Step | Transaction | Fee (CCD) | Paid by |
+  |---|---|---:|---|
+  | post_task | [`3c0a86ec…`](https://ccdexplorer.io/testnet/transaction/3c0a86ec4cda72e538e89b441cb6656becc447d2c820e93c0afb105d6e1b14ce) | 20.774303 | sponsor |
+  | accept | [`d2e357ac…`](https://ccdexplorer.io/testnet/transaction/d2e357ac1a7c073a9f1371fbae67b6823a1c3bb2bb07cc45f2c9b4e5ab29211a) | 13.240072 | sponsor |
+  | escrow account creation | [`dc9d5478…`](https://ccdexplorer.io/testnet/transaction/dc9d5478f30fb909c9fa32be5a35e5c32bc0858929f612b60e68e0f3902052c1) | 0 | no fee (credential deployment) |
+  | wage lock (EUDemo to escrow) | [`bfbaf11b…`](https://ccdexplorer.io/testnet/transaction/bfbaf11bed94d522fec7a7307c628c9f85133481c184d0f8fedd2b73b648721f) | 8.311823 | sponsor |
+  | submit_proof | [`0fbf358b…`](https://ccdexplorer.io/testnet/transaction/0fbf358be109c1f9c730e85d2f90d0826b310ccf11336cd291cc136bc086fa07) | 14.406459 | sponsor |
+  | attest_release | [`d9e5b601…`](https://ccdexplorer.io/testnet/transaction/d9e5b601e3423ac527ff28c12f5041d7772effe9e1bb32e8b2b4d723a03de637) | 19.334708 | policy verifier (its own fee) |
+  | release (EUDemo to worker, keys 0,1,2,3) | [`6e2c934d…`](https://ccdexplorer.io/testnet/transaction/6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b) | 12.315369 | sponsor |
+  | receipt anchor (HND1) | [`a0b2fd19…`](https://ccdexplorer.io/testnet/transaction/a0b2fd195bc2c09d559f6a6825abc0255ef8c7323bd8191d4a549f96af4cb283) | 6.651560 | sponsor |
+  | **Total** | 8 transactions | **95.034294** | 75.699586 sponsor, 19.334708 verifier |
+
+  The worker record (`record_worker`) is made once per worker and is not counted. An earlier, uncommitted read of a custody v1 hire on 4 December 2026 gave about 76.6 CCD; the table above replaces it.
+- **In euros, as an estimate.** At **0.00236473 EUR per CCD** (CoinGecko `simple/price`, `concordium`/`eur`, read on 4 December 2026: <https://api.coingecko.com/api/v3/simple/price?ids=concordium&vs_currencies=eur>), 95.03 CCD is about **EUR 0.22 per hire**. This is one worker, no retry and no dispute. The rate moves. Mainnet fees can differ.
 - **Production pricing.** Price each hire in EUR: the wage, a platform fee, and the measured mainnet fees with a buffer for the exchange rate. Keep a monitored sponsor balance with a daily cap, and a refund path for unused fee budget. Numbers come from mainnet fees at launch.
 - **Fee reduction (not built).** Three levers, each a contract or protocol change that needs a re-audit: (a) batch proof anchors for several tasks into one `RegisterData` (saves up to about 5.4 CCD per task, changes what an anchor proves); (b) shorter contract parameters; (c) Protocol-Level Locks, which remove the per-task escrow account.
 
@@ -100,7 +132,7 @@ No lawyer has reviewed QHands. The points below are the questions to answer befo
 ## 9. Audit
 
 - An independent review of `qhands_policy` (Rust), the verifier co-signing rules, the escrow factory protocol, the sealed-proof format and the receipt formats. **Required before any mainnet value.** No auditor has been engaged.
-- Done: the verification CLI is published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify) (0.1.0) and the GitHub Action as [`goat-dev8/qhands-verify-action@v1`](https://github.com/goat-dev8/qhands-verify-action), so third parties can re-check history and receipts without trusting QHands. The action is also listed on the [GitHub Marketplace](https://github.com/marketplace/actions/qhands-verify).
+- Done: the verification CLI is published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify) (0.1.1 today; 0.2.0 adds `claims`, `registry` and `reconcile` after publish) and the GitHub Action as [`goat-dev8/qhands-verify-action@v1`](https://github.com/goat-dev8/qhands-verify-action), so third parties can re-check history and receipts without trusting QHands. The action is also listed on the [GitHub Marketplace](https://github.com/marketplace/actions/qhands-verify).
 
 ## 10. Real money
 

@@ -1,0 +1,1 @@
+{ "custody": { "v3": { "keys": 4, "threshold": 4 }, "newTasks": 3 }, "checkedOn": "6 December 2026", "fees": { "perHireCcd": "95.034294" }, "eudemo": { "refundedMicro": "1000000", "releasedMicroAtLeast": "26000000" } }

@@ -1,0 +1,17 @@
+{
+  "_about": "Each public fact of QHands, once. scripts/fact-ledger.ts checks every place a document or page states one of these against this file. Change a fact here first, then the places the ledger lists.",
+  "custody": {
+    "v3": { "keys": 4, "threshold": 4, "hirerKey": false },
+    "v2": { "keys": 5, "threshold": 4 },
+    "v1": { "keys": 4, "threshold": 3 },
+    "newTasks": 3
+  },
+  "tests": { "root": 591, "web": 112, "base": "3034e05", "note": "counts at the base commit; the CI run summary prints the live count" },
+  "checkLive": { "claims": 21 },
+  "eudemo": { "wagePerHire": "1.0", "refundedMicro": "1000000", "releasedMicroAtLeast": "26000000" },
+  "fees": { "perHireCcd": "95.034294", "sponsorCcd": "75.699586", "verifierCcd": "19.334708", "task": "T-5fefb6d5fb" },
+  "checkedOn": "6 December 2026",
+  "location": { "wording": "The exact place is not on chain; the public pages show it only rounded to about 1 km after the task ended." },
+  "registry": { "testnet": "<12802,0>", "mainnet": "<10082,0>" },
+  "cis8": { "testnet": "<12801,0>", "mainnet": "<10081,0>" }
+}

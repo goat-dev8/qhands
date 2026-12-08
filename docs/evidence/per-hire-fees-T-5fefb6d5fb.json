@@ -1,0 +1,91 @@
+{
+ "network": "concordium-testnet",
+ "task": "T-5fefb6d5fb",
+ "custody": "v3",
+ "source": "public wallet-proxy /v0/submissionStatus/<tx> (fields cost and sponsor.cost), re-readable by anyone",
+ "readAt": "2026-12-08T23:20:55Z",
+ "transactions": [
+  {
+   "step": "post_task",
+   "what": "policy contract call, from the owner account",
+   "tx": "3c0a86ec4cda72e538e89b441cb6656becc447d2c820e93c0afb105d6e1b14ce",
+   "status": "finalized",
+   "outcome": "success",
+   "senderFeeMicroCcd": "0",
+   "sponsorFeeMicroCcd": "20774303",
+   "paidBy": "sponsor"
+  },
+  {
+   "step": "accept",
+   "what": "policy contract call, from the worker",
+   "tx": "d2e357ac1a7c073a9f1371fbae67b6823a1c3bb2bb07cc45f2c9b4e5ab29211a",
+   "status": "finalized",
+   "outcome": "success",
+   "senderFeeMicroCcd": "0",
+   "sponsorFeeMicroCcd": "13240072",
+   "paidBy": "sponsor"
+  },
+  {
+   "step": "escrow account creation",
+   "what": "credential deployment of the per-task escrow",
+   "tx": "dc9d5478f30fb909c9fa32be5a35e5c32bc0858929f612b60e68e0f3902052c1",
+   "status": "finalized",
+   "outcome": "success",
+   "senderFeeMicroCcd": "0",
+   "sponsorFeeMicroCcd": "0",
+   "paidBy": "no fee"
+  },
+  {
+   "step": "wage lock",
+   "what": "EUDemo transfer, paying account to escrow",
+   "tx": "bfbaf11bed94d522fec7a7307c628c9f85133481c184d0f8fedd2b73b648721f",
+   "status": "finalized",
+   "outcome": "success",
+   "senderFeeMicroCcd": "0",
+   "sponsorFeeMicroCcd": "8311823",
+   "paidBy": "sponsor"
+  },
+  {
+   "step": "submit_proof",
+   "what": "policy contract call, from the worker",
+   "tx": "0fbf358be109c1f9c730e85d2f90d0826b310ccf11336cd291cc136bc086fa07",
+   "status": "finalized",
+   "outcome": "success",
+   "senderFeeMicroCcd": "0",
+   "sponsorFeeMicroCcd": "14406459",
+   "paidBy": "sponsor"
+  },
+  {
+   "step": "attest_release",
+   "what": "policy contract call, from the policy verifier (pays its own fee)",
+   "tx": "d9e5b601e3423ac527ff28c12f5041d7772effe9e1bb32e8b2b4d723a03de637",
+   "status": "finalized",
+   "outcome": "success",
+   "senderFeeMicroCcd": "19334708",
+   "sponsorFeeMicroCcd": "0",
+   "paidBy": "sender"
+  },
+  {
+   "step": "release",
+   "what": "EUDemo transfer, escrow to worker, keys 0,1,2,3",
+   "tx": "6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b",
+   "status": "finalized",
+   "outcome": "success",
+   "senderFeeMicroCcd": "0",
+   "sponsorFeeMicroCcd": "12315369",
+   "paidBy": "sponsor"
+  },
+  {
+   "step": "receipt anchor",
+   "what": "RegisterData HND1 + receipt hash",
+   "tx": "a0b2fd195bc2c09d559f6a6825abc0255ef8c7323bd8191d4a549f96af4cb283",
+   "status": "finalized",
+   "outcome": "success",
+   "senderFeeMicroCcd": "0",
+   "sponsorFeeMicroCcd": "6651560",
+   "paidBy": "sponsor"
+  }
+ ],
+ "totalMicroCcd": "95034294",
+ "note": "One hosted hire, one worker, no retry, no dispute. The worker record (record_worker) is made once per worker and is not part of this hire. The escrow account creation is a credential deployment and carries no fee."
+}

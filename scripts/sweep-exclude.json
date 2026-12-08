@@ -1,0 +1,15 @@
+{
+  "_about": "Accessible-name patterns that page sweeps never click: each one spends a demo run, sends a transaction, asks the wallet to sign, or uploads a photo. Patterns are case-insensitive regular expressions matched against the accessible name of a button or link.",
+  "never": [
+    { "pattern": "^Run the full loop", "why": "starts a live /demo/run (spends one of the daily runs and sends testnet transactions)" },
+    { "pattern": "^Post a TEAM DEMO task", "why": "posts a live task" },
+    { "pattern": "^Run\\b", "why": "live run buttons" },
+    { "pattern": "^Post\\b", "why": "live post buttons" },
+    { "pattern": "^Fund\\b", "why": "moves EUDemo into an escrow" },
+    { "pattern": "^Revoke\\b", "why": "live revocation" },
+    { "pattern": "^Expire\\b", "why": "live expiry" },
+    { "pattern": "\\b(sign|approve|accept) in (the )?wallet\\b|^Sign\\b|wallet sign", "why": "opens a Browser Wallet signature" },
+    { "pattern": "^Anchor on chain\\b", "why": "sends a RegisterData transaction from the wallet" },
+    { "pattern": "upload|take (a )?photo|choose (a )?photo|camera", "why": "photo upload" }
+  ]
+}
