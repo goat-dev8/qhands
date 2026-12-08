@@ -112,6 +112,15 @@ export class Hands {
   private iso() { return this.now().toISOString(); }
   private id(prefix: string) { return prefix + this.rand(5).toString('hex'); }
   private log(taskId: string, type: string, data: unknown = {}) { this.book.addEvent(taskId, this.iso(), type, data); }
+  /** Records a task event from a route (QHT1 identity request / record). Only the listed types are accepted. */
+  logEvent(taskId: string, type: 'identity_request' | 'identity_for_task', data: Record<string, unknown>) { this.task(taskId); this.log(taskId, type, data); }
+  /** QHT1: the task-bound Verify & Access request (VRA) and record (VAA, worker record) made for this task, or null. */
+  identityFor(id: string): { tag: string; policyTaskId: string; request: { hash: string; explorer: string } | null; audit: { hash: string; explorer: string } | null; record: { hash: string; explorer: string } | null } | null {
+    const ev = this.book.events(id); const rec = [...ev].reverse().find(x => x.type === 'identity_for_task'); const req = [...ev].reverse().find(x => x.type === 'identity_request');
+    const e = rec ?? req; if (!e) return null;
+    const link = (h: unknown) => (typeof h === 'string' && h ? { hash: h, explorer: EXPLORER_TX(h) } : null);
+    return { tag: String(e.data.tag), policyTaskId: String(e.data.policyTaskId), request: link(rec?.data.vraTx ?? req?.data.vraTx), audit: link(rec?.data.vaaTx), record: link(rec?.data.recordTx) };
+  }
 
   private task(id: string): TaskRow { const t = this.book.getTask(id); if (!t) throw new HandsError('task_not_found', 404, 'No such task.'); return t; }
   private setStatus(t: TaskRow, to: Status, patch: Partial<TaskRow> = {}): TaskRow {
@@ -139,7 +148,7 @@ export class Hands {
     return {
       id: t.id, status: t.status, agentToken: t.agentToken, agentAccount: t.agentAccount, ownerAccount: t.ownerAccount, question: t.question,
       place: this.publicPlace(t), radiusM: t.radiusM, wageMicro: t.wageMicro, wage: formatEUDemo(BigInt(t.wageMicro)) + ' EUDemo (test wage token)', deadline: t.deadline,
-      worker: t.workerAccount, nonceWord: t.nonceWord, escrowAccount: t.escrowAccount, ...((c => (c ? { consent: c } : {}))(this.consentFor(t.id))),
+      worker: t.workerAccount, nonceWord: t.nonceWord, escrowAccount: t.escrowAccount, ...((c => (c ? { consent: c } : {}))(this.consentFor(t.id))), ...((x => (x ? { identityForTask: x } : {}))(this.identityFor(t.id))),
       custody: this.custodyOf(t),
       txs: { deploy: link(t.deployTx), fund: link(t.fundTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) },
       proof: t.proofCiphertextSha256 ? { plaintextSha256: t.proofPlaintextSha256, ciphertextSha256: t.proofCiphertextSha256, submittedAt: t.proofSubmittedAt } : null,

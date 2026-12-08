@@ -122,6 +122,14 @@ for (const custody of ['v3', 'v2'] as const) {
       else { expect(res.awaiting).toMatchObject({ kind: 'refund', from: 'agent' }); }
     });
 
+    it('AgentSide.reject signs the QHD1 record over HTTP, so the arbiter refund that follows is attested', async () => {
+      const r = mk(); const id = await r.toSubmitted();
+      const rej: any = await r.agent.reject(id, REASON);
+      expect(rej.disputeSigned).toBe(true); expect(r.row(id).disputeSig).toMatch(/^[0-9a-f]{128}$/);
+      await r.hands.resolve(id, ARBITER, 'refund');
+      expect(attestCalls(r).map(c => [c.method, c.ok])).toEqual([['attest_refund', true]]);
+    });
+
     it('arbiter_release needs no agent signature (unchanged)', async () => {
       const r = mk(); const id = await r.toSubmitted(); r.hands.reject(id, r.secret(id), REASON);
       const res: any = await r.hands.resolve(id, ARBITER, 'release');

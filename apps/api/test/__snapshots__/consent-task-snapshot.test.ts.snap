@@ -74,6 +74,7 @@ exports[`createTask without consentTx is unchanged > stored row, events, actions
     "custodyVersion": "3",
     "deadline": "2030-01-01T12:00:00.000Z",
     "deployTx": null,
+    "disputeSig": null,
     "escrowAccount": null,
     "escrowCredNumber": null,
     "fundTx": null,

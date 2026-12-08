@@ -29,7 +29,7 @@ function rig(o: { v3Spend?: (roles: string[]) => { outcome: 'rejected_by_node' |
   const core = fakeVerifier(chain).core;
   // verifier A refuses an arbiter refund that carries no dispute record before any other check (the verifier-side rule); everything else is the real core
   const verifier = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {
-    attest: async (req: AttestRequest & { disputeProof?: unknown }) => { if (req.reason === 'arbiter_refund' && !req.disputeProof) throw new VerifierRefusal('no_dispute_record', 'An arbiter refund needs the agent\'s signed rejection; the request carries none.'); return core.attest(req); },
+    attest: async (req: AttestRequest & { disputeProof?: unknown }) => { if (req.reason === 'arbiter_refund' && !req.disputeProof) throw new VerifierRefusal('no_dispute_record', 'An arbiter refund needs the agent\'s signed rejection; the request carries none.'); return core.attest(req as never); },
   });
   const hands = new Hands({ book: new TaskBook(':memory:'), chain, registry: fakeRegistry({ '7002': 'valid' }), workers: new DevVerifier([ADDR.worker]), serviceKeys: generateHybridKeys(), verifier });
   const dir = evidenceDir(); const evidence = new EvidenceStore(dir);

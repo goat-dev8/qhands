@@ -100,7 +100,7 @@ export function createApp(h: Hands, extra?: DemoRouteDeps, consent?: ConsentRout
   app.post('/tasks/:id/proof', async c => c.json(await h.submitProof(c.req.param('id'), key(c, 'x-worker-key'), await json(c)), 201));
   app.get('/tasks/:id/sealed-proof', c => c.json(h.sealedProof(c.req.param('id'), key(c, 'x-agent-key'))));
   app.post('/tasks/:id/approve', async c => c.json(await h.approve(c.req.param('id'), key(c, 'x-agent-key'), await c.req.json().catch(() => ({})) as never)));
-  app.post('/tasks/:id/reject', async c => { const b = (await json(c)) as { reason?: string }; return c.json(h.reject(c.req.param('id'), key(c, 'x-agent-key'), b.reason ?? '')); });
+  app.post('/tasks/:id/reject', async c => { const b = (await json(c)) as { reason?: string; disputeSig?: string }; return c.json(h.reject(c.req.param('id'), key(c, 'x-agent-key'), b.reason ?? '', typeof b.disputeSig === 'string' ? b.disputeSig : undefined)); });
   app.post('/tasks/:id/resolve', async c => { const b = (await json(c)) as { outcome?: string }; if (b.outcome !== 'release' && b.outcome !== 'refund') throw new HandsError('bad_request', 400, 'outcome must be release or refund.'); return c.json(await h.resolve(c.req.param('id'), key(c, 'x-arbiter-key'), b.outcome)); });
   app.post('/tasks/:id/anchor', async c => c.json({ task: await h.anchorReceipt(c.req.param('id')) }));
   app.post('/admin/sweep', async c => { h.requireArbiter(key(c, 'x-arbiter-key')); return c.json({ opened: await h.sweepTimeouts() }); });

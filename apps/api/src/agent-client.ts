@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { newEdKey, signDigestHex, verifyEscrowPayload, verifyTransferRequest, verifyPolicyCall, verifyAttestTx, approvalDigestHex, parseAttestMemo, presignedRefundMemo, type EdKey, type PreparedEscrow, type TransferParams, type PolicyCallParams } from '@qhands/chain';
@@ -131,6 +132,19 @@ export class AgentSide {
       catch (e: any) { if (e?.body?.error !== 'policy_pending' || i >= (o.retries ?? 20)) throw e; await new Promise(r => setTimeout(r, o.delayMs ?? 3000)); }
     }
   }
-  reject(taskId: string, reason: string) { return this.http.post(`/tasks/${taskId}/reject`, { reason }, this.hdr(taskId)); }
+  /**
+   * Rejects a submitted proof. When the task is on qhands_policy the rejection is signed with the escrow key announced at hire:
+   * disputeSig over sha256("QHD1|<policyTaskId>|<proofHash or none>|<sha256(reason)>"), which verifier A requires before it attests an arbiter refund.
+   */
+  async reject(taskId: string, reason: string) {
+    const v = await this.http.get(`/tasks/${taskId}`); const t = (v?.task ?? v) as { policy?: { taskId?: string | number | null } | null; proof?: { plaintextSha256?: string | null } | null };
+    const ptid = t?.policy?.taskId; let disputeSig: string | undefined;
+    if (ptid !== undefined && ptid !== null && ptid !== '') {
+      const ph = t.proof?.plaintextSha256 ? t.proof.plaintextSha256.toLowerCase() : 'none';
+      const digest = createHash('sha256').update(`QHD1|${ptid}|${ph}|${createHash('sha256').update(reason).digest('hex')}`).digest('hex');
+      disputeSig = await signDigestHex(digest, this.escrowKey.signingKey);
+    }
+    return this.http.post(`/tasks/${taskId}/reject`, { reason, ...(disputeSig ? { disputeSig } : {}) }, this.hdr(taskId));
+  }
   proofPage(taskId: string, live = true) { return this.http.get(`/proof/${taskId}${live ? '' : '?live=0'}`); }
 }

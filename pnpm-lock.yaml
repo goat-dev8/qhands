@@ -68,6 +68,9 @@ importers:
       '@qhands/receipt':
         specifier: workspace:*
         version: link:../../packages/receipt
+      '@qhands/verifier':
+        specifier: workspace:*
+        version: link:../verifier
       better-sqlite3:
         specifier: ^12.0.0
         version: 12.11.1

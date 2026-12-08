@@ -49,13 +49,13 @@ export interface CosignTransferRequest {
 export interface RecordWorkerRequest { workerAccount: string; mode: 'DEV_DEMO'; residence: string; ttlDays?: number }
 export interface RecordWorkerResult { recordTx: string; vaaTx: string; expiresMs: number; mode: string }
 /** V1 path: the worker's wallet produced a VerifiablePresentationV1 for the request the verifier anchored. */
-export interface CreateV1RequestRequest { workerAccount: string }
+export interface CreateV1RequestRequest { workerAccount: string; /** QHT1: bind the request to one qhands_policy task id (digits); without it nothing changes */ taskId?: string }
 /**
  * requestMac: `v1.<issuedMs>.<hex HMAC>` issued by the verifier over the worker account, the issue time and the exact (canonical) request JSON.
  * The verifier records a worker only for a request it issued itself, for that account, inside the validity window, and only once.
  */
 export interface CreateV1RequestResult { requestJson: unknown; vraTx: string; requestMac: string; expiresAtMs: number }
-export interface RecordFromPresentationRequest { workerAccount: string; requestJson: unknown; requestMac: string; presentationJson: unknown; ttlDays?: number; /** audit and anchor (VRA, VAA) but do NOT write a worker record: used for the agent owner's identity proof */ auditOnly?: boolean }
+export interface RecordFromPresentationRequest { workerAccount: string; requestJson: unknown; requestMac: string; presentationJson: unknown; /** QHT1 policy task id the request was bound to */ taskId?: string; ttlDays?: number; /** audit and anchor (VRA, VAA) but do NOT write a worker record: used for the agent owner's identity proof */ auditOnly?: boolean }
 /** Business-owner proof: the business identity's revealed legal name (Verify & Access V1, business identity providers only). No record is written. */
 export interface CreateBusinessRequestRequest { account: string; /** what the proof is for, e.g. "agent 1716 owner 3a82..." (printable ASCII) */ context: string }
 export interface AuditBusinessPresentationRequest { account: string; requestJson: unknown; requestMac: string; presentationJson: unknown }

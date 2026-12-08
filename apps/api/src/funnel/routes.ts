@@ -9,6 +9,7 @@ import { verdictFor, realGatherDeps, type GatherDeps } from './gather.js';
 import { RateLimiter, clientOf } from './ratelimit.js';
 import { ATTACK_CASES } from '../demo/attack.js';
 import { buildAudit, type AuditReport } from './ledger.js';
+import { decisionOverdue, type OverdueRow } from './watcher.js';
 
 export interface FunnelDeps { gather?: GatherDeps; evidenceDir?: string; audit?: () => Promise<AuditReport> }
 
@@ -52,13 +53,20 @@ export function mountFunnelRoutes(app: Hono, h: Hands, d: FunnelDeps = {}) {
   let cache: { at: number; report: AuditReport } | null = null; let inflight: Promise<AuditReport> | null = null;
   const build = d.audit ?? (() => buildAudit(h, { evidenceDir: evDir }));
   const refresh = () => (inflight ??= build().then(r => { cache = { at: Date.now(), report: r }; return r; }).finally(() => { inflight = null; }));
+  // silence watcher: tasks with a submitted proof and no decision after deadline + 24 h, read fresh from the task book on every request
+  let verifierAcct: string | null = null;
+  const overdue = async (): Promise<OverdueRow[]> => {
+    if (!verifierAcct) { try { verifierAcct = h.policy ? await h.policy.verifierAccount() : 'no policy contract'; } catch { verifierAcct = null; } }
+    const tasks = h.book.listTasks().map(t => ({ id: t.id, status: t.status, deadline: t.deadline, proofSubmittedAt: t.proofSubmittedAt, policyTaskId: t.policyTaskId, verdict: t.verdict }));
+    return decisionOverdue(tasks, { nowMs: Date.now(), verifierAccount: verifierAcct ?? 'unreadable right now' });
+  };
   app.get('/audit', async c => {
     limited(c);
-    if (cache && Date.now() - cache.at < 5 * 60_000) return c.json({ ...cache.report, cachedForSec: Math.round((Date.now() - cache.at) / 1000) });
+    if (cache && Date.now() - cache.at < 5 * 60_000) return c.json({ ...cache.report, decisionOverdue: await overdue(), cachedForSec: Math.round((Date.now() - cache.at) / 1000) });
     const p = refresh();
     const r = await Promise.race([p, new Promise<null>(res => setTimeout(() => res(null), 22_000))]);
     if (!r) return c.json({ computing: true, message: 'The ledger is being read from the chain (about 30 to 60 seconds the first time). Try again shortly.' }, 202);
-    return c.json(r);
+    return c.json({ ...r, decisionOverdue: await overdue() });
   });
   // optional: anchor the hash of the current watcher report with RegisterData (anchor account pays); at most one per 6 hours
   let lastAnchor: { at: number; sha: string; tx: string } | null = null;

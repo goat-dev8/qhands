@@ -93,23 +93,34 @@ export function mountDemoRoutes(app: Hono, h: Hands, d: DemoRouteDeps) {
     return fail(e);
   };
   const tx = (hash: string) => ({ hash, explorer: EXPLORER_TX(hash) });
+  /** QHT1: a verification request bound to one task (the hire must be on qhands_policy; the account must be the task's worker or the task still open). */
+  const taskBinding = (id: string, account: string) => {
+    const t = h.taskRow(id);
+    if (!t.policyTaskId) throw new HandsError('bad_request', 400, 'This task is not on the policy contract yet, so a task-bound verification cannot name it.');
+    if (t.workerAccount && t.workerAccount !== account) throw new HandsError('not_worker', 403, 'Only the worker of this task can make its task-bound verification.');
+    return { id: t.id, policyTaskId: String(t.policyTaskId) };
+  };
   app.post('/worker/verification/request', async c => {
-    const b = z.object({ account: z.string().length(50) }).parse(await c.req.json().catch(() => ({})));
+    const b = z.object({ account: z.string().length(50), taskId: z.string().max(40).optional() }).parse(await c.req.json().catch(() => ({})));
     const v = v1Port();
+    const bound = b.taskId ? taskBinding(b.taskId, b.account) : null;
     if (v1Count(b.account).n >= V1_PER_ACCOUNT) throw new HandsError('rate_limited', 429, `This account already asked for ${V1_PER_ACCOUNT} verification requests today (UTC). Try again tomorrow.`);
     if (v1Count().n >= V1_GLOBAL) throw new HandsError('rate_limited', 429, `The daily limit of ${V1_GLOBAL} verification requests is used up (resets 00:00 UTC).`);
     h.book.db.prepare('INSERT INTO v1_requests (day, account, at) VALUES (?,?,?)').run(v1Day(), b.account, h.now().toISOString());
     try {
-      const r = await v.createV1Request({ workerAccount: b.account });
-      return c.json({ status: 'ready', request: r.requestJson, requestMac: r.requestMac, expiresAtMs: r.expiresAtMs, vraTx: tx(r.vraTx), asks: '18 or older, and your country of residence (revealed). Nothing else.' });
+      const r = await v.createV1Request({ workerAccount: b.account, ...(bound ? { taskId: bound.policyTaskId } : {}) });
+      if (bound) h.logEvent(bound.id, 'identity_request', { account: b.account, policyTaskId: bound.policyTaskId, vraTx: r.vraTx, tag: `QHT1:${bound.policyTaskId}` });
+      return c.json({ status: 'ready', request: r.requestJson, requestMac: r.requestMac, expiresAtMs: r.expiresAtMs, vraTx: tx(r.vraTx), ...(bound ? { boundTo: { task: bound.id, policyTaskId: bound.policyTaskId, tag: `QHT1:${bound.policyTaskId}` } } : {}), asks: '18 or older, and your country of residence (revealed). Nothing else.' });
     } catch (e) { return refusal(e); }
   });
   app.post('/worker/verification/present', async c => {
-    const b = z.object({ account: z.string().length(50), request: z.unknown(), requestMac: z.string().max(200), presentation: z.unknown() }).parse(await c.req.json().catch(() => ({})));
+    const b = z.object({ account: z.string().length(50), request: z.unknown(), requestMac: z.string().max(200), presentation: z.unknown(), taskId: z.string().max(40).optional() }).parse(await c.req.json().catch(() => ({})));
     const v = v1Port();
+    const bound = b.taskId ? taskBinding(b.taskId, b.account) : null;
     try {
-      const r = await v.recordFromPresentation({ workerAccount: b.account, requestJson: b.request, requestMac: b.requestMac, presentationJson: b.presentation });
-      return c.json({ status: 'recorded', mode: r.mode, residence: r.residence, expiresMs: r.expiresMs, recordTx: tx(r.recordTx), vraTx: tx(r.vraTx), vaaTx: tx(r.vaaTx) });
+      const r = await v.recordFromPresentation({ workerAccount: b.account, requestJson: b.request, requestMac: b.requestMac, presentationJson: b.presentation, ...(bound ? { taskId: bound.policyTaskId } : {}) });
+      if (bound) h.logEvent(bound.id, 'identity_for_task', { account: b.account, policyTaskId: bound.policyTaskId, tag: `QHT1:${bound.policyTaskId}`, vraTx: r.vraTx, vaaTx: r.vaaTx, recordTx: r.recordTx, residence: r.residence });
+      return c.json({ ...(bound ? { boundTo: { task: bound.id, policyTaskId: bound.policyTaskId, tag: `QHT1:${bound.policyTaskId}` } } : {}), status: 'recorded', mode: r.mode, residence: r.residence, expiresMs: r.expiresMs, recordTx: tx(r.recordTx), vraTx: tx(r.vraTx), vaaTx: tx(r.vaaTx) });
     } catch (e) { return refusal(e); }
   });
 
