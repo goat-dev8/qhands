@@ -17,6 +17,8 @@ jobs:
           for u in \
             https://qhands-api.onrender.com/health \
             https://qhands-api.onrender.com/x402/status \
+            https://qhands-api.onrender.com/audit \
+            https://qhands-api.onrender.com/demo/attacks \
             https://qhands-verifier.onrender.com/health \
             https://qhands-factory.onrender.com/health \
             https://qhands-grpc-relay.onrender.com/health \
