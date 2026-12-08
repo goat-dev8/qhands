@@ -21,6 +21,8 @@ import { AgentHireTrack } from '../components/AgentHireTrack';
 import { PolicyTxs } from '../components/PolicyTxs';
 
 const JOB_KEY = 'hands.try.job';
+/** The run logs 11 actions (transactions and chain reads); the person watching follows the 5 hire steps. */
+const ACTIONS = 11;
 const JobEnvelope = z.object({ job: JobSchema });
 
 export default function Try() {
@@ -52,8 +54,8 @@ export default function Try() {
   const doneKeys = new Set(j?.steps.filter(s => s.status === 'done').map(s => s.key) ?? []);
   const pf = useProofFields(j?.taskId, running);
   const signers: number[] | undefined = pf.proof?.chain?.releaseSignerSet?.senderKeyIndexes ?? pf.proof?.signerSets?.release;
-  // escrow shape: custody v2 runs release with keys 1,2,3,4 of 5; runs from before v2 used keys 1,2,3 of 4. A new run (no signers yet) is v2.
-  const keyTotal = !signers || signers.includes(4) ? 5 : 4;
+  // escrow shape: custody v3 releases with keys 0,1,2,3 of 4 (no hirer key); v2 with keys 1,2,3,4 of 5; v1 with keys 1,2,3 of 4. A new run (no signers yet) is v3 unless the API says otherwise.
+  const keyTotal = signers ? (signers.includes(4) ? 5 : 4) : pf.proof?.escrow?.custodyVersion === 2 ? 5 : 4;
   const stepsDone = j ? j.steps.filter(s => s.status === 'done').length : 0;
   const secs = j ? (j.state === 'running' ? elapsed : j.elapsedMs ?? 0) / 1000 : 0;
 
@@ -68,7 +70,7 @@ export default function Try() {
         <section aria-label="The knot for this run" className="rounded-3xl border border-line bg-card p-5 sm:p-7">
           <Knot {...(pf.proof ? knotFactsFromProof(pf.proof) : { custody: 3 as const })} tied={signers ? undefined : tiedRoles} state={knotState} releaseTx={pf.proof?.txs?.release?.hash} replay={j?.id ? j.id.length : 0} caption="The cords tie as the steps land." />
         </section>
-        <div className="space-y-5">
+        <div className="order-first space-y-5 lg:order-none">
           <div className="rounded-3xl border border-line bg-card p-5 sm:p-7">
             <p className="font-display text-[24px] font-bold leading-tight">{j?.state === "done" ? "Wage paid, proof anchored." : running ? "Running on testnet…" : "Ready when you are."}</p>
             <p className="mt-1 text-[15.5px] text-muted">{j?.state === "done" ? "Open the public proof and recheck it in your browser." : "An agent hires a human, the wage locks, a sealed photo is approved, four keys release."}</p>
@@ -80,18 +82,19 @@ export default function Try() {
             {left === 0 && <p role="alert" className="mt-3 text-[14.5px] text-bad-text">The daily limit is used up (resets 00:00 UTC). See the recorded runs on <Link className="underline" to="/judges">/judges</Link>.</p>}
             {startError && <div className="mt-3"><ErrorBox>{startError}</ErrorBox></div>}
             {status.isError && <div className="mt-3"><ErrorBox>{plain(status.error)} Try the live checks on /attack instead.</ErrorBox></div>}
-            {j?.state === "failed" && <div className="mt-3"><ErrorBox>The run stopped: {j.error}. The steps show how far it got; every transaction that did happen is linked.</ErrorBox></div>}
+            {j?.state === "failed" && <div className="mt-3"><ErrorBox>The run stopped: {j.error}. The logged actions show how far it got; every transaction that did happen is linked.</ErrorBox></div>}
           </div>
           <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-line py-5">
-            <div><Flap acc value={`${stepsDone}/${j?.steps.length ?? 11}`} className="text-[30px] sm:text-[38px]" label={`${stepsDone} of ${j?.steps.length ?? 11} steps done`} /><p className="mt-2 text-[14.5px] text-muted">steps done</p></div>
+            <div><Flap acc value={`${stepsDone}/${j?.steps.length ?? ACTIONS}`} className="text-[30px] sm:text-[38px]" label={`${stepsDone} of ${j?.steps.length ?? ACTIONS} actions logged`} /><p className="mt-2 text-[14.5px] text-muted">actions logged</p></div>
             <div><Flap value={`${secs.toFixed(1)}s`} className="text-[30px] sm:text-[38px]" label={`${secs.toFixed(1)} seconds`} /><p className="mt-2 text-[14.5px] text-muted">{j?.state === "done" ? "hire to anchored proof" : "elapsed"}</p></div>
             <div><Flap value={`${signers?.length ?? 0}/${keyTotal}`} className="text-[30px] sm:text-[38px]" label={`${signers?.length ?? 0} of ${keyTotal} keys signed the release`} /><p className="mt-2 text-[14.5px] text-muted">keys signed the release</p></div>
             <div data-testid="left-today">{left !== undefined ? <><Flap value={left} className="text-[30px] sm:text-[38px]" label={`${left} runs left`} /><p className="mt-2 text-[14.5px] text-muted">of {status.data!.limit.perDay} runs left today</p></> : <><Sk className="h-10 w-24" /><p className="mt-2 text-[14.5px] text-muted">runs left today</p></>}</div>
+            <p className="col-span-2 text-[14px] text-muted" data-testid="step-model">{HIRE_STEPS.length} steps to watch. Behind them the run logs {ACTIONS} actions, transactions and chain reads, each listed below.</p>
           </div>
         </div>
       </div>
       <div className="space-y-3">
-        {jobId && <Fold title={<>All {j?.steps.length ?? 11} steps, with their transactions {j && <span className="num ml-2 text-[14px] font-normal text-muted">run {j.id}</span>}</>} defaultOpen={running}>
+        {jobId && <Fold title={<>All {j?.steps.length ?? ACTIONS} logged actions, with their transactions {j && <span className="num ml-2 text-[14px] font-normal text-muted">run {j.id}</span>}</>} defaultOpen={running}>
           {!j && !job.isError && <div className="space-y-3">{Array.from({ length: 10 }, (_, i) => <Sk key={i} className="h-6 w-full" />)}</div>}
           {job.isError && <ErrorBox>{plain(job.error)}</ErrorBox>}
           {j && <StepTimeline steps={j.steps} />}

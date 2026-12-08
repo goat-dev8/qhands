@@ -153,7 +153,7 @@ export class Hands {
       txs: { deploy: link(t.deployTx), fund: link(t.fundTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) },
       proof: t.proofCiphertextSha256 ? { plaintextSha256: t.proofPlaintextSha256, ciphertextSha256: t.proofCiphertextSha256, submittedAt: t.proofSubmittedAt } : null,
       pqSigned: !!t.pqKeyHash, mlDsaKeyHash: t.pqKeyHash,
-      policy: this.policy ? { contract: this.inst(t), taskId: t.policyTaskId, country: t.country, controlAccount: t.controlAccount, txs: { post: link(t.policyPostTx), accept: link(t.policyAcceptTx), submitProof: link(t.policySubmitTx), attest: link(t.attestTx), workerRecord: link(t.workerRecordTx) } } : null,
+      policy: this.policy ? { contract: this.inst(t), taskId: t.policyTaskId, country: t.country, controlAccount: t.controlAccount, decision: t.attestTx ? (t.refundTx || t.status === 'refunded' ? 'attest_refund' : t.releaseTx || t.status === 'released' ? 'attest_release' : null) : null, txs: { post: link(t.policyPostTx), accept: link(t.policyAcceptTx), submitProof: link(t.policySubmitTx), attest: link(t.attestTx), workerRecord: link(t.workerRecordTx) } } : null,
       rejectReason: t.rejectReason, verdict: t.verdict, receiptHash: t.receiptHash, anchorError: t.anchorError, createdAt: t.createdAt, updatedAt: t.updatedAt,
     };
   }
@@ -964,7 +964,16 @@ export class Hands {
       receipt: env ? { envelope: env, verify: verdict, pqKeyHashPinned: pinned } : null,
       qseals: this.book.sealsForTask(t.id).map(j => { const q = JSON.parse(j) as QSeal; const v = verifyQSeal(q, { mldsa65PkSha256: pqKeyHash(this.keys.mldsa65.publicKey) }); return { id: sealId(q), kind: q.receipt.kind, at: q.receipt.at, refs: q.receipt.refs, dataHash: q.receipt.dataHash, ed25519: v.ed25519, mldsa65: v.mldsa65, ok: v.ok, envelope: q }; }),
       pq: { signedHire: !!t.pqKeyHash, agentMlDsaKeyHash: t.pqKeyHash, serviceMlDsaKeyHash: pinned, note: 'Q1 hire signature and Q2 Q-Seals are Ed25519 + ML-DSA-65 hybrids; the daily history root (Q3) is SLH-DSA.' },
-      policy: this.policy ? { contract: this.inst(t), policyTaskId: t.policyTaskId, txs: { post: t.policyPostTx, workerRecord: t.workerRecordTx, accept: t.policyAcceptTx, submitProof: t.policySubmitTx, attest: t.attestTx }, memo: t.attestTx ? attestMemo(t.attestTx) : null } : null,
+      policy: this.policy ? await (async () => {
+        // which decision the attest transaction recorded: a refund (no-show) or a release
+        const refundDecided = !!t.refundTx || t.status === 'refunded' || (this.book.events(t.id) as { type: string; data: any }[]).some(e => e.type === 'attested' && e.data?.kind === 'refund');
+        const decision = t.attestTx ? (refundDecided ? 'attest_refund' : 'attest_release') : null;
+        // custody v2/v3 refunds carry the memo the worker pre-signed at accept (QHR2:/QHR3:<task>); releases and v1 refunds carry the attest tx hash
+        const memo = !t.attestTx && !t.refundTx ? null : refundDecided && (isV3(t) || isV2(t)) ? (isV3(t) ? presignedRefundMemoV3(t.id) : presignedRefundMemo(t.id)) : t.attestTx ? attestMemo(t.attestTx) : null;
+        let decidedBy: string | null = null;
+        if (decision && live) { try { decidedBy = await Promise.race([withPolicyInstance(this.inst(t), () => this.policy!.verifierAccount()), new Promise<null>(r => setTimeout(() => r(null), 5000))]); } catch { decidedBy = null; } }
+        return { contract: this.inst(t), policyTaskId: t.policyTaskId, txs: { post: t.policyPostTx, workerRecord: t.workerRecordTx, accept: t.policyAcceptTx, submitProof: t.policySubmitTx, attest: t.attestTx }, decision, memo, memoKind: memo ? (decision === 'attest_refund' ? 'refund' : 'release') : null, attestMemo: t.attestTx ? attestMemo(t.attestTx) : null, decidedBy };
+      })() : null,
       refundState: t.refundTx ? 'refunded' : this.refundBlocked.has(t.id) ? 'blocked' : t.status === 'escrow_funded' && t.attestTx && (this.book.events(t.id) as { type: string; data: any }[]).some(e => e.type === 'attested' && e.data?.kind === 'refund') ? 'decided' : null,
       refundBlockedReason: this.refundBlocked.get(t.id) ?? null,
       sealed: 'The photo is encrypted to the agent. Only its hashes are public.',
