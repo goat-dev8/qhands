@@ -12,6 +12,8 @@ export interface ChainView {
   eudemoBalanceMicro(address: string): Promise<bigint>;
   transferDigest(p: TransferParams): Promise<string>;
   verifyEscrowPayload(prep: PreparedEscrow, expected: { verifierA?: string; verifierB?: string }): { ok: boolean; reason?: string };
+  /** Token transfers of a finalized transaction, read from the node. Used to confirm who funded an escrow. */
+  readTransfer?(hash: string): Promise<{ ok: boolean; transfers: { from: string; to: string; amountMicro: string; tokenId: string }[] }>;
 }
 
 /** The verifier's own connection to qhands_policy: it reads the contract itself and sends record_worker / attest_* from the policy verifier account. */
@@ -302,6 +304,15 @@ export class VerifierCore implements VerifierPort {
     return { attestTx: tx.hash };
   }
 
+  /** True when `fundTx` is a finalized transaction whose only EUDemo transfer into `escrow` is exactly `wage`, sent by `funder`. Read from the node, not from the API. */
+  private async fundedEscrow(fundTx: string | null | undefined, funder: string, escrow: string, wage: string): Promise<boolean> {
+    if (!fundTx || !/^[0-9a-f]{64}$/i.test(fundTx) || !this.chain.readTransfer) return false;
+    const r = await this.chain.readTransfer(fundTx).catch(() => null);
+    if (!r?.ok) return false;
+    const into = r.transfers.filter(x => x.to === escrow && x.tokenId === 'EUDemo');
+    return into.length === 1 && into[0]!.from === funder && into[0]!.amountMicro === wage;
+  }
+
   /** The cosign checks in policy mode. Every fact is read from qhands_policy and the chain, the API's claims are only compared. */
   private async checkPolicyFacts(req: CosignTransferRequest, escrowKeys: Record<number, string>, custody: 1 | 2 | 3) {
     const pc = this.policy(); const { params, facts } = req;
@@ -320,7 +331,11 @@ export class VerifierCore implements VerifierPort {
     if (task.escrow !== params.sender) refuse('bad_transfer', 'The transfer does not come from the escrow recorded in the policy task.');
     if (task.wage !== params.micro) refuse('bad_transfer', 'The transfer amount differs from the wage recorded on chain.');
     const to = req.kind === 'release' ? task.worker : task.agentAccount;
-    if (!to || to !== params.recipient) refuse('bad_transfer', `The recipient differs from the ${req.kind === 'release' ? 'worker' : 'agent account'} recorded on chain.`);
+    // a refund may also go back to the account that paid the wage in: the agent's funding account can differ from the account that posted the task
+    if (!to || to !== params.recipient) {
+      if (req.kind === 'release') refuse('bad_transfer', 'The recipient differs from the worker recorded on chain.');
+      if (!(await this.fundedEscrow(facts.fundTx, params.recipient, task.escrow, task.wage))) refuse('bad_transfer', 'The recipient is neither the agent account recorded on chain nor the account that funded this escrow with the wage.');
+    }
     if (req.kind === 'release' && (!task.proofHash || (facts.proofPlaintextSha256 && facts.proofPlaintextSha256.toLowerCase() !== task.proofHash))) refuse('bad_transfer', 'The proof hash differs from the one recorded on chain.');
     void escrowKeys;
   }

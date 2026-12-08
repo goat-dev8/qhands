@@ -30,6 +30,8 @@ export default function Proof() {
   const v3 = relKeys ? relKeys.includes(0) : (p?.custody?.version ?? 3) === 3; // v3 release is signed by keys 0,1,2,3 (4 keys, no hirer key)
   const v2 = !v3 && (relKeys ? relKeys.includes(4) : (p?.custody?.version ?? 2) === 2);
   const rel = p?.txs?.release?.hash as string | undefined; const refunded = !!p?.txs?.refund && !rel;
+  // the refund was attested on chain but the transfer back has not landed yet
+  const refundDecided = !rel && !refunded && (p?.refundState === "decided" || p?.refundState === "blocked");
   const kf = knotFactsFromProof(p);
   const row = (k: string, v: React.ReactNode) => <div className="flex items-baseline justify-between gap-4 border-t border-line py-2.5 first:border-t-0"><dt className="text-muted">{k}</dt><dd className="min-w-0 text-right font-semibold">{v}</dd></div>;
   const detail = !p ? null : [
@@ -67,14 +69,15 @@ export default function Proof() {
       <PageHead title={<>Proof <span className="hash text-[20px] font-medium tracking-normal text-muted sm:text-[26px]">{taskId}</span></>} lead="Public and checkable by anyone. Signatures are verified in this browser." />
       <RealRunWrap taskId={taskId} />
       {STUCK_LABELS[taskId] && <div role="note" className="rounded-xl border border-amber-text/40 bg-amber-tint p-3 text-[15px] text-amber-text" data-testid="stuck-label">{STUCK_LABELS[taskId]}</div>}
-      {p && p.status !== "released" && p.status !== "refunded" && !STUCK_LABELS[taskId] && p.deadline && Date.parse(p.deadline) < Date.now() && <div role="note" className="rounded-xl border border-amber-text/40 bg-amber-tint p-3 text-[15px] text-amber-text">{honestStatus({ id: taskId, status: p.status, deadline: p.deadline })}. This task is past its deadline and is not active.</div>}
+      {p && p.status !== "released" && p.status !== "refunded" && !refundDecided && !STUCK_LABELS[taskId] && p.deadline && Date.parse(p.deadline) < Date.now() && <div role="note" className="rounded-xl border border-amber-text/40 bg-amber-tint p-3 text-[15px] text-amber-text">{honestStatus({ id: taskId, status: p.status, deadline: p.deadline })}. This task is past its deadline and is not active.</div>}
       {q.isLoading && <div className="space-y-3" role="status"><p className="text-muted">Reading this proof from the API and re-reading its transactions on the Concordium testnet node…</p><Sk className="h-[420px] w-full rounded-3xl" /></div>}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {p && (<>
         <section aria-label="Summary" className="grid items-center gap-8 rounded-3xl border border-line bg-card p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
           <div className="mx-auto w-full max-w-[480px]"><Knot {...kf} state={refunded ? "refunded" : rel ? "released" : "waiting"} releaseTx={rel} /></div>
           <div>
-            <p className="font-display text-[34px] font-extrabold leading-none sm:text-[44px]">{rel ? "Released." : refunded ? "Refunded." : p.txs?.fund ? "Wage locked." : "Waiting for the wage."}</p>
+            <p className="font-display text-[34px] font-extrabold leading-none sm:text-[44px]">{rel ? "Released." : refunded ? "Refunded." : refundDecided ? "Refund decided." : p.txs?.fund ? "Wage locked." : "Waiting for the wage."}</p>
+            {refundDecided && <p className="mt-3 text-[15px] text-muted" data-testid="refund-decided">The contract has recorded the no-show refund. The wage is still in the escrow until the transfer back lands.</p>}
             <dl className="mt-5">
               {row("Wage", fields?.wage ?? p.wage)}
               {row("Worker", workerAccount ? <Mono>{short(workerAccount, 8, 6)}</Mono> : "nobody yet")}

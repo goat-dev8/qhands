@@ -560,6 +560,9 @@ export class Hands {
   private async execFund(t: TaskRow, a: ActionRow) {
     await this.requireAgentStillValid(t);
     const params = JSON.parse(a.paramsJson) as TransferParams;
+    // the no-show refund is fixed at accept: the wage is only locked if that refund returns it to the account that pays it in
+    const pre = hasWorkerB(t) ? this.presign(t.id) : undefined;
+    if (pre && (JSON.parse(pre.paramsJson) as TransferParams).recipient !== params.sender) throw new HandsError('refund_recipient_mismatch', 409, 'The pre-signed no-show refund does not return the wage to the funding account, so nothing is funded.', { chainTxSent: false });
     const r = await this.chain.submitTransfer(params, [fixedSigner(0, a.sigs.agent, a.digest)], this.ctx(t));
     if (!r.ok) throw new Error('funding transaction failed on chain: ' + (r.rejectReason ?? r.status));
     this.book.updateAction(a.id, { state: 'done', resultTx: r.hash });
@@ -587,7 +590,7 @@ export class Hands {
     const vs = await this.verifier.cosignTransfer({
       taskId: t.id, kind, params, digest: a.digest, partySignature: partySig, ...(extraSignatures ? { extraSignatures } : {}),
       ...(this.policy && t.policyTaskId && t.attestTx ? { policyAttest: { policyTaskId: t.policyTaskId, attestTx: t.attestTx }, ...(this.inst(t) ? { policyInstance: this.inst(t)! } : {}) } : {}),
-      facts: { reason, recipient: kind === 'release' ? t.workerAccount! : t.agentAccount, amountMicro: t.wageMicro, deadline: t.deadline, autoReleaseGraceHours: this.cfg.autoReleaseGraceHours, proofCiphertextSha256: t.proofCiphertextSha256, proofPlaintextSha256: t.proofPlaintextSha256 },
+      facts: { reason, recipient: kind === 'release' ? t.workerAccount! : t.agentAccount, amountMicro: t.wageMicro, deadline: t.deadline, autoReleaseGraceHours: this.cfg.autoReleaseGraceHours, proofCiphertextSha256: t.proofCiphertextSha256, proofPlaintextSha256: t.proofPlaintextSha256, ...(kind === 'refund' && t.fundTx ? { fundTx: t.fundTx } : {}) },
     });
     return [fixedSigner(KEY_INDEX.verifierA, vs.verifierA, a.digest), fixedSigner(KEY_INDEX.verifierB, vs.verifierB, a.digest)];
   }
@@ -810,6 +813,7 @@ export class Hands {
    * pre-signed refund and executes it with both verifier services. Safe to repeat: an attest already recorded is reused, a failed execution is retried next sweep.
    */
   private async sweepV3Refund(t: TaskRow, now: number): Promise<string | null> {
+    if (this.refundBlocked.has(t.id)) return null;
     const refundAt = Date.parse(t.deadline) + (this.policy ? 24 * 3600_000 : 0); // the contract allows a no-proof refund only after deadline + 24 h
     if (!(now > refundAt)) return null;
     let memo: string | undefined;
@@ -821,8 +825,15 @@ export class Hands {
     const act = open ?? await this.openTransferAction(this.task(t.id), 'refund', t.agentAccount, [], memo);
     if (!open) this.log(t.id, 'no_show_refund_opened', { custody: 3, signers: 'two stored worker pre-signatures + verifier A + verifier B' });
     try { await this.execute(this.task(t.id), act); this.log(t.id, 'no_show_refund_executed', { custody: 3 }); return 'refund_no_show_v3_executed'; }
-    catch (e) { this.log(t.id, 'no_show_refund_failed', { error: safeErr(e) }); return null; }
+    catch (e) {
+      const msg = safeErr(e); const m = /VerifierRefusal \[([a-z_]+)\]/.exec(msg);
+      if (m && TERMINAL_REFUSALS.has(m[1]!)) { this.refundBlocked.set(t.id, msg); this.log(t.id, 'no_show_refund_blocked', { code: m[1], error: msg, retry: 'after the next deploy of the service' }); }
+      else this.log(t.id, 'no_show_refund_failed', { error: msg });
+      return null;
+    }
   }
+  /** Tasks whose no-show refund a verifier refused for a reason that a retry cannot change (kept in memory: a new build retries once). */
+  readonly refundBlocked = new Map<string, string>();
 
   // ------------------------------------------------------------------ R44/R21: EU AI Act Art. 12 style record
   /** Logging record for one task, for the agent's operator. Hashes, ids and tx references only: no photo, no name, no contact data. Needs the agent key. */
@@ -841,7 +852,7 @@ export class Hands {
     const ev = this.book.events(id) as { at: string; type: string; data: unknown }[];
     const posted = ev.find(e => e.type === 'posted')?.data as Record<string, unknown> | undefined;
     const decisions = ev.filter(e => ['status', 'attested', 'policy_rejected'].includes(e.type)).map(e => ({ at: e.at, type: e.type, data: e.data }));
-    const errors = ev.filter(e => /failed|rejected|error/.test(e.type)).map(e => ({ at: e.at, type: e.type, data: e.data }));
+    const errors = groupErrors(ev.filter(e => /failed|rejected|error|blocked/.test(e.type)));
     const link = (h: string | null) => (h ? { hash: h, explorer: EXPLORER_TX(h) } : null);
     const overrides = ev.filter(e => e.type === 'status' && ['rejected', 'disputed', 'released', 'refunded'].includes(String((e.data as { to?: string }).to)) && ['rejected', 'disputed'].includes(String((e.data as { to?: string }).to)))
       .map(e => ({ at: e.at, by: 'agent operator or arbiter', to: (e.data as { to: string }).to }));
@@ -886,6 +897,8 @@ export class Hands {
       qseals: this.book.sealsForTask(t.id).map(j => { const q = JSON.parse(j) as QSeal; const v = verifyQSeal(q, { mldsa65PkSha256: pqKeyHash(this.keys.mldsa65.publicKey) }); return { id: sealId(q), kind: q.receipt.kind, at: q.receipt.at, refs: q.receipt.refs, dataHash: q.receipt.dataHash, ed25519: v.ed25519, mldsa65: v.mldsa65, ok: v.ok, envelope: q }; }),
       pq: { signedHire: !!t.pqKeyHash, agentMlDsaKeyHash: t.pqKeyHash, serviceMlDsaKeyHash: pinned, note: 'Q1 hire signature and Q2 Q-Seals are Ed25519 + ML-DSA-65 hybrids; the daily history root (Q3) is SLH-DSA.' },
       policy: this.policy ? { contract: this.inst(t), policyTaskId: t.policyTaskId, txs: { post: t.policyPostTx, workerRecord: t.workerRecordTx, accept: t.policyAcceptTx, submitProof: t.policySubmitTx, attest: t.attestTx }, memo: t.attestTx ? attestMemo(t.attestTx) : null } : null,
+      refundState: t.refundTx ? 'refunded' : this.refundBlocked.has(t.id) ? 'blocked' : t.status === 'escrow_funded' && t.attestTx && (this.book.events(t.id) as { type: string; data: any }[]).some(e => e.type === 'attested' && e.data?.kind === 'refund') ? 'decided' : null,
+      refundBlockedReason: this.refundBlocked.get(t.id) ?? null,
       sealed: 'The photo is encrypted to the agent. Only its hashes are public.',
       limits: ['Testnet only. EUDemo is a test wage token.', 'Worker identity: Concordium Verify & Access V1 (18+, country of residence) has run live three times through a Browser Wallet on team test accounts, each anchored on chain: worker, owner and business (see /judges). The TEAM DEMO accounts of the no-wallet demo are labelled and are not identity verification. No outside users yet.', 'Accounts are Ed25519 and not quantum-safe; only the proof signature and the sealed proof are post-quantum hybrid.'],
     };
@@ -1052,6 +1065,17 @@ export class Hands {
   historyDays() { return { days: this.book.sealDays(), roots: this.book.listDayRoots() }; }
 }
 
+/** Verifier refusal codes that the same request will always get again: retrying them every sweep only repeats the error. */
+const TERMINAL_REFUSALS = new Set(['bad_transfer', 'bad_memo', 'bad_digest', 'bad_escrow', 'bad_party_signature', 'no_presigned_refund']);
+/** Identical errors (same type and data) become one row with a count and the first and last time, in order of first appearance. */
+function groupErrors(ev: { at: string; type: string; data: unknown }[]) {
+  const rows = new Map<string, { at: string; lastAt: string; count: number; type: string; data: unknown }>();
+  for (const e of ev) {
+    const k = e.type + '\u0000' + JSON.stringify(e.data); const r = rows.get(k);
+    if (r) { r.count++; r.lastAt = e.at; } else rows.set(k, { at: e.at, lastAt: e.at, count: 1, type: e.type, data: e.data });
+  }
+  return [...rows.values()];
+}
 /** Custody v2 task (5-key threshold-4 escrow, worker-pre-signed refund). */
 function isV2(t: Pick<TaskRow, 'custodyVersion'>): boolean { return t.custodyVersion === '2'; }
 /** Custody v3 task (the hirer's key is not on the escrow; the worker pre-signs the no-show refund with both keys). */

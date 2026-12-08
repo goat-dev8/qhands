@@ -26,6 +26,8 @@ export interface TransferFacts {
   autoReleaseGraceHours: number;
   proofCiphertextSha256: string | null;
   proofPlaintextSha256: string | null;
+  /** Refunds: the transaction that funded the escrow. The verifier reads it from the chain to confirm the refund goes back to the account that paid the wage in. */
+  fundTx?: string | null;
 }
 export interface CosignTransferRequest {
   taskId: string;

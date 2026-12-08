@@ -89,7 +89,7 @@ export class FakeChain implements ChainPort {
   async readEscrowStructure(a: string) {
     const acct = this.accounts.get(a);
     if (acct) return { accountThreshold: 1, credentialThreshold: acct.threshold, keyIndexes: Object.keys(acct.keys).map(Number), keys: acct.keys, ccdMicro: '0' };
-    const k = this.fundingKeys.get(a); if (!k) throw new Error('no such account');
+    const k = this.fundingKeys.get(a) ?? this.controlKeys.get(a); if (!k) throw new Error('no such account');
     return { accountThreshold: 1, credentialThreshold: 1, keyIndexes: [0], keys: { 0: k }, ccdMicro: '0' };
   }
   private hash(kind: string) { return createHash('sha256').update(kind + ++this.counter + randomBytes(4).toString('hex')).digest('hex'); }
@@ -111,6 +111,7 @@ export function fakeChainView(chain: FakeChain): ChainView {
     readEscrowStructure: a => chain.readEscrowStructure(a),
     eudemoBalanceMicro: async a => chain.balances.get(a) ?? 10n ** 12n,
     transferDigest: p => transferDigest(p),
+    readTransfer: async h => { const r = await chain.readTransfer(h); return { ok: r.ok, transfers: r.transfers }; },
     verifyEscrowPayload: (prep, exp) => ((!exp.verifierA || prep.publicKeys.verifierA === exp.verifierA) && (!exp.verifierB || prep.publicKeys.verifierB === exp.verifierB) ? { ok: true } : { ok: false, reason: 'verifier keys differ' }),
   };
 }

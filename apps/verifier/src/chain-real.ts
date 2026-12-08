@@ -1,4 +1,4 @@
-import { readKeyStructure, getAccountState, transferDigest, verifyEscrowPayload } from '@qhands/chain';
+import { readKeyStructure, getAccountState, transferDigest, verifyEscrowPayload, readTransfer } from '@qhands/chain';
 import type { ChainView } from './core.js';
 
 export function createRealChainView(): ChainView {
@@ -7,5 +7,6 @@ export function createRealChainView(): ChainView {
     eudemoBalanceMicro: async a => (await getAccountState(a)).eudemoMicro,
     transferDigest,
     verifyEscrowPayload: (prep, exp) => verifyEscrowPayload(prep, exp),
+    readTransfer: async h => { const r = await readTransfer(h); return { ok: r.ok, transfers: r.transfers }; },
   };
 }

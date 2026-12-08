@@ -10,6 +10,8 @@ import { sealProof } from '@qhands/receipt';
 import { mountPhoneRoutes, captureDigest } from '../src/demo/phone.js';
 
 const ARBITER = 'arbiter-test-secret';
+/** A registry owner account distinct from the agent's funding account (ADDR.agent). */
+const OWNER = '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A';
 const fakeVerifyEscrow = ((prep: any, expected: any) => {
   for (const r of ['agent', 'worker'] as const) if (expected[r] && prep.publicKeys[r] !== expected[r]) return { ok: false, reason: `${r} key is not the expected key` };
   return { ok: true };
@@ -25,17 +27,21 @@ class PRig {
   policy = new FakePolicy(this.chain, () => this.now().getTime());
   vf = fakeVerifier(this.chain, { now: () => this.now(), policy: this.policy });
   hands: Hands; http: HandsHttp; agent: AgentSide; worker: WorkerSide; v3: boolean;
-  constructor(cfg: Partial<import('../src/service.js').HandsConfig> = {}, o: { agentPq?: boolean } = {}) {
+  /** Registry owner that posts the task when `separateOwner` is set (the hosted setup: the owner posts, the agent's funding account pays). */
+  ownerKey = newEdKey();
+  constructor(cfg: Partial<import('../src/service.js').HandsConfig> = {}, o: { agentPq?: boolean; separateOwner?: boolean } = {}) {
     this.v3 = !!cfg.custodyV3;
     this.chain.fundingKeys.set(ADDR.agent, this.fundingKey.publicKey); this.chain.listed.add(ADDR.agent);
     this.chain.fundingKeys.set(ADDR.worker, this.workerAcct.publicKey);
-    const reg = fakeRegistry({ '7002': 'valid' });
+    const controlAccount = o.separateOwner ? OWNER : ADDR.agent, controlKey = o.separateOwner ? this.ownerKey : this.fundingKey;
+    if (o.separateOwner) this.chain.controlKeys.set(OWNER, this.ownerKey.publicKey);
+    const reg = fakeRegistry({ '7002': 'valid' }, controlAccount);
     this.hands = new Hands({ book: this.book, chain: this.chain, policy: this.policy, registry: { checkBadge: async t => ({ ...(await reg.checkBadge(t)), pqKeyHash: this.registryPq }) }, workers: new DevVerifier([ADDR.worker]), serviceKeys: generateHybridKeys(),
       historyKeys: generateHistoryKeys(), verifier: this.vf.core, now: () => this.now(), cfg: { arbiterSecret: ARBITER, ...cfg } });
     this.http = new HandsHttp(createApp(this.hands));
     const attestOk = (h: string, x: { kind: 'release' | 'refund'; policyTaskId: string }) => verifyAttestTx(h, { ...x, verifier: this.policy.verifier, read: t => this.policy.readTx(t) });
     this.agent = new AgentSide(this.http, { agentToken: '7002', agentAccount: ADDR.agent, signFunding: d => signDigestHex(d, this.fundingKey.signingKey), verifyAttest: attestOk,
-      control: { account: ADDR.agent, sign: (m: string) => signControl(ADDR.agent, m, [localKeySigner(0, this.fundingKey.signingKey)]) as never, signDigest: d => signDigestHex(d, this.fundingKey.signingKey) },
+      control: { account: controlAccount, sign: (m: string) => signControl(controlAccount, m, [localKeySigner(0, controlKey.signingKey)]) as never, signDigest: d => signDigestHex(d, controlKey.signingKey) },
       ...(o.agentPq === false ? {} : { hybridKeys: this.agentPq }) }, fakeVerifyEscrow);
     this.worker = new WorkerSide(this.http, ADDR.worker, this.workerKey, fakeVerifyEscrow, { accountKey: this.workerAcct.signingKey, verifyAttest: attestOk });
   }
@@ -408,3 +414,47 @@ describe('custody v3: the hirer holds no escrow key; the sweeper completes the n
     expect((await r.agent.status(id)).custody.version).toBe(2);
   });
 });
+
+describe('no-show refund when the account that posts the task is not the account that pays the wage', () => {
+  const rig = () => new PRig({ custodyV3: true }, { separateOwner: true });
+  it('the contract records the posting owner, the escrow is funded by the agent account, and the sweeper still lands the refund to the payer', async () => {
+    const r = rig(); const id = await r.toFunded({ hours: 1 });
+    expect((await r.policy.viewTask('1') as any).value.agentAccount).toBe(OWNER);
+    const t0 = await r.agent.status(id); expect((await r.chain.readTransfer(t0.txs.fund.hash)).transfers[0]!.from).toBe(ADDR.agent);
+    r.offsetMs = 26 * 3600_000; expect(await r.hands.sweepTimeouts()).toEqual([{ taskId: id, rule: 'refund_no_show_v3_executed' }]);
+    const t = await r.agent.status(id); expect(t.status).toBe('refunded');
+    const tr = (await r.chain.readTransfer(t.txs.refund.hash)).transfers[0]!;
+    expect(tr.to).toBe(ADDR.agent); expect(tr.amountMicro).toBe('1500000');
+    expect((await r.chain.readSignerSet(t.txs.refund.hash))!.senderKeyIndexes).toEqual([0, 1, 2, 3]);
+  });
+  it('without the funding transaction the verifier refuses once, the sweeper stops retrying and the record shows one grouped error', async () => {
+    const r = rig(); const id = await r.toFunded({ hours: 1 });
+    r.book.updateTask(id, { fundTx: null }, new Date().toISOString());
+    r.offsetMs = 26 * 3600_000;
+    expect(await r.hands.sweepTimeouts()).toEqual([]); expect(await r.hands.sweepTimeouts()).toEqual([]); expect(await r.hands.sweepTimeouts()).toEqual([]);
+    expect(r.hands.refundBlocked.get(id)).toMatch(/bad_transfer/);
+    const ev = r.hands.book.events(id) as { type: string }[];
+    expect(ev.filter(e => e.type === 'no_show_refund_blocked').length).toBe(1);
+    expect(ev.filter(e => e.type === 'action_failed').length).toBe(1);
+    const p = await r.hands.proofPage(id, false); expect(p.refundState).toBe('blocked'); expect(String(p.refundBlockedReason)).toMatch(/funded this escrow/);
+  });
+  it('the verifier pays a refund to a non-posting account only when the funding transaction it reads from the chain shows that account paid this wage into this escrow', async () => {
+    const r = rig(); const id = await r.toFunded({ hours: 1 }); r.offsetMs = 26 * 3600_000;
+    const row = r.hands.taskRow(id); const attestTx = (await r.vf.core.attest({ taskId: id, policyTaskId: row.policyTaskId!, kind: 'refund', reason: 'no_proof_by_deadline' })).attestTx;
+    const pre = r.book.actionsForTask(id).find(a => a.kind === 'refund_presign')!; const params = JSON.parse(pre.paramsJson);
+    expect(params.recipient).toBe(ADDR.agent);
+    const facts = (fundTx: string | null) => ({ reason: 'no_proof_by_deadline' as const, recipient: ADDR.agent, amountMicro: row.wageMicro, deadline: row.deadline, autoReleaseGraceHours: 24, proofCiphertextSha256: null, proofPlaintextSha256: null, fundTx });
+    const req = (fundTx: string | null) => ({ taskId: id, kind: 'refund' as const, params, digest: pre.digest, partySignature: pre.sigs.worker!, extraSignatures: { 1: pre.sigs.workerB! }, facts: facts(fundTx), policyAttest: { policyTaskId: row.policyTaskId!, attestTx } });
+    for (const bad of [null, row.policyPostTx!, 'f'.repeat(64)]) await expect(r.vf.core.cosignTransfer(req(bad) as never)).rejects.toMatchObject({ code: 'bad_transfer' });
+    const ok = await r.vf.core.cosignTransfer(req(row.fundTx!) as never);
+    expect(ok.verifierA).toMatch(/^[0-9a-f]{128}$/); expect(ok.verifierB).toMatch(/^[0-9a-f]{128}$/);
+  });
+  it('the wage is not locked when the pre-signed refund would return it to another account', async () => {
+    const r = rig(); const id = await r.toPosted({ hours: 1 }); await r.worker.accept(id); await r.worker.signPending();
+    const pre = r.book.actionsForTask(id).find(a => a.kind === 'refund_presign')!;
+    r.book.updateAction(pre.id, { paramsJson: JSON.stringify({ ...JSON.parse(pre.paramsJson), recipient: OWNER }) });
+    expect(await code(r.agent.advance(id))).toMatch(/refund_recipient_mismatch|chain_action_failed/);
+    expect((await r.agent.status(id)).status).not.toBe('escrow_funded');
+  });
+});
+
