@@ -58,3 +58,25 @@ export function derivedSecretHex(label: string): string {
   if (isHosted()) throw new Error(`hosted service: set the environment variable for "${label}" (it is not derived from the seed here)`);
   return createHmac('sha256', Buffer.from(roleSigningKeyHex('owner'), 'hex')).update('qhands-derived-secret|' + label).digest('hex');
 }
+
+/**
+ * The account hosted services use to prove control of the agent token and to send post_task: the registry agentWallet of the agent
+ * (role agentPay, credential 10). The policy contract and the API both accept the agentWallet as a controller, so the hosted services
+ * never need the owner key. Funding stays with the `agent` role (credential 4).
+ */
+export const HOSTED_CONTROL_ROLE = 'agentPay' as const satisfies RoleName;
+
+/** Environment variables that would hand a hosted service the owner key or the seed. */
+export function ownerSecretVariables(env: NodeJS.ProcessEnv = process.env): string[] {
+  return Object.keys(env).filter(k => env[k] !== undefined && env[k] !== '' && (k === `QHANDS_CRED_KEY_${ROLE_CRED.owner}` || k === 'HANDS_ENV_PATH' || /seed|mnemonic/i.test(k))).sort();
+}
+
+/**
+ * With QHANDS_HOSTED_NO_OWNER_KEY=1 a hosted service refuses to boot while the owner key or any seed variable is present.
+ * Only variable names are reported, never values.
+ */
+export function assertHostedNoOwnerKey(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.QHANDS_HOSTED_NO_OWNER_KEY !== '1') return;
+  const found = ownerSecretVariables(env);
+  if (found.length) throw new Error(`QHANDS_HOSTED_NO_OWNER_KEY=1 is set but the environment still carries the owner key or a seed variable (${found.join(', ')}); remove them and restart`);
+}

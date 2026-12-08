@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { REPO_ROOT, roleAddress, roleSigner, signControl, roleSigningKeyHex, signDigestHex, defaultConfig, safeErr } from '@qhands/chain';
+import { REPO_ROOT, roleAddress, roleSigner, signControl, roleSigningKeyHex, signDigestHex, defaultConfig, safeErr, HOSTED_CONTROL_ROLE } from '@qhands/chain';
 import { DevVerifier } from '../dev-verifier.js';
 import { loadOrCreateServiceKeys } from '../service-keys.js';
 import type { Hands } from '../service.js';
@@ -25,10 +25,11 @@ export async function createDemoDeps(hands: Hands, o: { dataDir?: string } = {})
     if (!agentToken) return { ...base, attackChain, demoDisabledReason: "BLOCKED-ON-REGISTRATION: the QHands agent token is not registered yet (waits for the user's yes), so the live demo loop cannot pass the agent gate" };
     if (hands.workers instanceof DevVerifier) hands.workers.add(workerAccount);
     const sk = roleSigningKeyHex('agent');
-    const ownerKey = roleSigningKeyHex('owner'); const ownerAcct = await roleAddress('owner');
+    // control of the agent token (control proof and post_task) is signed by the registry agentWallet, not the owner; the agent role funds the escrow
+    const controlKey = roleSigningKeyHex(HOSTED_CONTROL_ROLE); const controlAcct = await roleAddress(HOSTED_CONTROL_ROLE);
     const hybridKeys = loadOrCreateServiceKeys(resolve(REPO_ROOT, 'data/gowe/agent-keys.private.json'));
     const demo = new DemoService(hands, { agentToken, agentAccount, workerAccount, signFunding: d => signDigestHex(d, sk), hybridKeys,
-      control: { account: ownerAcct, sign: m => signControl(ownerAcct, m, [roleSigner('owner')]) as never, signDigest: d => signDigestHex(d, ownerKey) }, workerAccountKey: roleSigningKeyHex('demoWorker1') });
+      control: { account: controlAcct, sign: m => signControl(controlAcct, m, [roleSigner(HOSTED_CONTROL_ROLE)]) as never, signDigest: d => signDigestHex(d, controlKey) }, workerAccountKey: roleSigningKeyHex('demoWorker1') });
     return { ...base, demo, attackChain };
   } catch (e) { return { ...base, demoDisabledReason: safeErr(e) }; }
 }

@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
 import { resolve } from 'node:path';
-import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr, roleAddress, roleSigner, signControl, roleSigningKeyHex, ConsentLedger, defaultConfig } from '@qhands/chain';
+import { ROLE_CRED, IDENTITY, signDigestHex, addressForCredNumber, accountKeyHex, safeErr, roleAddress, roleSigner, signControl, roleSigningKeyHex, ConsentLedger, defaultConfig, HOSTED_CONTROL_ROLE, assertHostedNoOwnerKey } from '@qhands/chain';
 import { hireAgent } from '@qhands/worker-agent';
 import { buildServer, AgentSide, HandsHttp, FactoryClient, fileKeyStore, startHistoryScheduler } from '@qhands/api';
 import { createMcpHandler } from './http.js';
@@ -11,27 +11,47 @@ import { createA2a, createInProcessMcp } from './a2a.js';
 
 /**
  * The hosted QHands API service: REST API, demo routes and the streamable-HTTP MCP endpoint (/mcp) on one port.
- * Secrets: role keys (QHANDS_CRED_KEY_<n>) for owner, sponsor, agent, anchor and the DEMO worker only. No seed, no identity secrets
- * (escrow credentials are prepared by the isolated qhands-factory service).
+ * Secrets: role keys (QHANDS_CRED_KEY_<n>) for sponsor, agent (funding), agentPay (control, the registry agentWallet), anchor and the
+ * DEMO worker only. No owner key, no seed, no identity secrets (escrow credentials are prepared by the isolated qhands-factory service).
+ * The owner account is only an address here (QHANDS_CRED_ADDR_0): owner consent is checked against it, never signed with it.
  */
+
+/**
+ * The accounts and signers of the hosted API. Control of the agent token (the API control proof, post_task and the A2A identity proof)
+ * is signed by the registry agentWallet (role agentPay, credential 10); escrows are funded by the agent role (credential 4).
+ * Throws before reading any key when QHANDS_HOSTED_NO_OWNER_KEY=1 and the owner key or a seed variable is present.
+ */
+export async function hostedSigners() {
+  assertHostedNoOwnerKey();
+  const cred = Number(process.env.HANDS_AGENT_CRED ?? ROLE_CRED.agent);
+  const fundingAccount = (await addressForCredNumber(IDENTITY, cred)).address, fundingKey = accountKeyHex(IDENTITY, cred);
+  const controlAccount = await roleAddress(HOSTED_CONTROL_ROLE), controlKey = roleSigningKeyHex(HOSTED_CONTROL_ROLE), controlSigner = roleSigner(HOSTED_CONTROL_ROLE);
+  const ownerAccount = await roleAddress('owner');
+  return {
+    fundingAccount, ownerAccount,
+    signFunding: (d: string) => signDigestHex(d, fundingKey),
+    control: { account: controlAccount, sign: async (m: string) => (await signControl(controlAccount, m, [controlSigner])) as never, signDigest: (d: string) => signDigestHex(d, controlKey) },
+    a2aControl: { scheme: 'concordium-account' as const, account: controlAccount, signers: [controlSigner] },
+  };
+}
+
 async function main() {
   if (process.env.QHANDS_HOSTED !== '1') throw new Error('the hosted entry needs QHANDS_HOSTED=1');
+  assertHostedNoOwnerKey();
   for (const k of ['DATABASE_URL', 'STATE_KEK', 'FACTORY_URL', 'FACTORY_HMAC_SECRET', 'VERIFIER_URL', 'VERIFIER_HMAC_SECRET']) if (!process.env[k]) throw new Error(`${k} is required`);
   const port = Number(process.env.PORT ?? 8787);
   const built = await buildServer();
   const token = process.env.QHANDS_AGENT_TOKEN; if (!token) throw new Error('QHANDS_AGENT_TOKEN is required');
-  const cred = Number(process.env.HANDS_AGENT_CRED ?? ROLE_CRED.agent);
-  const account = (await addressForCredNumber(IDENTITY, cred)).address, key = accountKeyHex(IDENTITY, cred);
+  const signers = await hostedSigners(); const account = signers.fundingAccount;
   // the MCP agent talks to this same process over loopback
   const http = new HandsHttp(`http://127.0.0.1:${port}`);
-  const ownerForControl = await roleAddress('owner'); const ownerKey = roleSigningKeyHex('owner');
-  // the registry owner key proves control of the agent token for post_task (the hosted demo agent acts for its owner); without it POST /tasks answers agent_control_required
-  const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: d => signDigestHex(d, key), control: { account: ownerForControl, sign: async m => (await signControl(ownerForControl, m, [roleSigner('owner')])) as never, signDigest: d => signDigestHex(d, ownerKey) }, store: fileKeyStore(resolve(defaultConfig().dataDir, 'mcp-agent-keys.private.json')) });
+  // the registry agentWallet proves control of the agent token and sends post_task; the agent role funds the escrow (the no-show refund returns to the funder)
+  const agent = new AgentSide(http, { agentToken: token, agentAccount: account, signFunding: signers.signFunding, control: signers.control, store: fileKeyStore(resolve(defaultConfig().dataDir, 'mcp-agent-keys.private.json')) });
   // art12_record for every hosted task of this agent (the MCP keeps agent keys only for tasks it posted itself, in memory)
   const art12Own = agent.art12.bind(agent);
   (agent as { art12: typeof agent.art12 }).art12 = async (id: string) => { try { return await art12Own(id); } catch (e) { if (!/unknown task for this agent/.test(String((e as Error).message))) throw e; return built.hands.art12ForAgentToken(id, token) as never; } };
   // hire_agent on the hosted MCP: 1716 pays other badge-verified agents over x402. Testnet spend guard: price cap and a daily count.
-  const owner = await roleAddress('owner');
+  const owner = signers.ownerAccount;
   const capPerHire = BigInt(process.env.QHANDS_HOSTED_A2A_MAX_MICRO ?? '200000'), perDay = Number(process.env.QHANDS_HOSTED_A2A_PER_DAY ?? '40');
   const day = { key: '', n: 0 };
   const guardedHire: typeof hireAgent = async (p, i) => {
@@ -41,7 +61,7 @@ async function main() {
     return hireAgent(p, { ...i, maxPriceMicro: i.maxPriceMicro < capPerHire ? i.maxPriceMicro : capPerHire });
   };
   const ledger = new ConsentLedger(resolve(defaultConfig().dataDir, 'consent-ledger.json'));
-  const payer = { token, fundingAccount: account, fundingSigners: [roleSigner('agent')], ownerAccount: owner, control: { scheme: 'concordium-account' as const, account: owner, signers: [roleSigner('owner')] } };
+  const payer = { token, fundingAccount: account, fundingSigners: [roleSigner('agent')], ownerAccount: owner, control: signers.a2aControl };
   const mcp = createMcpHandler({ agent, http, a2a: { payer, hire: guardedHire }, consent: { ownerAccount: owner, ledger } });
   // the human loop uses the agent loop: before approving, the hirer agent pays 1722 over x402 to check the proof photo's hash
   if (process.env.WORKER_TOKEN) {
@@ -72,4 +92,5 @@ async function main() {
   startHistoryScheduler(built.hands, { onChange: () => built.state?.sync.schedule() });
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { void (async () => { await mcp.close(); await a2aMcp.close(); await built.state?.sync.stop(); process.exit(0); })(); });
 }
-main().catch(e => { console.error(safeErr(e)); process.exit(2); });
+// runs as the service entry (pnpm hosted:api); importing the module (tests) only exposes hostedSigners
+if (/[\\/]hosted\.(ts|js)$/.test(process.argv[1] ?? '')) main().catch(e => { console.error(safeErr(e)); process.exit(2); });
