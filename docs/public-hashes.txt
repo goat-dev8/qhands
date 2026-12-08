@@ -1,0 +1,11 @@
+# Public 64-hex values that may appear in the scheduled claims output (claims-latest.log / .json on the `status` branch).
+# Everything here is public: card and key hashes served by the site, and testnet transaction hashes shown on /proof and in evidence/.
+# The pre-push scan refuses any other 64-hex value. One value per line; text after # is a comment.
+c42f4c2514e6ed7480f406524273c3dffa739c323e5975ced31dac8605eaf7f6  # agent card v4 of token 1716 (sha256, also the on-chain metadata hash)
+e682a0dd5738983ec7e46ed8863af3640df2fce0ce0ec5820c8f3bed9a6d5b9d  # service ML-DSA-65 public key (sha256)
+53f010cf023372030be5925b1017a9a3b488c9e5ffe6f3ae19a3cedd5e08ba50  # T-a3509b4611 no-show refund
+44d85141cceb79fa333d5fed958cbde6a9ce2cc1394094ec67f1de745e325c5b  # T-a3509b4611 fund
+14a6e2d37c96dd603ceac32b4d0a44baa0764121d1d8bdacbdbb3c01560eebe5  # T-a3509b4611 attest_refund
+6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b  # T-5fefb6d5fb custody v3 release
+bfbaf11bed94d522fec7a7307c628c9f85133481c184d0f8fedd2b73b648721f  # T-5fefb6d5fb fund
+d9e5b601e3423ac527ff28c12f5041d7772effe9e1bb32e8b2b4d723a03de637  # T-5fefb6d5fb attest

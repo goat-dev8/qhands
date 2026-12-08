@@ -1,0 +1,60 @@
+# Re-runs every public claim every 6 hours against the hosted services and Concordium testnet, read-only, and publishes the result to the
+# `status` branch (never to main). A secret scan runs before anything is pushed; if it finds anything, nothing is pushed.
+name: claims
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: claims
+  cancel-in-progress: false
+jobs:
+  claims:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: claims (check:live log, plus the qhands-verify claims JSON built from this checkout)
+        id: run
+        # after qhands-verify 0.2.0 is on npm, the second command becomes: npx --yes qhands-verify@0.2.0 claims --json > claims-latest.json
+        run: |
+          set +e
+          pnpm check:live:log > claims-latest.log 2>&1; live=$?
+          pnpm exec tsx packages/verify/src/cli.ts claims --json > claims-latest.json 2> claims-stderr.txt; cli=$?
+          cat claims-latest.log
+          echo "live=$live cli=$cli" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: secret scan before push
+        run: node packages/verify/tools/status-scan.mjs --allow docs/public-hashes.txt claims-latest.log claims-latest.json
+      - name: push to the status branch
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/status" && cp claims-latest.log claims-latest.json "$RUNNER_TEMP/status/"
+          git config user.name "gowe hanter"
+          git config user.email "246204126+goat-dev8@users.noreply.github.com"
+          git reset -q --hard && git clean -fdq
+          if git ls-remote --exit-code --heads origin status >/dev/null 2>&1; then
+            git fetch --depth 1 origin status && git checkout -B status FETCH_HEAD
+          else
+            git checkout --orphan status && git rm -rf --quiet . && git clean -fdq
+          fi
+          cp "$RUNNER_TEMP/status/claims-latest.log" "$RUNNER_TEMP/status/claims-latest.json" .
+          git add claims-latest.log claims-latest.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "claims run $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin HEAD:refs/heads/status
+      - name: fail the job when a claim failed
+        if: steps.run.outputs.live != '0' || steps.run.outputs.cli != '0'
+        run: |
+          echo "check:live exit ${{ steps.run.outputs.live }}, qhands-verify claims exit ${{ steps.run.outputs.cli }}"
+          exit 1
