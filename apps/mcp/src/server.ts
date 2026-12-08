@@ -86,7 +86,7 @@ export function createMcpServer(d: McpDeps) {
           const q: ConsentQuestion = { v: 1, kind: 'hire_human', agentToken: d.agent.cfg.agentToken, task: `${a.question} @ ${a.place.label ?? ''} ${a.place.lat},${a.place.lon} r=${a.radius_m}m`, wageMicro, worker: 'verified human near the place', deadline };
           if (!a.consent_tx && !a.consent_wallet) return consentRequiredResult(q, cap, d.consent.ownerAccount);
           const v = a.consent_tx
-            ? await (d.consent.verify ?? verifyConsent)({ txHash: a.consent_tx, question: q, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger })
+            ? await (d.consent.verify ?? verifyConsent)({ txHash: a.consent_tx, question: q, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger, consume: false })
             // wallet consent is used up only when the hire succeeded: a failed hire (any error) leaves it usable inside its hour; a concurrent second use is refused while the first is in flight
             : await (d.consent.verifyWallet ?? verifyWalletConsent)({ question: q, issuedAt: a.consent_wallet!.issuedAt, signature: a.consent_wallet!.signature as never, ownerAccount: d.consent.ownerAccount, ledger: d.consent.ledger, consume: false });
           if (!v.ok) return text(`Cannot hire: owner consent refused (${v.code}). ${v.reason}`, { error: 'consent_' + v.code }, true);
@@ -97,7 +97,8 @@ export function createMcpServer(d: McpDeps) {
         }
       }
       let r: Awaited<ReturnType<typeof d.agent.hire>>;
-      try { r = await d.agent.hire({ question: a.question, place: { ...a.place }, radiusM: a.radius_m, wageMicro, deadline, ...clientDecl(a.model) }); }
+      // a QHC1 anchor goes to the API with the hire: the API re-reads it on chain and uses it up once the task is stored (one ledger file for both doors)
+      try { r = await d.agent.hire({ question: a.question, place: { ...a.place }, radiusM: a.radius_m, wageMicro, deadline, ...clientDecl(a.model), ...(a.consent_tx && consentRequired(wageMicro, d.consent?.capMicro ?? consentCapMicro()) ? { consentTx: a.consent_tx } : {}) }); }
       finally { if (consentToConsume) walletInflight.delete(consentToConsume); }
       if (consentToConsume) d.consent!.ledger.consume(consentToConsume);
       drive(r.task.id);

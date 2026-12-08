@@ -54,14 +54,14 @@ export class AgentSide {
   private hdr = (taskId: string) => { const k = this.keys.get(taskId); if (!k) throw new Error('unknown task for this agent: ' + taskId); return { 'x-agent-key': k }; };
   adopt(taskId: string, agentKey: string) { this.keys.set(taskId, agentKey); this.persist(); }
 
-  async hire(i: { question: string; place: { lat: number; lon: number; label?: string }; radiusM: number; wageMicro: string; deadline: string; country?: string; agentClient?: string; agentModel?: string }) {
+  async hire(i: { question: string; place: { lat: number; lon: number; label?: string }; radiusM: number; wageMicro: string; deadline: string; country?: string; agentClient?: string; agentModel?: string; consentTx?: string }) {
     let control: unknown;
     if (this.cfg.control) {
       const ch = await this.http.get(`/agent-challenge?agentToken=${encodeURIComponent(this.cfg.agentToken)}&account=${encodeURIComponent(this.cfg.control.account)}`);
       control = { account: this.cfg.control.account, challenge: ch.challenge, signature: await this.cfg.control.sign(ch.challenge) };
     }
     const body: Record<string, unknown> = {
-      control, ...(i.country ? { country: i.country } : {}), ...(i.agentClient ? { agentClient: i.agentClient } : {}), ...(i.agentModel ? { agentModel: i.agentModel } : {}),
+      control, ...(i.country ? { country: i.country } : {}), ...(i.agentClient ? { agentClient: i.agentClient } : {}), ...(i.agentModel ? { agentModel: i.agentModel } : {}), ...(i.consentTx ? { consentTx: i.consentTx } : {}),
       agentToken: this.cfg.agentToken, agentAccount: this.cfg.agentAccount, agentPublicKey: this.escrowKey.publicKey,
       agentKemPublicKey: Buffer.from(this.kem.publicKey).toString('hex'), question: i.question, place: { label: '', ...i.place }, radiusM: i.radiusM, wageMicro: i.wageMicro, deadline: i.deadline,
     };

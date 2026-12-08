@@ -12,10 +12,10 @@ import { describeTask, eudemoToMicro, sniffImageMime } from '../src/format.js';
 const photo = new Uint8Array(readFileSync(new URL('../../../fixtures/proof-photo.png', import.meta.url)));
 const fakeVerifyEscrow = ((prep: any, exp: any) => { for (const r of ['agent', 'worker'] as const) if (exp[r] && prep.publicKeys[r] !== exp[r]) return { ok: false, reason: 'key' }; return { ok: true }; }) as never;
 
-async function rig(badge: 'valid' | 'invalid' | 'unknown' = 'valid') {
+async function rig(badge: 'valid' | 'invalid' | 'unknown' = 'valid', consentRead?: (tx: string) => Promise<import('@qhands/chain').ConsentAnchorRead>) {
   const chain = new FakeChain(); const fundingKey = newEdKey(); chain.fundingKeys.set(ADDR.agent, fundingKey.publicKey); chain.listed.add(ADDR.agent);
   const state: Record<string, 'valid' | 'invalid' | 'unknown'> = { '7002': badge };
-  const hands = new Hands({ book: new TaskBook(':memory:'), chain, registry: { checkBadge: t => fakeRegistry(state).checkBadge(t) }, workers: new DevVerifier([ADDR.worker]), serviceKeys: generateHybridKeys(), verifier: fakeVerifier(chain).core, cfg: { requireAgentAccountMatchesRegistry: false } });
+  const hands = new Hands({ book: new TaskBook(':memory:'), chain, registry: { checkBadge: t => fakeRegistry(state).checkBadge(t) }, workers: new DevVerifier([ADDR.worker]), serviceKeys: generateHybridKeys(), verifier: fakeVerifier(chain).core, cfg: { requireAgentAccountMatchesRegistry: false }, ...(consentRead ? { consent: { read: consentRead } } : {}) });
   const http = new HandsHttp(createApp(hands));
   const agent = new AgentSide(http, { agentToken: '7002', agentAccount: ADDR.agent, signFunding: d => signDigestHex(d, fundingKey.signingKey), control: { account: ADDR.agent, sign: (m: string) => signControl(ADDR.agent, m, [localKeySigner(0, fundingKey.signingKey)]) as never } }, fakeVerifyEscrow);
   const { server, stopDrivers } = createMcpServer({ agent, http, pollMs: 40, releaseWaitMs: 8000 });
@@ -131,10 +131,12 @@ describe('MCP over streamable HTTP', () => {
 
 describe('MCP consent above a cap and hire_agent', () => {
   it('hire_human above the cap returns consent_required with the exact question; at the cap the agent acts alone', async () => {
-    const t = await rig();
+    // the API re-reads the QHC1 anchor the MCP door forwards (consentTx) and uses it up once the task is stored
+    let anchorForApi = '';
+    const t = await rig('valid', async tx => { const b = await fakeRegistry({ '7002': 'valid' }).checkBadge('7002'); return tx === 'ab'.repeat(32) && anchorForApi ? { found: true, dataHex: anchorForApi, sender: b.agent!.ownerAccount!, blockTimeMs: Date.now() } : { found: false }; });
     const { ConsentLedger, consentAnchorHex, questionHashHex } = await import('@qhands/chain');
     const owner = '3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A'; const ledger = new ConsentLedger(); let anchorData = '';
-    const { server } = createMcpServer({ agent: t.agent, http: t.http, pollMs: 40, consent: { ownerAccount: owner, ledger, capMicro: 1_000_000n, verify: async o => { const want = consentAnchorHex(questionHashHex(o.question)); anchorData = want; return o.txHash === 'ab'.repeat(32) ? { ok: true, questionHash: want, sender: owner, blockTimeMs: null } : { ok: false, code: 'not_found', reason: 'no anchor' }; } } });
+    const { server } = createMcpServer({ agent: t.agent, http: t.http, pollMs: 40, consent: { ownerAccount: owner, ledger, capMicro: 1_000_000n, verify: async o => { const want = consentAnchorHex(questionHashHex(o.question)); anchorData = want; anchorForApi = want; return o.txHash === 'ab'.repeat(32) ? { ok: true, questionHash: want, sender: owner, blockTimeMs: null } : { ok: false, code: 'not_found', reason: 'no anchor' }; } } });
     const [a, b] = InMemoryTransport.createLinkedPair(); const c = new Client({ name: 'x', version: '1' }); await Promise.all([server.connect(a), c.connect(b)]);
     const r: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2 } });
     expect(txt(r)).toMatch(/consent_required/); expect(r.structuredContent.consent_required).toBe(true); expect(r.structuredContent.question).toMatchObject({ kind: 'hire_human', wageMicro: '2000000', agentToken: '7002' });
@@ -145,6 +147,9 @@ describe('MCP consent above a cap and hire_agent', () => {
     expect(atCap.isError, txt(atCap)).toBeFalsy(); expect(atCap.structuredContent.taskId).toBeTruthy();
     const ok: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2, deadline_iso: r.structuredContent.deadline_iso, consent_tx: 'ab'.repeat(32) } });
     expect(ok.isError, txt(ok)).toBeFalsy(); expect(anchorData.length).toBe(72);
+    const again: any = await c.callTool({ name: 'hire_human', arguments: { ...args, wage_eudemo: 2, deadline_iso: r.structuredContent.deadline_iso, consent_tx: 'ab'.repeat(32) } });
+    expect(again.isError).toBe(true); expect(txt(again)).toMatch(/consent_replayed|already used/);
+    const view: any = await t.http.get(`/tasks/${ok.structuredContent.taskId}`); expect((view.task ?? view).consent).toMatchObject({ tx: 'ab'.repeat(32) });
     await c.close(); await t.stop();
   });
   it('hire_human above the cap with a wallet consent: the owner signature over the exact question hires once; a changed wage or a replay is refused; the page link is offered', async () => {

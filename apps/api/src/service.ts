@@ -137,7 +137,7 @@ export class Hands {
     return {
       id: t.id, status: t.status, agentToken: t.agentToken, agentAccount: t.agentAccount, ownerAccount: t.ownerAccount, question: t.question,
       place: this.publicPlace(t), radiusM: t.radiusM, wageMicro: t.wageMicro, wage: formatEUDemo(BigInt(t.wageMicro)) + ' EUDemo (test wage token)', deadline: t.deadline,
-      worker: t.workerAccount, nonceWord: t.nonceWord, escrowAccount: t.escrowAccount,
+      worker: t.workerAccount, nonceWord: t.nonceWord, escrowAccount: t.escrowAccount, ...((c => (c ? { consent: c } : {}))(this.consentFor(t.id))),
       custody: this.custodyOf(t),
       txs: { deploy: link(t.deployTx), fund: link(t.fundTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) },
       proof: t.proofCiphertextSha256 ? { plaintextSha256: t.proofPlaintextSha256, ciphertextSha256: t.proofCiphertextSha256, submittedAt: t.proofSubmittedAt } : null,

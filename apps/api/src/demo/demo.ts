@@ -9,7 +9,7 @@ import { AgentSide } from '../agent-client.js';
 import { WorkerSide } from '../worker-client.js';
 
 /** Labelled team accounts used by the no-wallet demo. Never presented as outside users. */
-export interface DemoTeam { agentToken: string; agentAccount: string; workerAccount: string; signFunding: (digestHex: string) => Promise<string>; /** control proof and tx signing of the registry owner account */ control?: ConstructorParameters<typeof AgentSide>[1]['control']; hybridKeys?: ConstructorParameters<typeof AgentSide>[1]['hybridKeys']; /** worker ACCOUNT key (signs accept / submit_proof on the policy contract) */ workerAccountKey?: string }
+export interface DemoTeam { agentToken: string; agentAccount: string; workerAccount: string; signFunding: (digestHex: string) => Promise<string>; /** control proof and post_task signing of the agent token's controller (the registry agentWallet in the hosted demo) */ control?: ConstructorParameters<typeof AgentSide>[1]['control']; hybridKeys?: ConstructorParameters<typeof AgentSide>[1]['hybridKeys']; /** worker ACCOUNT key (signs accept / submit_proof on the policy contract) */ workerAccountKey?: string }
 
 export type StepKey = 'hire' | 'who' | 'accept' | 'escrow' | 'locked' | 'proof' | 'verify' | 'approve' | 'release' | 'anchor' | 'replay';
 export const STEP_LABELS: Record<StepKey, string> = {

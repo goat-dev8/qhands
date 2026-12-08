@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { serve } from '@hono/node-server';
-import { SponsorBudget, defaultConfig, ensureDir, derivedSecretHex, registerSecret, isHosted } from '@qhands/chain';
+import { SponsorBudget, defaultConfig, ensureDir, derivedSecretHex, registerSecret, isHosted, ConsentLedger } from '@qhands/chain';
 import { TaskBook } from './db.js';
 import { Hands } from './service.js';
 import { createApp } from './app.js';
@@ -45,6 +45,8 @@ export function createRuntime(o: { dbFile?: string; devWorkers?: DevVerifier; da
     policy: process.env.QHANDS_POLICY !== '0' && POLICY_CONTRACT.index !== 0n ? createRealPolicy() : undefined,
     historyKeys: loadOrCreateHistoryKeys(resolve(dir, 'history-keys.private.json')),
     verifier: o.verifier ?? createVerifierFromEnv(), serviceKeys: loadOrCreateServiceKeys(resolve(dir, 'service-keys.private.json')),
+    // the single-use ledger of owner consent anchors: the same file as the MCP door, kept in the hosted state files
+    consent: { ledger: new ConsentLedger(resolve(dir, 'consent-ledger.json')) },
   });
   return { hands, app: createApp(hands), book };
 }

@@ -41,7 +41,10 @@ services:
       - { key: VERIFIER_B_HMAC_SECRET, sync: false }
       - { key: VERIFIER_HMAC_SECRET, sync: false }
       - { key: QHANDS_AGENT_TOKEN, value: "1716" }
-      - { key: QHANDS_CRED_KEY_0, sync: false }   # owner
+      - { key: QHANDS_CRED_ADDR_0, sync: false }  # owner (address only: consent is checked against it, never signed with it)
+      - { key: QHANDS_CRED_KEY_10, sync: false }  # registry agentWallet of the agent: control proof and post_task
+      - { key: QHANDS_CRED_ADDR_10, sync: false }
+      - { key: QHANDS_HOSTED_NO_OWNER_KEY, value: "1" }  # refuse to boot if the owner key or a seed variable is present
       - { key: QHANDS_CRED_KEY_1, sync: false }   # sponsor
       - { key: QHANDS_CRED_KEY_4, sync: false }   # agent
       - { key: QHANDS_CRED_KEY_5, sync: false }   # anchor

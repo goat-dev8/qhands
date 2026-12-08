@@ -5,7 +5,8 @@
  *
  *   qhands-factory  : identity-level secrets (secret file identity.json, credential numbers 20..180), HMAC secret shared with the API, Postgres
  *   qhands-verifier : role keys policyVerifier (3), verifierKeyA (8), verifierKeyB (9), HMAC secret shared with the API, its own KEK, Postgres
- *   qhands-api      : role keys owner (0), sponsor (1), agent (4), anchor (5), DEMO worker (6), shared HMAC secrets, state KEK, Postgres
+ *   qhands-api      : role keys sponsor (1), agent (4), anchor (5), DEMO worker (6), registry agentWallet (10); the owner (0) as an ADDRESS only, never its key
+ *                     (QHANDS_HOSTED_NO_OWNER_KEY=1 makes the service refuse to boot if the owner key or a seed variable is present); shared HMAC secrets, state KEK, Postgres
  *
  *   pnpm tsx scripts/deploy-render.ts            # create what is missing, print service ids and URLs
  *   pnpm tsx scripts/deploy-render.ts --deploy   # trigger a deploy of all three (autoDeploy is off)
@@ -73,7 +74,7 @@ try {
   const agentKeys = readFileSync(resolve(REPO_ROOT, 'data/gowe/agent-keys.private.json'), 'utf8'), attack = readFileSync(resolve(REPO_ROOT, 'data/gowe/attack-escrow.private.json'), 'utf8');
   const api = await ensure('qhands-api', 'node_modules/.bin/tsx apps/mcp/src/hosted.ts', {
     ...common, STATE_KEK: hex(), FACTORY_URL: urlOf(factory), FACTORY_HMAC_SECRET: factoryHmac, VERIFIER_URL: urlOf(verifier), VERIFIER_HMAC_SECRET: verifierHmac, QHANDS_AGENT_TOKEN: '1716',
-    QHANDS_AGENT_KEYS_JSON: agentKeys, QHANDS_ATTACK_ESCROW_JSON: attack, ...(await roleVars([0, 1, 4, 5, 6], true)),
+    QHANDS_AGENT_KEYS_JSON: agentKeys, QHANDS_ATTACK_ESCROW_JSON: attack, ...(await roleVars([1, 4, 5, 6, 10], true)), QHANDS_CRED_ADDR_0: (await addressForCredNumber(IDENTITY, 0)).address, QHANDS_HOSTED_NO_OWNER_KEY: '1',
   });
   console.log(JSON.stringify({ factory: { id: factory.id, url: urlOf(factory) }, verifier: { id: verifier.id, url: urlOf(verifier) }, api: { id: api.id, url: urlOf(api) } }));
 } catch (e) { console.error(safeErr(e)); process.exit(1); }
