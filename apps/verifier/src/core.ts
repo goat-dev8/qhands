@@ -3,6 +3,7 @@ import { presignedRefundMemo, presignedRefundMemoV3, custodyVersionOf, signDiges
 import { issueRequestMac, checkRequestMac, V1_REQUEST_TTL_MS } from './v1-mac.js';
 import { KeyStore, type TaskKeys } from './keystore.js';
 import type { V1Port } from './v1.js';
+import { verifyDisputeProof, taskTag, taskTagsIn, type DisputeProof } from './dispute.js';
 /** MAC domain of business-owner requests: never valid on the worker path, and the reverse. */
 const BUSINESS_MAC_PREFIX = 'business|';
 
@@ -42,6 +43,12 @@ export { DEMO_VAA } from '@qhands/chain';
 import { DEMO_VAA } from '@qhands/chain';
 
 const refuse = (code: string, msg: string): never => { throw new VerifierRefusal(code, msg); };
+/** Attest request with the agent-signed dispute record that an arbiter refund needs (see dispute.ts). */
+export type AttestRequestWithDispute = AttestRequest & { disputeProof?: DisputeProof };
+/** V&A worker request, optionally bound to one policy task (QHT1). Without taskId nothing changes. */
+export type CreateV1RequestInput = { workerAccount: string; taskId?: string };
+export type RecordFromPresentationInput = RecordFromPresentationRequest & { taskId?: string };
+const POLICY_TASK_ID = /^\d{1,18}$/;
 
 /**
  * The verifier signs only after re-checking everything it can on chain. It is a co-signer, not a rubber stamp:
@@ -172,14 +179,18 @@ export class VerifierCore implements VerifierPort {
    * Reads qhands_policy itself, checks that this task's escrow is one this verifier guards and that the reason fits the on-chain facts,
    * then sends attest_release / attest_refund. Only after a finalized success may cosignTransfer sign.
    */
-  async createV1Request(req: { workerAccount: string }): Promise<CreateV1RequestResult> {
+  async createV1Request(req: CreateV1RequestInput): Promise<CreateV1RequestResult & { taskBinding?: string }> {
     if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
+    if (req.taskId !== undefined && !POLICY_TASK_ID.test(req.taskId)) refuse('bad_request', 'taskId must be a policy task id (digits).');
     const issuedMs = this.now().getTime();
-    const r = await this.opts.v1!.createRequest({ contextString: `qhands-worker-onboarding|${req.workerAccount}`, connectionId: req.workerAccount, nonceHex: createHash('sha256').update(req.workerAccount + '|' + issuedMs + '|' + randomBytes(16).toString('hex')).digest('hex') });
+    // QHT1: a task-bound request carries the policy task id in its anchored context string, so the VRA on chain names the task
+    const contextString = `qhands-worker-onboarding|${req.workerAccount}` + (req.taskId !== undefined ? `|${taskTag(req.taskId)}` : '');
+    const r = await this.opts.v1!.createRequest({ contextString, connectionId: req.workerAccount, nonceHex: createHash('sha256').update(req.workerAccount + '|' + issuedMs + '|' + randomBytes(16).toString('hex')).digest('hex') });
     // The MAC binds the exact request JSON this verifier built and anchored to the worker account and the issue time (security fix: the
     // verifier never trusts a request JSON sent back by a client; a self-made easier request has no valid MAC).
     const requestMac = issueRequestMac(this.store.macKey('v1-request'), req.workerAccount, issuedMs, r.requestJson);
-    return { requestJson: r.requestJson, vraTx: r.vraTx, requestMac, expiresAtMs: issuedMs + V1_REQUEST_TTL_MS };
+    const out = { requestJson: r.requestJson, vraTx: r.vraTx, requestMac, expiresAtMs: issuedMs + V1_REQUEST_TTL_MS };
+    return req.taskId !== undefined ? { ...out, taskBinding: taskTag(req.taskId) } : out;
   }
 
   /**
@@ -229,14 +240,24 @@ export class VerifierCore implements VerifierPort {
   }
 
   /** Same checks as recordFromPresentation; no worker record is written (used for the agent owner's identity proof). */
-  auditPresentation(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult> { return this.recordFromPresentation({ ...req, auditOnly: true }); }
+  auditPresentation(req: RecordFromPresentationInput): Promise<RecordFromPresentationResult & { taskBinding?: string }> { return this.recordFromPresentation({ ...req, auditOnly: true }); }
 
-  async recordFromPresentation(req: RecordFromPresentationRequest): Promise<RecordFromPresentationResult> {
+  async recordFromPresentation(req: RecordFromPresentationInput): Promise<RecordFromPresentationResult & { taskBinding?: string }> {
     if (!this.opts.v1) refuse('v1_unavailable', 'Verify & Access V1 is not configured on this verifier.');
     const pc = this.policy();
     const mac = checkRequestMac(this.store.macKey('v1-request'), req.workerAccount, req.requestJson, req.requestMac, this.now().getTime());
     if (!mac.ok) return refuse(mac.code, mac.reason);
     const id = (mac as { id: string }).id;
+    // QHT1: the request (bound to this verifier by its MAC) must name exactly this task, and the presentation may not name another one.
+    // Checked before any chain call, so a presentation for another task never spends an audit anchor.
+    if (req.taskId !== undefined) {
+      if (!POLICY_TASK_ID.test(req.taskId)) refuse('bad_request', 'taskId must be a policy task id (digits).');
+      const inRequest = taskTagsIn(req.requestJson);
+      if (inRequest.length !== 1 || inRequest[0] !== req.taskId) refuse('task_mismatch', `The verification request is not bound to policy task ${req.taskId} (it names ${inRequest.length ? inRequest.map(taskTag).join(', ') : 'no task'}).`);
+      const inPresentation = taskTagsIn(req.presentationJson);
+      if (inPresentation.some(x => x !== req.taskId)) refuse('task_mismatch', `The presentation was made for ${inPresentation.filter(x => x !== req.taskId).map(taskTag).join(', ')}, not ${taskTag(req.taskId)}.`);
+    }
+    const bind = req.taskId !== undefined ? { taskBinding: taskTag(req.taskId) } : {};
     if (this.store.isV1Used(id) || this.inFlightV1.has(id)) refuse('request_replayed', 'This verification request was already used. Ask for a new one.');
     this.inFlightV1.add(id);
     try {
@@ -254,16 +275,16 @@ export class VerifierCore implements VerifierPort {
       const ttl = (req.ttlDays ?? 90) * 86_400_000;
       const expiresMs = Math.min(now + ttl, a.validToMs ?? Number.MAX_SAFE_INTEGER);
       if (expiresMs <= now) refuse('credential_expired', 'The credential is no longer valid.');
-      if (req.auditOnly) return { recordTx: '', vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const };
+      if (req.auditOnly) return { recordTx: '', vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const, ...bind };
       const tx = await pc.send('record_worker', policyParams.recordWorker({ worker: req.workerAccount, vaaTx: a.vaaTx, expiresMs, residence: a.residence! }).toString('hex'));
       if (!tx.ok) refuse('policy_refused', `The contract refused record_worker: ${tx.reject ?? 'failed'}.`);
-      return { recordTx: tx.hash, vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const };
+      return { recordTx: tx.hash, vraTx: a.vraTx, vaaTx: a.vaaTx, expiresMs, residence: a.residence!, mode: 'V1' as const, ...bind };
     } finally { this.inFlightV1.delete(id); }
   }
 
   /** Runs on the task's own policy instance (only the instances in config/deployment.json are accepted). */
-  async attest(req: AttestRequest): Promise<AttestResult> { return withPolicyInstance(req.policyInstance, () => this.attestOn(req)); }
-  private async attestOn(req: AttestRequest): Promise<AttestResult> {
+  async attest(req: AttestRequestWithDispute): Promise<AttestResult> { return withPolicyInstance(req.policyInstance, () => this.attestOn(req)); }
+  private async attestOn(req: AttestRequestWithDispute): Promise<AttestResult> {
     if (!this.store.has(req.taskId)) refuse('unknown_task', 'No verifier keys were provisioned for this task.');
     const k = this.store.getOrCreate(req.taskId); const pc = this.policy();
     const t = await pc.viewTask(req.policyTaskId);
@@ -296,6 +317,13 @@ export class VerifierCore implements VerifierPort {
     } else {
       if (!['Posted', 'Accepted'].includes(task.status) && !(req.reason === 'arbiter_refund' && task.status === 'ProofSubmitted')) refuse('bad_policy_state', `Policy task is ${task.status}; a refund is not possible now.`);
       if (req.reason !== 'no_proof_by_deadline' && req.reason !== 'arbiter_refund') refuse('bad_reason', `Reason "${req.reason}" is not valid for a refund.`);
+      if (req.reason === 'arbiter_refund') {
+        // a dispute refund needs the agent's own signed rejection of THIS task, THIS proof hash (read from the contract) and THIS reason hash.
+        // The verifier alone (or with the arbiter) cannot take a submitted wage back from the worker.
+        const isV3 = esc!.credentialThreshold === 4 && esc!.keyIndexes.join(',') === '0,1,2,3';
+        const agentKey = isV3 ? req.agentPublicKey : esc!.keys[0];
+        if (!verifyDisputeProof(req.disputeProof, { policyTaskId: req.policyTaskId, proofHash: task.proofHash, agentKey })) refuse('no_dispute_record', isV3 ? 'An arbiter refund needs the agent\'s signed rejection (QHD1) of this task, proof hash and reason, checked against the agent approval key announced at hire; none verifies.' : 'An arbiter refund needs the agent\'s signed rejection (QHD1) of this task, proof hash and reason, checked against the agent key the escrow holds on chain; none verifies.');
+      }
     }
     const method = req.kind === 'release' ? 'attest_release' : 'attest_refund';
     const param = req.kind === 'release' ? policyParams.taskId(req.policyTaskId) : policyParams.attestRefund({ taskId: req.policyTaskId, disputeForAgent: req.reason === 'arbiter_refund' });
@@ -324,6 +352,12 @@ export class VerifierCore implements VerifierPort {
     const vAcc = await pc.verifierAddress();
     const v = await verifyAttestTx(a!.attestTx, { kind: req.kind, policyTaskId: a!.policyTaskId, verifier: vAcc, ...(req.policyInstance ? { contract: currentPolicyInstance() } : {}), read: h => pc.readTx(h) });
     if (!v.ok) refuse('bad_attest', 'Attest transaction check failed: ' + v.reason);
+    // an arbiter refund is co-signed only on an attest_refund sent as a dispute (flag set), which verifier A sends only with a valid QHD1 record
+    if (req.kind === 'refund' && facts.reason === 'arbiter_refund') {
+      const at = await pc.readTx(a!.attestTx);
+      const flag = at.paramHex && at.paramHex.length >= 18 ? Buffer.from(at.paramHex, 'hex')[8] : undefined;
+      if (flag !== 1) refuse('no_dispute_record', 'The attest transaction is not a dispute refund (attest_refund without the dispute flag); an arbiter refund needs the agent-signed rejection.');
+    }
     const t = await pc.viewTask(a!.policyTaskId);
     if (!t.ok) refuse('policy_unreadable', `Could not read the policy task: ${t.reject ?? t.error ?? 'unknown'}.`);
     const task = (t as { ok: true; value: PolicyTask }).value;

@@ -16,6 +16,8 @@ export interface TaskRow {
   controlAccount: string | null; policyTaskId: string | null; policyPostTx: string | null; policyAcceptTx: string | null; policySubmitTx: string | null; attestTx: string | null; workerRecordTx: string | null; country: string | null; policyInstance?: string | null;
   /** custody v2 (tasks posted from 5 Dec 2026): '2' = 5-key threshold-4 escrow with a worker-pre-signed refund; null = v1 (4 keys, threshold 3) */
   custodyVersion?: string | null; workerPublicKeyB?: string | null;
+  /** the agent's signed rejection (QHD1|policyTaskId|proofHash or none|sha256(reason)), stored at reject and sent to the verifier for an arbiter refund */
+  disputeSig?: string | null;
   createdAt: string; updatedAt: string;
 }
 
@@ -65,6 +67,8 @@ export class TaskBook {
     // additive migration: columns for the policy integration
     const have = new Set((this.db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).map(c => c.name));
     for (const c of ['control_account', 'policy_task_id', 'policy_post_tx', 'policy_accept_tx', 'policy_submit_tx', 'attest_tx', 'worker_record_tx', 'country', 'pq_key_hash', 'hire_sig_json', 'policy_instance', 'custody_version', 'worker_public_key_b']) if (!have.has(c)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${c} TEXT`);
+    // additive migration: the agent-signed dispute record
+    if (!have.has('dispute_sig')) this.db.exec('ALTER TABLE tasks ADD COLUMN dispute_sig TEXT');
   }
   close() { this.db.close(); }
 

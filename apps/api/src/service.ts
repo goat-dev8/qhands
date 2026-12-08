@@ -84,6 +84,8 @@ export const ProofSubmitSchema = z.object({
 
 const NL = String.fromCharCode(10);
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+/** QHD1 dispute record digest: what the agent signs when it rejects a proof (the verifier recomputes the same bytes). */
+const disputeDigestHex = (policyTaskId: string, proofHash: string | null | undefined, reasonSha256: string) => sha(`QHD1|${policyTaskId}|${proofHash ? proofHash.toLowerCase() : 'none'}|${reasonSha256.toLowerCase()}`);
 const sha256Bytes = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const eq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 export type Role = 'agent' | 'worker';
@@ -751,27 +753,57 @@ export class Hands {
     return { task: this.view(this.task(id)), awaiting: { kind: 'release', actionId: act.id, from: 'worker' } };
   }
 
-  /** Rejection opens a dispute. A wrongful rejection is resolved by the arbiter (a labelled team role). */
-  reject(id: string, secret: string | undefined, reason: string) {
+  /**
+   * Rejection opens a dispute. A wrongful rejection is resolved by the arbiter (a labelled team role).
+   * The agent may sign the rejection: disputeSig = signature of the agent approval key over
+   * sha256("QHD1|<policyTaskId>|<proofHash or none>|<sha256(reason)>"). Verifier A attests an arbiter refund only with that signature.
+   */
+  reject(id: string, secret: string | undefined, reason: string, disputeSig?: string) {
     const t = this.task(id); this.requireAuth(t, 'agent', secret);
     const r = z.string().min(3).max(500).parse(reason);
-    const rej = this.setStatus(t, 'rejected', { rejectReason: r });
+    let sig: string | null = null;
+    if (disputeSig !== undefined && disputeSig !== null && disputeSig !== '') {
+      if (!t.policyTaskId) throw new HandsError('bad_dispute_signature', 422, 'This task has no policy task id, so there is no dispute record to sign.');
+      if (!/^[0-9a-f]{128}$/i.test(disputeSig) || !verifyKeySig(disputeDigestHex(t.policyTaskId, t.proofPlaintextSha256, sha(r)), disputeSig, t.agentPublicKey)) throw new HandsError('bad_dispute_signature', 422, 'disputeSig must be the agent approval key\'s signature over sha256("QHD1|<policyTaskId>|<proofHash or none>|<sha256(reason)>").');
+      sig = disputeSig.toLowerCase();
+    }
+    const rej = this.setStatus(t, 'rejected', { rejectReason: r, ...(sig ? { disputeSig: sig } : {}) });
     const d = this.setStatus(rej, 'disputed');
-    this.seal(d, 'dispute', d.agentAccount, { reason: sha(r) }, {});
-    return { task: this.view(d), note: 'Dispute opened. The arbiter resolves it; until then the wage stays locked in the escrow.' };
+    this.seal(d, 'dispute', d.agentAccount, { reason: sha(r), ...(sig ? { agentSigned: true } : {}) }, {});
+    return { task: this.view(d), disputeSigned: !!sig, note: sig ? 'Dispute opened with the agent-signed rejection. The arbiter resolves it; until then the wage stays locked in the escrow.' : 'Dispute opened. The arbiter resolves it; until then the wage stays locked in the escrow. Without the agent-signed rejection (disputeSig) the verifier will not attest a refund, only a release.' };
   }
 
-  /** Arbiter resolution of a dispute: 'release' pays the worker, 'refund' returns the wage to the agent. */
+  /** Arbiter resolution of a dispute: 'release' pays the worker, 'refund' returns the wage to the agent (only with the agent-signed rejection). */
   async resolve(id: string, arbiterSecret: string | undefined, outcome: 'release' | 'refund') {
     this.requireArbiter(arbiterSecret);
     const t = this.task(id);
     if (t.status !== 'disputed') throw new HandsError('wrong_state', 409, `Task is ${t.status}, only disputed tasks can be resolved.`);
+    const prevVerdict = t.verdict;
     this.book.updateTask(id, { verdict: outcome === 'release' ? 'arbiter_released' : 'arbiter_refunded' }, this.iso());
     const t2 = this.task(id);
-    const memo = this.policy ? attestMemo(await this.attestOrThrow(t2, outcome, outcome === 'release' ? 'arbiter_release' : 'arbiter_refund')) : undefined;
+    let memo: string | undefined;
+    try {
+      memo = this.policy ? attestMemo(outcome === 'release' ? await this.attestOrThrow(t2, 'release', 'arbiter_release') : await this.attestDisputeRefund(t2)) : undefined;
+    } catch (e) { this.book.updateTask(id, { verdict: prevVerdict }, this.iso()); throw e; }
     const act = outcome === 'release' ? await this.openTransferAction(t2, 'release', t2.workerAccount!, ['worker'], memo) : await this.openTransferAction(t2, 'refund', t2.agentAccount, isV3(t2) ? [] : ['agent'], memo);
     if (outcome === 'refund' && isV3(t2)) { await this.execute(this.task(id), act); return { task: this.view(this.task(id)), executed: true }; }
     return { task: this.view(this.task(id)), awaiting: { kind: act.kind, actionId: act.id, from: outcome === 'release' ? 'worker' : 'agent' } };
+  }
+
+  /** attest_refund for a dispute: sends the stored agent-signed rejection (QHD1) so the verifier can check it against the agent key. */
+  private async attestDisputeRefund(t: TaskRow): Promise<string> {
+    const disputeProof = t.disputeSig && t.rejectReason ? { signature: t.disputeSig, reasonSha256: sha(t.rejectReason) } : undefined;
+    const req = { taskId: t.id, policyTaskId: t.policyTaskId!, policyInstance: this.inst(t) ?? undefined, kind: 'refund' as const, reason: 'arbiter_refund' as const, ...(isV3(t) ? { agentPublicKey: t.agentPublicKey } : {}), ...(disputeProof ? { disputeProof } : {}) };
+    try {
+      const r = await this.verifier.attest(req);
+      this.book.updateTask(t.id, { attestTx: r.attestTx }, this.iso());
+      this.log(t.id, 'attested', { kind: 'refund', reason: 'arbiter_refund', tx: r.attestTx, disputeSigned: !!disputeProof });
+      this.seal(this.task(t.id), 'attest', 'verifier', { kind: 'refund', reason: 'arbiter_refund', policyTaskId: t.policyTaskId }, { attestTx: r.attestTx });
+      return r.attestTx;
+    } catch (e: any) {
+      if (e?.name === 'VerifierRefusal') throw new HandsError('attest_refused', 409, `The verifier refused to attest refund: ${e.message}`, { code: e.code, chainTxSent: false });
+      throw e;
+    }
   }
 
   /**

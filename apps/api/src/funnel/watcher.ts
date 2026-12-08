@@ -67,3 +67,35 @@ export function evidenceHashes(dir: string): string[] {
 }
 
 export const reportHash = (report: unknown): string => createHash('sha256').update(JSON.stringify(report)).digest('hex');
+
+/**
+ * Silence watcher (read-only). A task whose proof was submitted and that has no decision after its deadline + 24 h is "decision overdue":
+ * the contract offers the worker no on-chain exit from ProofSubmitted, so the silence is made public with the account responsible for
+ * the next attest (the policy verifier account) and how long it has lasted.
+ */
+export interface OverdueCandidate { id: string; status: string; deadline: string; proofSubmittedAt: string | null; policyTaskId: string | null; verdict?: string | null }
+export interface OverdueRow {
+  kind: 'decision overdue'; taskId: string; policyTaskId: string | null; status: string;
+  /** the account that sends attest_release / attest_refund on qhands_policy */
+  responsibleVerifier: string;
+  proofSubmittedAt: string; overdueSince: string;
+  /** time since the proof was submitted with no decision */
+  silence: { ms: number; hours: number; minutes: number; text: string };
+  /** time past deadline + grace */
+  overdueBy: { ms: number; hours: number; minutes: number; text: string };
+}
+/** Statuses in which a proof was submitted and nobody decided yet (a rejection opens a dispute that still waits for a decision). */
+export const UNDECIDED_AFTER_PROOF = ['proof_submitted', 'disputed'] as const;
+const span = (ms: number) => { const m = Math.max(0, Math.floor(ms / 60_000)); const hours = Math.floor(m / 60), minutes = m % 60; return { ms: Math.max(0, ms), hours, minutes, text: `${hours} h ${minutes} min` }; };
+
+export function decisionOverdue(tasks: OverdueCandidate[], o: { nowMs: number; verifierAccount: string; graceHours?: number }): OverdueRow[] {
+  const grace = (o.graceHours ?? 24) * 3600_000;
+  const rows: OverdueRow[] = [];
+  for (const t of tasks) {
+    if (!(UNDECIDED_AFTER_PROOF as readonly string[]).includes(t.status) || !t.proofSubmittedAt) continue;
+    const due = Date.parse(t.deadline) + grace, sub = Date.parse(t.proofSubmittedAt);
+    if (!Number.isFinite(due) || !Number.isFinite(sub) || !(o.nowMs > due)) continue;
+    rows.push({ kind: 'decision overdue', taskId: t.id, policyTaskId: t.policyTaskId, status: t.status, responsibleVerifier: o.verifierAccount, proofSubmittedAt: new Date(sub).toISOString(), overdueSince: new Date(due).toISOString(), silence: span(o.nowMs - sub), overdueBy: span(o.nowMs - due) });
+  }
+  return rows.sort((a, b) => b.silence.ms - a.silence.ms);
+}
