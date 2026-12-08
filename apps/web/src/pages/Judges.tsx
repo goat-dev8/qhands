@@ -1,12 +1,12 @@
 import { OwnerProofCard } from '../components/OwnerProofCard';
-import { AttackScoreLink } from '../components/AttackScore';
+import { StatusBlock } from '../components/ux/StatusBlock';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, plain } from '../lib/api';
 import { EvidenceSchema } from '../lib/types';
 import { plainCopy } from '../lib/copy';
 import { Card, Check, ErrorBox, PageHead, Sk, Source, Tag, TxLink, SectionTitle } from '../components/ui';
-import { Tabs, ThreeFacts } from '../design/blocks';
+import { Fold, Tabs, ThreeFacts } from '../design/blocks';
 import { WalletRun } from '../components/WalletRun';
 import { ENFORCEMENT, ENFORCEMENT_NOTE } from '../lib/copy';
 import { RecordedA2a } from '../components/RecordedA2a';
@@ -54,7 +54,7 @@ export default function Judges() {
   const q = useQuery({ queryKey: ['evidence'], retry: 0, queryFn: () => api('/evidence/latest', EvidenceSchema) });
   const e = q.data; const table = e?.readmeProven ? parseProvenTable(e.readmeProven) : null;
   const steps: [string, string, React.ReactNode][] = [
-    ['Run the full loop without a wallet', '/try', <>Ten steps with a transaction link each, on labelled TEAM DEMO accounts. </>],
+    ['Run the full loop without a wallet', '/try', <>Five steps to watch. The run logs 11 actions (transactions and chain reads), each transaction linked to the explorer, on labelled TEAM DEMO accounts. </>],
     ['Try to break the escrow', '/attack', <>Run all now: 45 network checks (every 1-, 2- and 3-key subset of the custody v3 escrow, the missing hirer key, the team-alone and redirected-refund attempts, plus every key and pair of the v1 and v2 escrows) are refused by the node; 6 local checks run API code. No funds move.</>],
     ['Open the evidence run', '', e ? <>Newest run of {(e.startedAt ?? '').slice(0, 10)}: {e.probes.filter(p => p.status === 'pass').length}/{e.probes.length} probes pass, {e.txCount} transactions, every hash links to the explorer.</> : <>Reading the evidence…</>],
     ['Check a real proof in your browser', '/try', <>Run /try, then open its proof page (or any finished task): both signatures, the hash and the on-chain anchor are rechecked in the tab.</>],
@@ -63,7 +63,7 @@ export default function Judges() {
     ["Read who's behind an agent", '/w', <>Open a task, tap "Who's behind this agent": badge, owner, card hash, age, all read live.</>],
   ];
   const sum: [string, string, string][] = [
-    ["Run the loop", "/try", "Ten steps on testnet, a transaction link each."],
+    ["Run the loop", "/try", "Five steps on testnet; 11 logged actions, every transaction linked."],
     ["Break the wage", "/attack", "Every one or two keys is refused by the node. No funds move."],
     ["Check a proof", "/proof", "Both signatures and the anchor are rechecked in your tab."],
     ["Ask before paying", "/verdict", "A free PAY, HOLD or BLOCK from real checks."],
@@ -120,13 +120,13 @@ export default function Judges() {
       <ol className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
         {sum.map(([t, to, d], i) => <li key={t}><Link to={to} className="lift flex min-h-16 items-center gap-4 px-5 py-3 hover:bg-raise"><span aria-hidden className="num grid size-9 shrink-0 place-items-center rounded-full border-2 border-signal font-bold text-signal">{i + 1}</span><span className="min-w-0 flex-1"><span className="block font-display text-[19px] font-bold">{t}</span><span className="block text-[15px] text-muted">{d}</span></span><span aria-hidden className="text-signal">→</span></Link></li>)}
       </ol>
-      <div><AttackScoreLink cta="rerun all live on /attack" /></div>
-      <Tabs label="Judge details" tabs={[
-        { id: "runs", label: "Real runs", body: <div className="space-y-5"><JudgesFunnel /><RealRuns /><WalletRun /><OwnerProofCard token="1716" /><RecordedA2a heading="Agent-to-agent payments and the consent anchor" />{evidence}</div> },
+      <StatusBlock cta="rerun all live on /attack" />
+      <div className="[&_[role=tablist]]:flex-wrap" data-testid="judge-tabs"><Tabs label="Judge details" tabs={[
+        { id: "runs", label: "Real runs", body: <div className="space-y-5"><RealRuns /><WalletRun /><OwnerProofCard token="1716" /><RecordedA2a heading="Agent-to-agent payments and the consent anchor" />{evidence}<Fold title="All evidence"><div data-testid="all-evidence"><JudgesFunnel /></div></Fold></div> },
         { id: "attacks", label: "Attacks", body: <div className="space-y-5"><ThreeFacts />{checklist}<Link to="/attack" className="inline-flex min-h-12 items-center font-semibold underline">Open the break-it panel →</Link></div> },
         { id: "custody", label: "Custody", body: <div className="space-y-5">{who}{hosting}{runIt}</div> },
         { id: "test", label: "What is test", body: <div className="grid gap-5 md:grid-cols-2"><Card><h2 className="headline text-[24px]">What is real</h2><ul className="mt-3 space-y-2">{REAL.map(x => <Check key={x} ok>{x}</Check>)}</ul></Card><Card><h2 className="headline text-[24px]">What is test</h2><ul className="mt-3 space-y-2">{TEST.map(x => <Check key={x} ok={null}>{x}</Check>)}</ul></Card></div> },
-      ]} />
+      ]} /></div>
     </div>
   );
 }

@@ -17,8 +17,8 @@ import { Btn, Card, ErrorBox, PageHead, Tag, TxLink } from '../components/ui';
  */
 export default function Phone() {
   const { sid = '' } = useParams(); const secret = window.location.hash.replace(/^#/, '');
-  const H = { 'x-session-secret': secret };
-  const q = useQuery({ queryKey: ['phone', sid], retry: 0, refetchInterval: 3000, enabled: secret.length > 8, queryFn: () => api(`/phone/sessions/${sid}`, undefined, { headers: H }) as Promise<any> });
+  const H = { 'x-session-secret': secret }; const hasSecret = secret.length > 8;
+  const q = useQuery({ queryKey: ['phone', sid], retry: 0, refetchInterval: 3000, enabled: hasSecret, queryFn: () => api(`/phone/sessions/${sid}`, undefined, { headers: H }) as Promise<any> });
   const s = q.data; const t = s?.task;
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [shot, setShot] = useState<Captured | null>(null); const [agree, setAgree] = useState(false);
   const share = () => {
@@ -42,9 +42,9 @@ export default function Phone() {
   const step = !s ? 0 : !s.locationShared ? 1 : !t ? 2 : s.photoSent ? 5 : s.grantReady ? 4 : 3;
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <PageHead title={<>Photo task, from your phone</>} lead="A real task on Concordium testnet. You only do the camera step; a verified worker account in a wallet does the rest." />
-      <Stepper labels={['Share location', 'Agent posts task', 'Worker accepts', 'Take the photo', 'Photo sent']} current={Math.min(step, 5)} label="Phone steps" />
-      {secret.length <= 8 && <ErrorBox>This link is incomplete: it must end with # and the session secret.</ErrorBox>}
+      <PageHead title={<>Photo task, from your phone</>} lead={hasSecret ? "A real task on Concordium testnet. You only do the camera step; a verified worker account in a wallet does the rest." : undefined} />
+      {!hasSecret && <NoSecret />}
+      {hasSecret && <Stepper labels={['Share location', 'Agent posts task', 'Worker accepts', 'Take the photo', 'Photo sent']} current={Math.min(step, 5)} label="Phone steps" />}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {s && (
         <ol className="grid grid-cols-5 gap-1 text-[13px] leading-tight" aria-label="Steps">
@@ -118,5 +118,15 @@ function RefusedChecks({ pc }: { pc: { binding?: { label: string; ok: boolean; d
       <ul className="mt-1 list-disc pl-5">{failed.map(b => <li key={b.label}>{b.label}{b.detail ? <span className="text-muted"> ({b.detail})</span> : null}</li>)}</ul>
       {pc.earlierPaidCheck?.tx && <p className="mt-1 text-muted">An earlier check of this photo had passed and paid agent 1722 (<TxLink hash={pc.earlierPaidCheck.tx} label="x402 payment" />); the checks were tightened after that and the photo was checked again.</p>}
     </div>
+  );
+}
+
+/** Opened without the session secret (for example from a shared or shortened link): one plain sentence, no error banner. */
+export function NoSecret() {
+  return (
+    <Card>
+      <p className="text-[15px]" data-testid="phone-no-secret">This page opens from the private link a worker sends to a phone; without the part after # there is no photo task to show here.</p>
+      <p className="mt-3"><Link to="/judges" className="font-semibold underline">Open the judge path</Link></p>
+    </Card>
   );
 }

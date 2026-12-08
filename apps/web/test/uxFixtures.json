@@ -1,0 +1,449 @@
+{
+ "released": {
+  "id": "T-5fefb6d5fb",
+  "status": "released",
+  "agentToken": "1716",
+  "agentAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+  "question": "Is the shop open right now? Photograph the door sign. (TEAM DEMO task)",
+  "place": {
+   "lat": 55.6761,
+   "lon": 12.5683,
+   "label": "Test place (fixed coordinates, no real venue)"
+  },
+  "radiusM": 300,
+  "wageMicro": "1000000",
+  "wage": "1.000000 EUDemo (test wage token)",
+  "deadline": "2026-12-06T01:59:14.441Z",
+  "worker": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+  "nonceWord": "ember-otter-5948",
+  "escrowAccount": "4hdWB8p7c7sJiofrcEpCKJvUnqyPNBZ8bfc9amQu14PwHg2uZP",
+  "custody": {
+   "version": 3,
+   "keys": [
+    "worker",
+    "workerB",
+    "verifierA",
+    "verifierB"
+   ],
+   "credentialThreshold": 4,
+   "teamKeys": 2,
+   "release": "worker + workerB + verifierA + verifierB",
+   "refund": "the worker's two pre-signatures (both worker keys, made at accept) + verifierA + verifierB, after attest_refund; no hirer key, no live worker",
+   "limit": "The hirer holds no key of the escrow. The team (verifier A + B, 2 keys) cannot move the wage anywhere except back to the hirer with the fixed pre-signed refund. Worker + both verifier services colluding could still move it without the contract decision."
+  },
+  "txs": {
+   "deploy": {
+    "hash": "dc9d5478f30fb909c9fa32be5a35e5c32bc0858929f612b60e68e0f3902052c1",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/dc9d5478f30fb909c9fa32be5a35e5c32bc0858929f612b60e68e0f3902052c1"
+   },
+   "fund": {
+    "hash": "bfbaf11bed94d522fec7a7307c628c9f85133481c184d0f8fedd2b73b648721f",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/bfbaf11bed94d522fec7a7307c628c9f85133481c184d0f8fedd2b73b648721f"
+   },
+   "release": {
+    "hash": "6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b"
+   },
+   "refund": null,
+   "anchor": {
+    "hash": "a0b2fd195bc2c09d559f6a6825abc0255ef8c7323bd8191d4a549f96af4cb283",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/a0b2fd195bc2c09d559f6a6825abc0255ef8c7323bd8191d4a549f96af4cb283"
+   }
+  },
+  "proof": {
+   "plaintextSha256": "3f9abc992ff5ac4a008144c363df50e2f65dd970292be59b6e0f679b7f7f6ffd",
+   "ciphertextSha256": "cfdbe95a92363200fdfa909a7d87926a6832328a8525b2d22246ea2717050330",
+   "submittedAt": "2026-12-06T00:30:01.540Z"
+  },
+  "pqSigned": true,
+  "mlDsaKeyHash": "edb214cc13a10371a33801f7342b3a648a29bf24bfd15bfc7ec476100b6bab94",
+  "policy": {
+   "contract": "<13232,0>",
+   "taskId": "32",
+   "country": "00",
+   "controlAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "txs": {
+    "post": {
+     "hash": "3c0a86ec4cda72e538e89b441cb6656becc447d2c820e93c0afb105d6e1b14ce",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/3c0a86ec4cda72e538e89b441cb6656becc447d2c820e93c0afb105d6e1b14ce"
+    },
+    "accept": {
+     "hash": "d2e357ac1a7c073a9f1371fbae67b6823a1c3bb2bb07cc45f2c9b4e5ab29211a",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/d2e357ac1a7c073a9f1371fbae67b6823a1c3bb2bb07cc45f2c9b4e5ab29211a"
+    },
+    "submitProof": {
+     "hash": "0fbf358be109c1f9c730e85d2f90d0826b310ccf11336cd291cc136bc086fa07",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/0fbf358be109c1f9c730e85d2f90d0826b310ccf11336cd291cc136bc086fa07"
+    },
+    "attest": {
+     "hash": "d9e5b601e3423ac527ff28c12f5041d7772effe9e1bb32e8b2b4d723a03de637",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/d9e5b601e3423ac527ff28c12f5041d7772effe9e1bb32e8b2b4d723a03de637"
+    },
+    "workerRecord": null
+   }
+  },
+  "rejectReason": null,
+  "verdict": "approved",
+  "receiptHash": "d99cd1e0a4c55385de8b1af94eb5587da1b71b1804b04c4dee8e2b406ebb4e95",
+  "anchorError": null,
+  "createdAt": "2026-12-06T00:29:15.324Z",
+  "updatedAt": "2026-12-06T00:30:47.651Z"
+ },
+ "refunded": {
+  "id": "T-a3509b4611",
+  "status": "refunded",
+  "agentToken": "1716",
+  "agentAccount": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+  "ownerAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+  "question": "No-show test (custody v3): nobody will submit a proof for this task. (TEAM DEMO)",
+  "place": {
+   "lat": 55.6761,
+   "lon": 12.5683,
+   "label": "Test place (fixed coordinates, no real venue)"
+  },
+  "radiusM": 300,
+  "wageMicro": "1000000",
+  "wage": "1.000000 EUDemo (test wage token)",
+  "deadline": "2026-12-06T00:34:42.393Z",
+  "worker": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+  "nonceWord": "amber-otter-3642",
+  "escrowAccount": "4qdbuKVCS6pN2d1HRnAd7p7yFp1TJWK6AuxaD853ahmXrF4FFa",
+  "custody": {
+   "version": 3,
+   "keys": [
+    "worker",
+    "workerB",
+    "verifierA",
+    "verifierB"
+   ],
+   "credentialThreshold": 4,
+   "teamKeys": 2,
+   "release": "worker + workerB + verifierA + verifierB",
+   "refund": "the worker's two pre-signatures (both worker keys, made at accept) + verifierA + verifierB, after attest_refund; no hirer key, no live worker",
+   "limit": "The hirer holds no key of the escrow. The team (verifier A + B, 2 keys) cannot move the wage anywhere except back to the hirer with the fixed pre-signed refund. Worker + both verifier services colluding could still move it without the contract decision."
+  },
+  "txs": {
+   "deploy": {
+    "hash": "3a641ffbe47468131b89bc7ba8497aa487787eb48695d568ffa3035bc1c19f12",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/3a641ffbe47468131b89bc7ba8497aa487787eb48695d568ffa3035bc1c19f12"
+   },
+   "fund": {
+    "hash": "44d85141cceb79fa333d5fed958cbde6a9ce2cc1394094ec67f1de745e325c5b",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/44d85141cceb79fa333d5fed958cbde6a9ce2cc1394094ec67f1de745e325c5b"
+   },
+   "release": null,
+   "refund": {
+    "hash": "53f010cf023372030be5925b1017a9a3b488c9e5ffe6f3ae19a3cedd5e08ba50",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/53f010cf023372030be5925b1017a9a3b488c9e5ffe6f3ae19a3cedd5e08ba50"
+   },
+   "anchor": null
+  },
+  "proof": null,
+  "pqSigned": false,
+  "mlDsaKeyHash": null,
+  "policy": {
+   "contract": "<13232,0>",
+   "taskId": "31",
+   "country": "00",
+   "controlAccount": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
+   "txs": {
+    "post": {
+     "hash": "305ff8dfc2d2923e7adb773cd1477c67d463527329937d877a91d29d25243f92",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/305ff8dfc2d2923e7adb773cd1477c67d463527329937d877a91d29d25243f92"
+    },
+    "accept": {
+     "hash": "1bd1dc00e98451e67e49a077b60ae7da114aa204c95c4827725dfa439a5ff458",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/1bd1dc00e98451e67e49a077b60ae7da114aa204c95c4827725dfa439a5ff458"
+    },
+    "submitProof": null,
+    "attest": {
+     "hash": "14a6e2d37c96dd603ceac32b4d0a44baa0764121d1d8bdacbdbb3c01560eebe5",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/14a6e2d37c96dd603ceac32b4d0a44baa0764121d1d8bdacbdbb3c01560eebe5"
+    },
+    "workerRecord": null
+   }
+  },
+  "rejectReason": null,
+  "verdict": null,
+  "receiptHash": null,
+  "anchorError": null,
+  "createdAt": "2026-12-06T00:27:44.637Z",
+  "updatedAt": "2026-12-08T22:08:26.143Z"
+ },
+ "audit": {
+  "generatedAt": "2026-12-08T23:21:41.079Z",
+  "network": "concordium-testnet",
+  "token": "EUDemo (test token)",
+  "rows": [
+   {
+    "task": "T-c3a52d51ce",
+    "custodyVersion": 3,
+    "status": "released",
+    "displayStatus": "released",
+    "escrow": "35jKPE7vFedYLewhbt7NG3AmUGTbZ1rupAnmQCbiGtKxMB46oP",
+    "wageMicro": "1000000",
+    "wage": "1.000000",
+    "fundTx": "d485a14c1e7e80d7dc41344d15127575a23ae9bfb73787480f5de124220152a9",
+    "releaseTx": "6844795a6be0eb90a53819fd135db42faf3968a09f75c0ffcaaac35ce3f60dd2",
+    "refundTx": null,
+    "attestTx": "b094852e4c27ea107e70dc3f3f6d3ec1d5f446a5c281aa6611c8b0c3fc07e16a",
+    "policyTaskId": "33",
+    "policyInstance": "<13232,0>",
+    "fundedMicro": "1000000",
+    "outMicro": "1000000",
+    "balanceMicro": "100000000",
+    "reconciles": true,
+    "receipt": {
+     "present": true,
+     "signaturesOk": true,
+     "anchored": true
+    },
+    "watcher": "matched",
+    "label": null,
+    "deadline": "2026-12-09T00:41:27.490Z",
+    "agentToken": "1716"
+   },
+   {
+    "task": "T-5fefb6d5fb",
+    "custodyVersion": 3,
+    "status": "released",
+    "displayStatus": "released",
+    "escrow": "4hdWB8p7c7sJiofrcEpCKJvUnqyPNBZ8bfc9amQu14PwHg2uZP",
+    "wageMicro": "1000000",
+    "wage": "1.000000",
+    "fundTx": "bfbaf11bed94d522fec7a7307c628c9f85133481c184d0f8fedd2b73b648721f",
+    "releaseTx": "6e2c934dbdd56598286804ea5e68183ac7066d6c5394a33b5bf1f81bbd06314b",
+    "refundTx": null,
+    "attestTx": "d9e5b601e3423ac527ff28c12f5041d7772effe9e1bb32e8b2b4d723a03de637",
+    "policyTaskId": "32",
+    "policyInstance": "<13232,0>",
+    "fundedMicro": "1000000",
+    "outMicro": "1000000",
+    "balanceMicro": "100000000",
+    "reconciles": true,
+    "receipt": {
+     "present": true,
+     "signaturesOk": true,
+     "anchored": true
+    },
+    "watcher": "matched",
+    "label": null,
+    "deadline": "2026-12-06T01:59:14.441Z",
+    "agentToken": "1716"
+   },
+   {
+    "task": "T-a3509b4611",
+    "custodyVersion": 3,
+    "status": "refunded",
+    "displayStatus": "refunded",
+    "escrow": "4qdbuKVCS6pN2d1HRnAd7p7yFp1TJWK6AuxaD853ahmXrF4FFa",
+    "wageMicro": "1000000",
+    "wage": "1.000000",
+    "fundTx": "44d85141cceb79fa333d5fed958cbde6a9ce2cc1394094ec67f1de745e325c5b",
+    "releaseTx": null,
+    "refundTx": "53f010cf023372030be5925b1017a9a3b488c9e5ffe6f3ae19a3cedd5e08ba50",
+    "attestTx": "14a6e2d37c96dd603ceac32b4d0a44baa0764121d1d8bdacbdbb3c01560eebe5",
+    "policyTaskId": "31",
+    "policyInstance": "<13232,0>",
+    "fundedMicro": "1000000",
+    "outMicro": "1000000",
+    "balanceMicro": "100000000",
+    "reconciles": true,
+    "receipt": {
+     "present": false,
+     "signaturesOk": null,
+     "anchored": false
+    },
+    "watcher": "matched",
+    "label": null,
+    "deadline": "2026-12-06T00:34:42.393Z",
+    "agentToken": "1716"
+   }
+  ],
+  "totals": {
+   "tasks": 37,
+   "fundedMicro": "32000000",
+   "releasedMicro": "27000000",
+   "refundedMicro": "1000000",
+   "stillInEscrowMicro": "3000000",
+   "flaggedOutMicro": "1000000",
+   "unexplainedMicro": "0",
+   "reconciles": true,
+   "flaggedScope": "task book only: flagged outflows of the task escrows listed in the ledger above. The watcher list below counts every outflow, including test escrows named only in the evidence files, so its flagged count and total are larger.",
+   "formula": "funded wage (fund transfers read from the chain) = released + refunded + flagged outflows (task book only) + wage still in escrow (escrow balance read from the chain now, minus the 100 EUDemo faucet allowance every funded escrow also holds)",
+   "faucetAllowanceMicro": "100000000"
+  },
+  "watcher": {
+   "scope": "all outflows: task-book escrows plus every escrow named in the evidence files (test escrows included). \"Flagged\" here is wider than the \"flagged\" total in the ledger, which covers the task book only.",
+   "escrowsWatched": 48,
+   "outflowsRead": 38,
+   "matched": 27,
+   "flagged": 11,
+   "flaggedOutflows": [
+    {
+     "tx": "14ba08e9e247be34b4a117d77e2aee0c0a4ed165b0099a76c924bc9b1d2e1808",
+     "from": "4h1maQsr3ciXgYkC5vcXGSNucQx3MJ26Gtucue25ASoQeyuD4f",
+     "to": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+     "amountMicro": "100000",
+     "memo": "QHR3:CUSTODY-V3-2026-12-06T00-13-10-1",
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "4h1maQsr3ciXgYkC5vcXGSNucQx3MJ26Gtucue25ASoQeyuD4f",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Custody v3 probe on 6 Dec 2026 (no-hirer-key escrow; pre-signed refund / 4-key release). This is the pre-signed refund to the hirer from the probe escrow; the probe escrow is not a task-book task.",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/14ba08e9e247be34b4a117d77e2aee0c0a4ed165b0099a76c924bc9b1d2e1808",
+     "source": "evidence files"
+    },
+    {
+     "tx": "ab7431b80b42010a2e1abc0ab7b44a8eedcee6f222fb2b183e6ddeb75da2f62b",
+     "from": "494ZmTFPceyqArjvKBkQg6nQL8EiWVv1DwSvQxJm5wTPGe2Nef",
+     "to": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+     "amountMicro": "100000",
+     "memo": null,
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "494ZmTFPceyqArjvKBkQg6nQL8EiWVv1DwSvQxJm5wTPGe2Nef",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Custody v3 probe on 6 Dec 2026 (no-hirer-key escrow; pre-signed refund / 4-key release). This is the 4-key release (keys 0, 1, 2, 3) from the probe escrow; the probe escrow is not a task-book task.",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/ab7431b80b42010a2e1abc0ab7b44a8eedcee6f222fb2b183e6ddeb75da2f62b",
+     "source": "evidence files"
+    },
+    {
+     "tx": "7af72bfe6535f6b08f16808e1919fba4430ebb00e2fab40043529c0f18012401",
+     "from": "4VxJEyXnjbPQenKE9jtwzNP5rYwfVG4rjsb9VAkLBY6FaRpWfj",
+     "to": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+     "amountMicro": "10000",
+     "memo": null,
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "4VxJEyXnjbPQenKE9jtwzNP5rYwfVG4rjsb9VAkLBY6FaRpWfj",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. E4b, disclosed. A test on 3 Dec 2026: the hirer agent key, a worker key and ONE verifier key moved 0.01 EUDemo out of an escrow to the agent. The chain accepts that signer set (that is the weakness E4b names); no contract decision backs it and its memo carries no attest tx. Custody v3 removes the hirer key from new escrows. docs/E4b.md.",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/7af72bfe6535f6b08f16808e1919fba4430ebb00e2fab40043529c0f18012401",
+     "source": "evidence files"
+    },
+    {
+     "tx": "f4bcacb4aeb90b96489732131386ec12df993ba17fcfd8068478ca2b104c0606",
+     "from": "4TbpsK2hvBeHzGuqvY3BwuP8uhg7qpUZRRzEsXpVp9UYymBVY2",
+     "to": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+     "amountMicro": "1000000",
+     "memo": "HND1A:49a117acb6b656e3999d69f393b91311f465592b80cc2b3b42922eef6f41e077",
+     "finalizedOk": true,
+     "task": "T-b3c94be1e0",
+     "escrow": "4TbpsK2hvBeHzGuqvY3BwuP8uhg7qpUZRRzEsXpVp9UYymBVY2",
+     "classification": "flagged",
+     "reason": "The payee is not the worker the contract recorded at accept.",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/f4bcacb4aeb90b96489732131386ec12df993ba17fcfd8068478ca2b104c0606",
+     "source": "task book"
+    },
+    {
+     "tx": "30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352",
+     "from": "4BRRe2fBw2gtDd496MBJ9Yi86KQG4FHX5UsC1NYm4ZVo29XKCq",
+     "to": "46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ",
+     "amountMicro": "100000",
+     "memo": "QHR2:CUSTODY-V2-2026-12-04T22-22-09-1",
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "4BRRe2fBw2gtDd496MBJ9Yi86KQG4FHX5UsC1NYm4ZVo29XKCq",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Listed, not hidden: a test transfer out of an escrow named in an evidence file, not a task-book task, so no contract decision backs it (see the evidence file for its date and purpose).",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352",
+     "source": "evidence files"
+    },
+    {
+     "tx": "c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55",
+     "from": "332sJCFCsA8azDcD3xaUUR1cjejkZ3Y4pvQaeA2yWdRFxLqYEs",
+     "to": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+     "amountMicro": "100000",
+     "memo": null,
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "332sJCFCsA8azDcD3xaUUR1cjejkZ3Y4pvQaeA2yWdRFxLqYEs",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Listed, not hidden: a test transfer out of an escrow named in an evidence file, not a task-book task, so no contract decision backs it (see the evidence file for its date and purpose).",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55",
+     "source": "evidence files"
+    },
+    {
+     "tx": "d306db27f0e9e6bc2223f97aad7dd0a66768e1886be232df477907b17e005159",
+     "from": "4VxJEyXnjbPQenKE9jtwzNP5rYwfVG4rjsb9VAkLBY6FaRpWfj",
+     "to": "49f4jMQWvTVEUZuA73PbCf6WYbBcMt8wRFL5gQEqQ6EmqGTBEz",
+     "amountMicro": "1500000",
+     "memo": null,
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "4VxJEyXnjbPQenKE9jtwzNP5rYwfVG4rjsb9VAkLBY6FaRpWfj",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Listed, not hidden: a test transfer out of an escrow named in an evidence file, not a task-book task, so no contract decision backs it (see the evidence file for its date and purpose).",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/d306db27f0e9e6bc2223f97aad7dd0a66768e1886be232df477907b17e005159",
+     "source": "evidence files"
+    },
+    {
+     "tx": "0110029d031a51c8e37721dd61690edbecc852ca05c7e6cdb62fb0ebf3a5e637",
+     "from": "3sVp77wxRhEiV93F2JEpadPGYBsnZKzp472fAFomFvvGTY5o1F",
+     "to": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+     "amountMicro": "1000000",
+     "memo": "HND1A:2c7a629b1623a3c2e7ff097d47602d23636cb2556c6d7fc443fe9cc1553d4796",
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "3sVp77wxRhEiV93F2JEpadPGYBsnZKzp472fAFomFvvGTY5o1F",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Listed, not hidden: a test transfer out of an escrow named in an evidence file, not a task-book task, so no contract decision backs it (see the evidence file for its date and purpose).",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/0110029d031a51c8e37721dd61690edbecc852ca05c7e6cdb62fb0ebf3a5e637",
+     "source": "evidence files"
+    },
+    {
+     "tx": "6071498f2f0c2d088052ea016b5e9fd4470b02b2ee97185dfcbba2743b701e91",
+     "from": "3RsuqwWa2EfTb4o7whNdfniz5HNhyop5nHpzGKjsnAY7z1sMja",
+     "to": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+     "amountMicro": "1000000",
+     "memo": "HND1A:12134fe970c2001026fcad2cb02eb424a70304d06749ce0b819f1a21c05e41b8",
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "3RsuqwWa2EfTb4o7whNdfniz5HNhyop5nHpzGKjsnAY7z1sMja",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Listed, not hidden: a test transfer out of an escrow named in an evidence file, not a task-book task, so no contract decision backs it (see the evidence file for its date and purpose).",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/6071498f2f0c2d088052ea016b5e9fd4470b02b2ee97185dfcbba2743b701e91",
+     "source": "evidence files"
+    },
+    {
+     "tx": "7451478c48cd84a1c9589c73311c5e5eab8088c0a034d55aa706fa89f5894502",
+     "from": "39KXB4EVpP6tMLv7C1HH9QW8vKGP8Y6d2hJP3khvJHGnBXWBeL",
+     "to": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+     "amountMicro": "1000000",
+     "memo": "HND1A:15b335208257912ce42ba8717cc97465099626362e1a5e6814e2ee4d2d4b182c",
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "39KXB4EVpP6tMLv7C1HH9QW8vKGP8Y6d2hJP3khvJHGnBXWBeL",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Listed, not hidden: a test transfer out of an escrow named in an evidence file, not a task-book task, so no contract decision backs it (see the evidence file for its date and purpose).",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/7451478c48cd84a1c9589c73311c5e5eab8088c0a034d55aa706fa89f5894502",
+     "source": "evidence files"
+    },
+    {
+     "tx": "fb677b46c069a8e8f3ae1af08ccf9f4f47b8c817b825026eeb8cb830b1f8e36e",
+     "from": "3CHEaosMAcuwvSZPw68kDqLc9MCgMfpGAxspXhcZxojzwXZENx",
+     "to": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn",
+     "amountMicro": "1000000",
+     "memo": "HND1A:bcf5fbddc85c76ebd0dfea0bf91491a3f2eca6e4409b1dc8a13e79b655173f5a",
+     "finalizedOk": true,
+     "task": null,
+     "escrow": "3CHEaosMAcuwvSZPw68kDqLc9MCgMfpGAxspXhcZxojzwXZENx",
+     "classification": "flagged",
+     "reason": "This escrow account is not bound to any task in the task book, so no contract decision can back the outflow. Listed, not hidden: a test transfer out of an escrow named in an evidence file, not a task-book task, so no contract decision backs it (see the evidence file for its date and purpose).",
+     "explorer": "https://ccdexplorer.io/testnet/transaction/fb677b46c069a8e8f3ae1af08ccf9f4f47b8c817b825026eeb8cb830b1f8e36e",
+     "source": "evidence files"
+    }
+   ],
+   "method": "For every escrow account of the task book and every escrow named in the evidence files, each transfer out is read from the chain (the task's release and refund transactions, plus every transaction hash in the evidence files) and matched to a contract decision. Balances are read now; any difference left over is shown as unexplained.",
+   "limits": [
+    "The node and the public wallet-proxy offer no per-account list of token transfers, so outflows are discovered from the task book and the evidence files, and an unknown outflow from a task-book escrow would show as an unexplained balance difference, not by hash.",
+    "Testnet only. EUDemo is a test token."
+   ],
+   "reportSha256": "f22019ffc5e7f5013c36ebee9cda3cb545d456af499b95e1c150827a2c43ec78"
+  },
+  "unread": [],
+  "cachedForSec": 79
+ }
+}

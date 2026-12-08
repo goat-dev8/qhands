@@ -7,6 +7,17 @@ import { eudemo, short } from '../lib/format';
 
 const WATCH = { matched: { kind: 'pass' as const, t: 'matched' }, flagged: { kind: 'fail' as const, t: 'flagged' }, none: { kind: 'neutral' as const, t: 'no outflow' }, unread: { kind: 'recorded' as const, t: 'not read' } };
 
+type AuditData = { watcher: { flagged: number; flaggedOutflows: { task: string | null }[] }; totals: { reconciles: boolean; unexplainedMicro: string } };
+/** One line above the totals. Every number is read from the API report, none is written here. */
+export function flagLine(d: AuditData): string {
+  const n = d.watcher.flagged;
+  const inBook = d.watcher.flaggedOutflows.filter(f => !!f.task).length, outside = d.watcher.flaggedOutflows.length - inBook;
+  const book = `${inBook} from ${inBook === 1 ? 'a task-book escrow' : 'task-book escrows'}`;
+  const what = inBook === 0 ? 'outflows from test escrows outside the task book' : outside === 0 ? book : `${outside} outflow${outside === 1 ? '' : 's'} from test escrows outside the task book and ${book}`;
+  const rec = d.totals.reconciles && BigInt(d.totals.unexplainedMicro) === 0n ? 'hosted wages reconcile to 0' : `hosted wages do not reconcile (difference ${d.totals.unexplainedMicro} micro-EUDemo)`;
+  return n === 0 ? `0 flagged; ${rec}.` : `${n} flagged = ${what} (listed below); ${rec}.`;
+}
+
 /** The wage ledger: every wage on one line, totals that reconcile to the micro-EUDemo, and the watcher that flags any outflow without a contract decision. */
 export default function Audit() {
   const q = useAudit();
@@ -14,11 +25,12 @@ export default function Audit() {
   return (
     <div className="space-y-6">
       <PageHead title="Every wage, on one line." lead={<>Every wage, and a <strong className="text-ink">watcher</strong> that flags any outflow no contract decision backs. We publish the run that convicts us: <A to="#e4b" className="underline">E4b is red</A>.</>}
-        aside={d ? <Source title="Read from the testnet by the API (cached for 5 minutes)" /> : undefined} />
+        aside={d ? <Source title="Read from the testnet by the API (cached for up to 20 minutes)" /> : undefined} />
       {q.isLoading && <div className="space-y-3"><Sk className="h-24 w-full" /><Sk className="h-72 w-full" /></div>}
       {q.data && 'computing' in q.data && q.data.computing && <Card><p className="font-semibold">Reading the chain…</p><p className="mt-1 text-muted">{q.data.message}</p></Card>}
       {q.isError && <ErrorBox>{plain(q.error)}</ErrorBox>}
       {d && <>
+        <p className="text-[15px]" data-testid="audit-flag-line"><a href="#watcher" className="font-semibold underline">{flagLine(d)}</a></p>
         <Card><div data-testid="audit-totals">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
             {([['Funded', d.totals.fundedMicro], ['Released to workers', d.totals.releasedMicro], ['Refunded to agents', d.totals.refundedMicro], ['Still locked', d.totals.stillInEscrowMicro], ['Unexplained', d.totals.unexplainedMicro]] as const).map(([k, v]) => (
