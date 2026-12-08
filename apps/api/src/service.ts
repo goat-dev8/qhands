@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   EXPLORER_TX, KEY_INDEX, KEY_INDEX_V2, KEY_INDEX_V3, presignedRefundParams, presignedRefundMemo, presignedRefundMemoV3, fixedSigner, localKeySigner, signDigestHex, verifyKeySig, registryAgeDays, safeErr, formatEUDemo,
   policyParams, approvalDigestHex, attestMemo, taskIdFromEvents, verifyAttestTx, POLICY, DEMO_VAA, withPolicyInstance, CURRENT_POLICY_INSTANCE, POLICY_INSTANCES,
+  ConsentLedger, verifyConsent, hireHumanQuestion, fundMemo, type ConsentAnchorRead,
   type KeySigner, type PreparedEscrow, type TransferParams, type BadgeReport, type PolicyCallParams, type PolicyTx,
 } from '@qhands/chain';
 import {
@@ -54,6 +55,8 @@ export interface Deps {
   policy?: PolicyPort;
   /** SLH-DSA key of the daily history root (Q3). */
   historyKeys?: { secretKey: Uint8Array; publicKey: Uint8Array };
+  /** Owner consent carried by a task (consentTx): the single-use ledger (share the MCP door's file ledger) and, for tests, the anchor reader. */
+  consent?: { ledger?: ConsentLedger; read?: (tx: string) => Promise<ConsentAnchorRead>; maxAgeMs?: number };
 }
 
 const hex = z.string().regex(/^[0-9a-f]+$/i);
@@ -71,6 +74,8 @@ export const CreateTaskSchema = z.object({
   /** Art. 12 record keeping: what the calling agent software declares about itself. Free text, no personal data. */
   agentClient: z.string().max(120).optional(), agentModel: z.string().max(80).optional(),
   control: z.object({ account: z.string().length(50), challenge: z.string().max(800), signature: z.record(z.record(z.string())) }).optional(),
+  /** Optional owner consent: the hash of a QHC1 RegisterData anchor sent from the registry owner account for exactly this hire. */
+  consentTx: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
 });
 export type CreateTaskInput = z.infer<typeof CreateTaskSchema>;
 
@@ -94,10 +99,12 @@ export class Hands {
   readonly policy?: PolicyPort; readonly historyKeys?: { secretKey: Uint8Array; publicKey: Uint8Array };
   readonly cfg: HandsConfig; private clock: () => Date; private rand: (n: number) => Buffer;
   private badgeCache = new Map<string, { at: number; report: BadgeReport }>();
+  private consentDeps: { ledger: ConsentLedger; read?: (tx: string) => Promise<ConsentAnchorRead>; maxAgeMs?: number };
 
   constructor(d: Deps) {
     this.book = d.book; this.chain = d.chain; this.registry = d.registry; this.workers = d.workers; this.verifier = d.verifier; this.keys = d.serviceKeys;
     this.policy = d.policy; this.historyKeys = d.historyKeys; this.cfg = { ...defaultHandsConfig(), ...d.cfg }; this.clock = d.now ?? (() => new Date()); this.rand = d.rand ?? randomBytes;
+    this.consentDeps = { ledger: d.consent?.ledger ?? new ConsentLedger(), read: d.consent?.read, maxAgeMs: d.consent?.maxAgeMs };
   }
   now() { return this.clock(); }
   private iso() { return this.now().toISOString(); }
@@ -215,6 +222,9 @@ export class Hands {
     if (!owner) throw new HandsError('owner_unknown', 403, 'The registry shows no owner for this agent.');
     if (hireCheck?.pqKeyHash && badge.pqKeyHash && badge.pqKeyHash.toLowerCase() !== hireCheck.pqKeyHash.toLowerCase()) throw new HandsError('pq_key_mismatch', 403, 'The ML-DSA-65 key that signed this hire request is not the key registered for this agent in the CIS-8004 registry metadata.', { registry: badge.pqKeyHash, signed: hireCheck.pqKeyHash });
     if (this.cfg.requireAgentAccountMatchesRegistry || this.policy) await this.requireControl(inp, owner, badge.agent.agentWallet);
+    // owner consent only when the task carries one: re-read on chain now, used up once the task is stored
+    const consent = inp.consentTx ? await this.checkConsent(inp, owner) : null;
+    const useConsent = () => { if (consent && !this.consentDeps.ledger.tryConsume(consent.tx)) throw new HandsError('consent_replayed', 403, 'this consent anchor was already used for a hire'); };
     const agentKey = this.rand(24).toString('hex');
     const t: TaskRow = {
       id: this.id('T-'), agentToken: inp.agentToken, agentAccount: inp.agentAccount, ownerAccount: owner, agentPublicKey: inp.agentPublicKey.toLowerCase(), agentKemPublicKey: inp.agentKemPublicKey.toLowerCase(),
@@ -236,13 +246,27 @@ export class Hands {
       t.escrowCredNumber = await this.chain.allocateCredNumber(t.id); t.escrowAccount = await this.chain.escrowAddressFor(t.escrowCredNumber);
       const paramHex = policyParams.postTask({ agentToken: t.agentToken, escrow: t.escrowAccount, wage: t.wageMicro, deadlineMs: deadline, country }).toString('hex');
       if (this.cfg.policyPreflight) { const pf = await this.policy.preflight({ sender: control, method: 'post_task', paramHex }); if (!pf.ok) throw new HandsError('policy_refused', 403, `The policy contract would refuse this task (${pf.reject ?? 'rejected'}). Nothing was posted.`, { reject: pf.reject, chainTxSent: false }); }
-      this.book.insertTask(t);
+      useConsent(); this.book.insertTask(t);
       const act = await this.openPolicyAction(t, 'policy_post', control, 'post_task', paramHex, 'agent');
       awaiting = { kind: 'policy_post', actionId: act.id, from: 'agent' };
-    } else this.book.insertTask(t);
+    } else { useConsent(); this.book.insertTask(t); }
     this.log(t.id, 'posted', { agentToken: t.agentToken, badge: badge.state, pqSigned: !!hireCheck, ...(inp.agentClient ? { agentClient: inp.agentClient } : {}), ...(inp.agentModel ? { agentModel: inp.agentModel } : {}) });
+    if (consent) this.log(t.id, 'owner_consent', consent);
     this.seal(t, 'post', inp.agentAccount, { agentToken: t.agentToken, question: sha(t.question), wage: t.wageMicro, deadline: t.deadline, hire: hire ? envelopeHash(hire) : null }, { ...(hire ? { hireSigSha256: envelopeHash(hire) } : {}) });
     return { task: this.view(t), agentKey, badge: { state: badge.state, reason: badge.reason }, ...(awaiting ? { awaiting } : {}) };
+  }
+
+  /** Re-verifies a QHC1 owner consent anchor on chain for exactly this hire, without using it up (createTask consumes it once the task is stored). */
+  private async checkConsent(inp: CreateTaskInput, owner: string): Promise<{ tx: string; questionHash: string; sender: string }> {
+    const question = hireHumanQuestion({ agentToken: inp.agentToken, question: inp.question, place: inp.place, radiusM: inp.radiusM, wageMicro: inp.wageMicro, deadline: inp.deadline });
+    const v = await verifyConsent({ txHash: inp.consentTx!, question, ownerAccount: owner, ledger: this.consentDeps.ledger, read: this.consentDeps.read, maxAgeMs: this.consentDeps.maxAgeMs, now: this.now().getTime(), consume: false });
+    if (!v.ok) throw new HandsError('consent_' + v.code, v.code === 'unreadable' ? 503 : 403, `Owner consent refused (${v.code}): ${v.reason}. Nothing was posted.`, { chainTxSent: false });
+    return { tx: inp.consentTx!.toLowerCase(), questionHash: v.questionHash, sender: v.sender };
+  }
+  /** The owner consent a task was posted with (QHC1 anchor tx and question hash), or null. */
+  consentFor(id: string): { tx: string; questionHash: string } | null {
+    const e = this.book.events(id).find(x => x.type === 'owner_consent');
+    return e ? { tx: e.data.tx as string, questionHash: e.data.questionHash as string } : null;
   }
 
   // ------------------------------------------------------------------ GET /tasks/nearby
@@ -546,7 +570,8 @@ export class Hands {
     this.book.updateTask(t.id, { deployTx: created.txHash }, this.iso());
     this.log(t.id, 'escrow_deployed', { escrow: created.address, tx: created.txHash });
     await this.chain.ensureAllowListed(created.address);
-    const params = await this.chain.prepareTransfer({ sender: t.agentAccount, recipient: created.address, micro: BigInt(t.wageMicro), numSignatures: 1 });
+    const consent = this.consentFor(t.id);
+    const params = await this.chain.prepareTransfer({ sender: t.agentAccount, recipient: created.address, micro: BigInt(t.wageMicro), numSignatures: 1, ...(consent ? { memo: fundMemo(consent.tx) } : {}) });
     this.book.insertAction({ id: this.id('A-'), taskId: t.id, kind: 'fund', paramsJson: JSON.stringify(params), digest: await this.chain.transferDigest(params), rolesNeeded: ['agent'], sigs: {}, state: 'open', resultTx: null, error: null, createdAt: this.iso() });
   }
 
@@ -631,10 +656,12 @@ export class Hands {
 
   /** Builds the hybrid-signed receipt, stores it, and anchors its hash. An anchor failure leaves the task released with anchorError set. */
   private async issueReceipt(t: TaskRow, verdict: Receipt['verdict']) {
+    const consent = this.consentFor(t.id);
     const receipt: Receipt = ReceiptSchema.parse({
       v: 1, type: 'hands-receipt', network: 'concordium-testnet', taskId: t.id, agentToken: t.agentToken, agentAccount: t.agentAccount, workerAccount: t.workerAccount, escrowAccount: t.escrowAccount,
       asset: 'EUDemo', amountMicro: t.wageMicro, decimals: 6, nonceWord: t.nonceWord ?? '', proofPlaintextSha256: t.proofPlaintextSha256, proofCiphertextSha256: t.proofCiphertextSha256,
       fundTx: t.fundTx, releaseTx: t.releaseTx, releaseKeyIndexes: isV3(t) ? [0, 1, 2, 3] : [1, 2, 3], verdict, decidedAt: this.iso(), signerPqKeyHash: pqKeyHash(this.keys.mldsa65.publicKey),
+      ...(consent ? { consent } : {}),
     });
     const env = hybridSign(receipt, this.keys);
     const hash = envelopeHash(env);

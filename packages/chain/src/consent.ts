@@ -51,13 +51,37 @@ export type ConsentVerdict =
   | { ok: true; questionHash: string; sender: string; blockTimeMs: number | null }
   | { ok: false; code: 'not_found' | 'wrong_question' | 'wrong_signer' | 'replayed' | 'expired' | 'unreadable'; reason: string };
 
-/** Single-use ledger of consent anchor transaction hashes, optionally file-backed. */
+/**
+ * Single-use ledger of consent anchor transaction hashes, optionally file-backed. A file-backed ledger re-reads its file before every
+ * check, so two ledgers on the same file (for example the MCP door and the REST door of one service) refuse each other's used entries.
+ */
 export class ConsentLedger {
   private used: Set<string>;
-  constructor(private file?: string) { this.used = new Set(file && existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as string[]) : []); }
-  has(tx: string) { return this.used.has(tx.toLowerCase()); }
-  consume(tx: string) { this.used.add(tx.toLowerCase()); if (this.file) writeFileSync(this.file, JSON.stringify([...this.used])); }
+  constructor(private file?: string) { this.used = new Set(this.readFile()); }
+  private readFile(): string[] { try { return this.file && existsSync(this.file) ? (JSON.parse(readFileSync(this.file, 'utf8')) as string[]) : []; } catch { return []; } }
+  private sync() { if (this.file) for (const x of this.readFile()) this.used.add(x); }
+  has(tx: string) { this.sync(); return this.used.has(tx.toLowerCase()); }
+  consume(tx: string) { this.sync(); this.used.add(tx.toLowerCase()); if (this.file) writeFileSync(this.file, JSON.stringify([...this.used])); }
+  /** Consumes the entry only if it was not used yet. Returns false when it was already used (a replay). */
+  tryConsume(tx: string): boolean { if (this.has(tx)) return false; this.consume(tx); return true; }
 }
+
+/** The question a hire_human task answers to its owner: the same text the MCP door builds, so one QHC1 anchor means the same hire at every door. */
+export function hireHumanQuestion(o: { agentToken: string; question: string; place: { lat: number; lon: number; label?: string }; radiusM: number; wageMicro: string; deadline: string }): ConsentQuestion {
+  return { v: 1, kind: 'hire_human', agentToken: o.agentToken, task: `${o.question} @ ${o.place.label ?? ''} ${o.place.lat},${o.place.lon} r=${o.radiusM}m`, wageMicro: o.wageMicro, worker: 'verified human near the place', deadline: o.deadline };
+}
+
+/** PLT memo of the escrow funding transfer of a task approved with a QHC1 anchor: ties the wage to the consent transaction. */
+export const FUND_MEMO_PREFIX = 'QHF1:';
+export const FUND_MEMO_MAX_BYTES = 69;
+export function fundMemo(consentTx: string): string {
+  const tx = consentTx.toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(tx)) throw new Error('consent tx hash must be 64 hex characters');
+  const m = FUND_MEMO_PREFIX + tx;
+  if (Buffer.byteLength(m, 'utf8') > FUND_MEMO_MAX_BYTES) throw new Error(`fund memo is longer than ${FUND_MEMO_MAX_BYTES} bytes`);
+  return m;
+}
+export const parseFundMemo = (memo: string | null | undefined): string | null => { const m = /^QHF1:([0-9a-f]{64})$/.exec(memo ?? ''); return m ? m[1]! : null; };
 
 /** Reads the anchor tx from the chain (data, sender and the block time). */
 export async function readConsentAnchor(txHash: string): Promise<ConsentAnchorRead> {
@@ -72,11 +96,13 @@ export async function readConsentAnchor(txHash: string): Promise<ConsentAnchorRe
 
 /**
  * Checks that `txHash` is a finalized QHC1 anchor of exactly this question, sent from `ownerAccount`, not used before and not stale.
- * On success the anchor is consumed (a second use of the same tx is refused as `replayed`).
+ * On success the anchor is consumed unless `consume` is false (a second use of the same tx is refused as `replayed`).
  */
 export async function verifyConsent(o: {
   txHash: string; question: ConsentQuestion; ownerAccount: string; ledger: ConsentLedger;
   read?: (tx: string) => Promise<ConsentAnchorRead>; maxAgeMs?: number; now?: number;
+  /** default true; false checks without using the anchor up (the caller consumes it once the hire is stored) */
+  consume?: boolean;
 }): Promise<ConsentVerdict> {
   const tx = o.txHash.toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(tx)) return { ok: false, code: 'not_found', reason: 'consent tx hash must be 64 hex characters' };
@@ -89,7 +115,7 @@ export async function verifyConsent(o: {
   if (r.sender !== o.ownerAccount) return { ok: false, code: 'wrong_signer', reason: 'the anchor was not sent from the agent owner account' };
   const now = o.now ?? Date.now();
   if (r.blockTimeMs !== undefined && now - r.blockTimeMs > (o.maxAgeMs ?? DEFAULT_CONSENT_MAX_AGE_MS)) return { ok: false, code: 'expired', reason: 'the consent anchor is older than the allowed window' };
-  o.ledger.consume(tx);
+  if (o.consume !== false) o.ledger.consume(tx);
   return { ok: true, questionHash: questionHashHex(o.question), sender: r.sender, blockTimeMs: r.blockTimeMs ?? null };
 }
 
