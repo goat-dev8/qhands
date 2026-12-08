@@ -27,6 +27,7 @@ export interface ConsentRouteDeps {
  * Owner consent above a cap (QHC1 anchors).
  *   GET  /consent/cap                      the configured cap (micro EUDemo)
  *   POST /consent/questions                {kind, agentToken, task, wageMicro, worker, deadline} -> the exact question, its hash, the RegisterData hex the OWNER sends, and whether consent is required
+ *   POST /consent/check                    {txHash, question} -> the same checks as redeem, without using the anchor up (404 consent_not_found until it is finalized)
  *   POST /consent/redeem                   {txHash, question} -> verifies the anchor on chain (exact question, sent from the owner account, fresh) and consumes it once
  * The API never holds the owner key: the owner anchors from their own account.
  */
@@ -58,6 +59,16 @@ export function mountConsentRoutes(app: Hono, d: ConsentRouteDeps = {}) {
     const v = await verifyWalletConsent({ question: q, issuedAt: b.issuedAt, signature: b.signature as never, ownerAccount: owner, ledger, consume: b.consume === true, verifyControl: d.verifyControl, now: d.now?.() });
     if (!v.ok) throw new HandsError('consent_' + v.code, 403, v.reason);
     return c.json({ ok: true, questionHash: v.questionHash, owner: v.sender, issuedAt: v.issuedAt, checkedAgainst: "the keys the chain holds for the owner account (verifyControlOnChain)", consumed: b.consume === true });
+  });
+  // the consent page confirms its own anchor (finalized, exact question, sent from the owner account, fresh) WITHOUT using it up; the hire uses it once
+  app.post('/consent/check', async c => {
+    const b = z.object({ txHash: z.string(), question: Question }).parse(await c.req.json().catch(() => { throw new HandsError('bad_json', 400, 'Body must be JSON.'); }));
+    const q = b.question as ConsentQuestion;
+    const owner = await ownerOf(q.agentToken);
+    if (!owner) throw new HandsError('agent_not_active', 404, 'That agent token is not registered or not active.');
+    const v = await verifyConsent({ txHash: b.txHash, question: q, ownerAccount: owner, ledger, read: d.read, consume: false });
+    if (!v.ok) throw new HandsError('consent_' + v.code, v.code === 'unreadable' ? 503 : v.code === 'not_found' ? 404 : 403, v.reason);
+    return c.json({ ok: true, questionHash: v.questionHash, owner: v.sender, consumed: false, use: 'pass this transaction hash to the hire as consent_tx (REST: consentTx); it is used up by the first hire' });
   });
   app.post('/consent/redeem', async c => {
     const b = z.object({ txHash: z.string(), question: Question }).parse(await c.req.json().catch(() => { throw new HandsError('bad_json', 400, 'Body must be JSON.'); }));

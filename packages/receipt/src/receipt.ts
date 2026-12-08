@@ -28,6 +28,11 @@ export const ReceiptSchema = z.object({
   decidedAt: z.string(),
   /** sha256 of the ML-DSA-65 public key the service signs receipts with, so it can be pinned and put in registry metadata */
   signerPqKeyHash: hex64,
+  /**
+   * Optional: the owner consent this hire was approved with (QHC1 RegisterData anchor tx and the sha256 of the exact question).
+   * Inside the hashed and signed part. Receipts issued without it keep exactly their old bytes and hash.
+   */
+  consent: z.object({ tx: hex64, questionHash: hex64 }).strict().optional(),
 });
 export type Receipt = z.infer<typeof ReceiptSchema>;
 

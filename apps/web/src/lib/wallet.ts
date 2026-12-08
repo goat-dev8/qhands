@@ -141,3 +141,49 @@ export async function signMessageWithWallet(account: string, message: string, pr
 export async function walletPresent(): Promise<boolean> {
   try { const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers'); await detectConcordiumProvider(1500); return true; } catch { return false; }
 }
+
+// ---- owner consent anchored on chain from the Browser Wallet: RegisterData `QHC1` + sha256(canonical question), sent from the owner account ----
+
+const toHex = (b: Uint8Array) => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const fromHex = (h: string) => new Uint8Array((h.match(/../g) ?? []).map(x => parseInt(x, 16)));
+
+/** The RegisterData bytes of a consent anchor: ASCII "QHC1" followed by the 32-byte question hash. */
+export function consentAnchorBytes(questionHashHex: string): Uint8Array {
+  if (!/^[0-9a-f]{64}$/i.test(questionHashHex)) throw new Error('the question hash must be 64 hex characters');
+  return new Uint8Array([...new TextEncoder().encode('QHC1'), ...fromHex(questionHashHex.toLowerCase())]);
+}
+
+/**
+ * Before the wallet is asked to send anything: re-derives the anchor in the browser from the question shown on the page.
+ * The canonical text must be exactly the question on the page (sorted keys), its sha256 must be the question hash, and the
+ * anchor bytes must be "QHC1" + that hash. Returns the hex to anchor; throws when the server's answer does not match.
+ */
+export async function checkConsentAnchor(question: Record<string, unknown>, server: { canonical: string; questionHash: string; anchorDataHex: string }): Promise<string> {
+  let parsed: Record<string, unknown>;
+  try { parsed = JSON.parse(server.canonical); } catch { throw new Error('QHands sent an unreadable question text; nothing was anchored.'); }
+  const want = { v: 1, ...question };
+  const sameKeys = Object.keys(parsed).sort().join(',') === Object.keys(want).sort().join(',');
+  if (!sameKeys || Object.keys(want).some(k => parsed[k] !== (want as Record<string, unknown>)[k])) throw new Error('The question QHands returned is not the question on this page; nothing was anchored.');
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(server.canonical)));
+  if (toHex(digest) !== server.questionHash.toLowerCase()) throw new Error('The question hash does not match the question text; nothing was anchored.');
+  const hex = toHex(consentAnchorBytes(server.questionHash));
+  if (hex !== server.anchorDataHex.toLowerCase()) throw new Error('The anchor data does not match the question hash; nothing was anchored.');
+  return hex;
+}
+
+/** True when the wallet answered with a decline (the popup was rejected or closed). */
+export const walletDeclined = (e: unknown) => /reject|denied|declin|cancel|closed/i.test(String((e as Error)?.message ?? e));
+
+/**
+ * Sends the consent anchor as a RegisterData transaction from `account` through the Concordium Browser Wallet
+ * (sendTransaction; the wallet builds the header and the owner account pays the fee). Returns the transaction hash.
+ */
+export async function anchorConsentWithWallet(account: string, anchorDataHex: string, provider?: any): Promise<string> {
+  if (!/^[0-9a-f]+$/i.test(anchorDataHex) || anchorDataHex.length !== 72 || !anchorDataHex.toLowerCase().startsWith(toHex(new TextEncoder().encode('QHC1')))) throw new Error('not a QHC1 consent anchor');
+  const ens = await ensureWalletForAccount(account, provider);
+  if (!ens.ok) throw new Error(ens.message);
+  const { AccountTransactionType, DataBlob } = await import('@concordium/web-sdk');
+  const bytes = fromHex(anchorDataHex);
+  const data = new DataBlob(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  return withWalletRetry(account, ens.provider, () => ens.provider.sendTransaction(account, AccountTransactionType.RegisterData, { data }));
+}
