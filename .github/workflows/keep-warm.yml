@@ -28,3 +28,12 @@ jobs:
             echo "$code $u"; [ "$code" = "200" ] || fail=1
           done
           exit $fail
+      - name: sponsor balance alert
+        # Safeguard 4, watch the balance: the fee sponsor is read from /x402/status and its CCD balance from the public wallet-proxy.
+        # Below 1,000 CCD this step fails, so the scheduled run goes red (GitHub sends its failed-run notice).
+        run: |
+          [ "$(date -u +%Y)" = "2026" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || exit 0
+          sponsor=$(curl -s --max-time 90 https://qhands-api.onrender.com/x402/status | python3 -c 'import json,sys; print(json.load(sys.stdin)["sponsor"])')
+          micro=$(curl -s --max-time 30 "https://wallet-proxy.testnet.concordium.com/v0/accBalance/$sponsor" | python3 -c 'import json,sys; print(json.load(sys.stdin)["currentBalance"]["accountAmount"])')
+          echo "sponsor $sponsor holds $((micro / 1000000)) CCD (alert below 1000)"
+          [ "$micro" -ge 1000000000 ] || { echo "::error::sponsor balance below 1000 CCD: top it up before verifications halt"; exit 1; }

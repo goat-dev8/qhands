@@ -78,11 +78,11 @@ class CRig {
 }
 
 describe('createTask without consentTx is unchanged', () => {
-  it('policy mode: no consent event, no fund memo', async () => {
+  it('policy mode: no consent event; the fund memo names the task (QHF0)', async () => {
     const r = new CRig(); const id = await r.toFunded();
     expect(r.hands.consentFor(id)).toBeNull();
     const t = await r.agent.status(id);
-    expect(((await r.chain.readTransfer(t.txs.fund.hash)).transfers[0] as { memo?: string }).memo).toBeUndefined();
+    expect(((await r.chain.readTransfer(t.txs.fund.hash)).transfers[0] as { memo?: string }).memo).toBe(`QHF0:${t.id}`);
   });
 });
 

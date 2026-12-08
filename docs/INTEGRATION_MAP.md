@@ -23,6 +23,7 @@ Proof links are copied from the evidence file named on the same row, or from the
 ## Notes on the table
 
 - **Agent 1722** is also a QHands team agent. It checks the photo and is paid over x402.
-- **Not proven by a run:** an MCP-client call to the registry from the hosted app; an Art. 12 record download (`GET /records/:taskId/art12.json` exists, with no evidence file yet). These rows are marked where they appear.
+- **Registry MCP call, recorded:** one JSON-RPC `tools/call check_badge` with `network=testnet` per agent (1716 and 1722), the same call `who_is_behind` makes, with request and raw answer in `docs/evidence/registry-mcp-check-badge-2026-12-08.json` (`scripts/registry-mcp-record.ts`).
+- **Not proven by a run:** an Art. 12 record download (`GET /records/:taskId/art12.json` exists, with no evidence file yet). These rows are marked where they appear.
 - **E4b:** the protocol accepts agent + worker + one verifier key on the v1 escrow (probe transaction in JUDGES R12). This is why "Release" is a policy decision until Protocol-Level Locks. See `docs/E4b.md`.
 - **Mainnet:** none of these rows is on mainnet. The path is in [docs/PATH_TO_PRODUCTION.md](PATH_TO_PRODUCTION.md).

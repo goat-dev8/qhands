@@ -92,6 +92,13 @@ describe('GET /verdict?network=mainnet', () => {
   });
 });
 
+describe('GET /verdict?network=mainnet without mainnet support', () => {
+  it('is refused with 400 unsupported network, never answered with testnet data', async () => {
+    const r = await app({}).request('/verdict?agent=1716&network=mainnet');
+    expect(r.status).toBe(400); expect(JSON.stringify(await r.json())).toMatch(/unsupported_network/);
+  });
+});
+
 describe('GET /audit: 20 minute cache with stale-while-revalidate', () => {
   it('serves the cache for 20 minutes, then the stale copy at once while a fresh one is read', async () => {
     let now = 1_000_000; let builds = 0;

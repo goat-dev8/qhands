@@ -81,7 +81,7 @@ Three kinds of key, each held differently:
 
 | Key | Today (testnet) | Production |
 |---|---|---|
-| Worker keys (custody v2: worker and worker B) | Made in the worker's browser for each accepted task (the self-custody run). For TEAM DEMO workers the team holds them. | The Concordium wallet SDK in the worker's own app, or a key-management service such as Dfns (wallet as a service, MPC; Concordium is listed as a supported network). |
+| Worker keys (custody v2: worker and worker B) | Made in the worker's browser for each accepted task (the worker-held keys run). For TEAM DEMO workers the team holds them. | The Concordium wallet SDK in the worker's own app, or a key-management service such as Dfns (wallet as a service, MPC; Concordium is listed as a supported network). |
 | Agent key and sponsor key | Held by the API host as Render secrets. | Separate key host, not the API process. |
 | Verifier A and verifier B | Each verifier holds one escrow key. The live `/health` reports them as two services, each with its own host and HMAC secret. `docs/HOSTING.md` still describes one verifier service holding both keys; the two descriptions are being reconciled. Keys are encrypted at rest. | Verifier B held by an independent party (see 5). Keys in an HSM or cloud KMS. |
 

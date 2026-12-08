@@ -64,6 +64,8 @@ export function mountFunnelRoutes(app: Hono, h: Hands, d: FunnelDeps = {}) {
     limited(c);
     const q = z.object({ agent: z.string().max(80).optional(), task: z.string().max(40).optional(), network: z.enum(['testnet', 'mainnet']).optional() }).parse({ agent: c.req.query('agent'), task: c.req.query('task'), network: c.req.query('network') || undefined });
     if (q.network === 'mainnet') {
+      // QHands runs on testnet only. Until mainnet support is proven end to end, a mainnet question is refused instead of answered with testnet data.
+      if (!d.officialMainnet && process.env.QHANDS_MAINNET_VERDICT !== '1') throw new HandsError('unsupported_network', 400, 'unsupported network: QHands runs on Concordium testnet only. Mainnet verdicts are not supported yet; nothing was decided for mainnet.');
       if (q.task) throw new HandsError('bad_request', 400, 'Tasks run on testnet only. On mainnet, ask about an agent: ?agent=<token id or badge address>&network=mainnet.');
       if (!q.agent) throw new HandsError('bad_request', 400, 'Give ?agent=<token id or badge address>&network=mainnet.');
       return c.json(await mainnetVerdict(q.agent, d.officialMainnet ?? fetchOfficialMainnet, (d.now ?? Date.now)()));
@@ -101,7 +103,7 @@ export function mountFunnelRoutes(app: Hono, h: Hands, d: FunnelDeps = {}) {
   let verifierAcct: string | null = null;
   const overdue = async (): Promise<OverdueRow[]> => {
     if (!verifierAcct) { try { verifierAcct = h.policy ? await h.policy.verifierAccount() : 'no policy contract'; } catch { verifierAcct = null; } }
-    const tasks = h.book.listTasks().map(t => ({ id: t.id, status: t.status, deadline: t.deadline, proofSubmittedAt: t.proofSubmittedAt, policyTaskId: t.policyTaskId, verdict: t.verdict }));
+    const tasks = (h.book?.listTasks() ?? []).map(t => ({ id: t.id, status: t.status, deadline: t.deadline, proofSubmittedAt: t.proofSubmittedAt, policyTaskId: t.policyTaskId, verdict: t.verdict }));
     return decisionOverdue(tasks, { nowMs: Date.now(), verifierAccount: verifierAcct ?? 'unreadable right now' });
   };
   app.get('/audit', async c => {

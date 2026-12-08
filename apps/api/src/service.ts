@@ -582,7 +582,7 @@ export class Hands {
     this.log(t.id, 'escrow_deployed', { escrow: created.address, tx: created.txHash });
     await this.chain.ensureAllowListed(created.address);
     const consent = this.consentFor(t.id);
-    const params = await this.chain.prepareTransfer({ sender: t.agentAccount, recipient: created.address, micro: BigInt(t.wageMicro), numSignatures: 1, ...(consent ? { memo: fundMemo(consent.tx) } : {}) });
+    const params = await this.chain.prepareTransfer({ sender: t.agentAccount, recipient: created.address, micro: BigInt(t.wageMicro), numSignatures: 1, memo: consent ? fundMemo(consent.tx) : `QHF0:${t.id}` });  // every wage-fund transfer names its task (QHF0) or the owner's consent anchor (QHF1)
     this.book.insertAction({ id: this.id('A-'), taskId: t.id, kind: 'fund', paramsJson: JSON.stringify(params), digest: await this.chain.transferDigest(params), rolesNeeded: ['agent'], sigs: {}, state: 'open', resultTx: null, error: null, createdAt: this.iso() });
   }
 
@@ -926,12 +926,12 @@ export class Hands {
       .map(e => ({ at: e.at, by: 'agent operator or arbiter', to: (e.data as { to: string }).to }));
     return {
       schema: 'qhands.art12/v1', network: 'concordium-testnet', generatedAt: this.iso(),
-      note: 'Record-keeping log in the spirit of EU AI Act Article 12 (automatic event logging). It is evidence of what QHands saw and did, not legal advice and not a conformity assessment.',
+      note: 'Record-keeping log in the spirit of EU AI Act Article 12 (automatic event logging). It is evidence of what QHands saw and did, not legal advice and not a conformity assessment. The badge shows who stands behind the agent and that its card is unchanged. It does not authorise spending; spending above the cap needs the owner\'s approval in the Concordium Browser Wallet. Anchoring: the receipt hash is anchored on chain (payment.txs.anchor); this record itself is not anchored.',
       task: { id: t.id, question: t.question, place: this.publicPlace(t), radiusM: t.radiusM, deadline: t.deadline, createdAt: t.createdAt, status: t.status },
       agent: { registryToken: t.agentToken, agentAccount: t.agentAccount, ownerAccount: t.ownerAccount, paymentWallet: this.badgeCache.get(t.agentToken)?.report.agent?.agentWallet ?? null,
         client: (posted?.agentClient as string | undefined) ?? null, model: (posted?.agentModel as string | undefined) ?? null, modelNote: 'Declared by the calling software when it created the task; QHands cannot verify it.' },
       givenBy: { instruction: 'the agent posted this task through the QHands API or MCP server', agentOperator: t.ownerAccount, workerAccount: t.workerAccount },
-      authorisation: { agentBadge: posted?.badge ?? null, controlAccount: t.controlAccount, policyContract: this.policy ? this.inst(t) : null, policyTaskId: t.policyTaskId },
+      identity: { agentBadge: posted?.badge ?? null, controlAccount: t.controlAccount, policyContract: this.policy ? this.inst(t) : null, policyTaskId: t.policyTaskId },
       decisions,
       payment: { token: 'EUDemo (test wage token)', amountMicro: t.wageMicro, amount: formatEUDemo(BigInt(t.wageMicro)), escrowAccount: t.escrowAccount, recipient: t.workerAccount,
         txs: { deploy: link(t.deployTx), fund: link(t.fundTx), attest: link(t.attestTx), release: link(t.releaseTx), refund: link(t.refundTx), anchor: link(t.anchorTx) } },

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { serve } from '@hono/node-server';
-import { SponsorBudget, defaultConfig, ensureDir, derivedSecretHex, registerSecret, isHosted, ConsentLedger } from '@qhands/chain';
+import { SponsorBudget, defaultConfig, ensureDir, derivedSecretHex, registerSecret, isHosted, ConsentLedger, assertHostedNoOwnerKey } from '@qhands/chain';
 import { TaskBook } from './db.js';
 import { Hands } from './service.js';
 import { createApp } from './app.js';
@@ -66,6 +66,7 @@ export async function buildServer(o: Parameters<typeof createRuntime>[0] = {}) {
 }
 
 export async function startServer(port = Number(process.env.PORT ?? 8787), o: Parameters<typeof createRuntime>[0] = {}) {
+  assertHostedNoOwnerKey(); // with QHANDS_HOSTED_NO_OWNER_KEY=1 the API refuses to boot while the owner key or a seed variable is present
   const { state, ...rt } = await buildServer(o);
   const server = serve({ fetch: rt.app.fetch, port, hostname: process.env.HOST ?? '127.0.0.1' });
   if (!server.listening) await new Promise<void>(r => server.once('listening', () => r()));

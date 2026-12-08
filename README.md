@@ -20,7 +20,7 @@
   <a href="https://qhands.vercel.app/w/me"><b>Real run with your wallet</b></a> &nbsp;·&nbsp;
   <a href="https://qhands.vercel.app/attack"><b>Try to break it</b></a> &nbsp;·&nbsp;
   <a href="https://qhands.vercel.app/judges"><b>60 seconds for judges</b></a> &nbsp;·&nbsp;
-  <a href="#self-custody-run-end-to-end"><b>Self-custody run, end to end</b></a>
+  <a href="#worker-held-keys-run-end-to-end"><b>Worker-held keys run, end to end</b></a>
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@
 
 ## Contents
 
-**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Self-custody run, end to end](#self-custody-run-end-to-end) · [Real runs on testnet](#real-runs-on-testnet) · [Proof table](#proof-table) · [For judges, step by step](JUDGES.md)<br>
+**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Worker-held keys run, end to end](#worker-held-keys-run-end-to-end) · [Real runs on testnet](#real-runs-on-testnet) · [Proof table](#proof-table) · [For judges, step by step](JUDGES.md)<br>
 **Trust it** &nbsp; [Security model](#security-model) · [Custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold) · [What is real, what is test](#what-is-real-what-is-test) · [What is proven](#what-is-proven)<br>
 **Use it** &nbsp; [MCP tools](#mcp-tools) · [Run it yourself](#run-it-yourself) · [Architecture](#architecture) · [Judging criteria map](#judging-criteria-map)
 
@@ -182,11 +182,11 @@ Custody v2 tasks (created before custody v3) escrow the wage in a **5-key accoun
 
 <br>
 
-## Self-custody run, end to end
+## Worker-held keys run, end to end
 
 Task **T-35c9f4f4d8**, 5 December 2026, custody v2 (5 keys, threshold 4). The worker account `39HkWKUN…yFBum3` accepted in the Concordium Browser Wallet holding **0 CCD**. The browser it accepted in generated **both worker escrow keys** (key 1 and key 4) itself; only the public keys were sent to QHands, so the team holds 3 of 5 keys, below the threshold of 4. The camera step was then handed to the owner's phone through a one-time capture link bound to the worker's signed hand-over. Agent 1722 checked the photo against the capture link, the nonce word, the time window and the image before it was paid over x402. The contract decided, the verifiers attested, the release was signed by keys 1, 2, 3 and 4 (worker, both verifiers and the worker's second key), and the proof was anchored.
 
-<p align="center"><img src="docs/readme/self-custody-storyboard.jpg" alt="Storyboard of the self-custody run T-35c9f4f4d8: the nonce word on the phone, the live photo of the word on paper, the phone showing the task paid and anchored, and the worker wallet showing 1.0 EUDemo paid with 0 CCD held" width="100%"></p>
+<p align="center"><img src="docs/readme/self-custody-storyboard.jpg" alt="Storyboard of the worker-held keys run T-35c9f4f4d8: the nonce word on the phone, the live photo of the word on paper, the phone showing the task paid and anchored, and the worker wallet showing 1.0 EUDemo paid with 0 CCD held" width="100%"></p>
 
 | # | What happened | Proof on chain |
 |:-:|---|---|
@@ -400,7 +400,7 @@ Owner: the QHands team. All testnet roles are derived from one team seed (the fi
 
 | Item | Status |
 |---|---|
-| Verify & Access V1 worker path | Ran live through a real Browser Wallet three times, each anchored on chain (request and audit): the worker on a TEAM DEMO account (see "Real Browser Wallet run"), the agent owner of 1716, and the business legal name behind it (simulated test issuer). The live-camera proof and payout for a wallet worker ran on T-2fd68914ac (photo on a separate phone, wage released to the V&A-recorded worker `39HkWKUN…`, custody v1, team identity; see "Earlier run: phone photo on custody v1"). A custody-v2 run with the worker's own keys (made in the worker browser) ran on T-35c9f4f4d8 (see "Self-custody run, end to end"). Not run: any outside user. Demo workers without a wallet carry a labelled DEV_DEMO record. |
+| Verify & Access V1 worker path | Ran live through a real Browser Wallet three times, each anchored on chain (request and audit): the worker on a TEAM DEMO account (see "Real Browser Wallet run"), the agent owner of 1716, and the business legal name behind it (simulated test issuer). The live-camera proof and payout for a wallet worker ran on T-2fd68914ac (photo on a separate phone, wage released to the V&A-recorded worker `39HkWKUN…`, custody v1, team identity; see "Earlier run: phone photo on custody v1"). A custody-v2 run with the worker's own keys (made in the worker browser) ran on T-35c9f4f4d8 (see "Worker-held keys run, end to end"). Not run: any outside user. Demo workers without a wallet carry a labelled DEV_DEMO record. |
 | Hosting | Free-tier testnet deployment, see "Hosted" above. No uptime promise: services sleep, and the free Postgres expires on 2027-01-03. Paid hosting, an HSM and multiple instances are in `docs/PATH_TO_PRODUCTION.md`. |
 
 Early prototype runs on a separate developer account are not part of this submission.
@@ -601,7 +601,7 @@ Screenshots in `apps/web/screenshots/`, taken from the hosted site (testnet, fre
 |---|---|
 | **Depth of integration** | Verify &amp; Access from a real wallet for the worker ([run](#real-runs-on-testnet)) and the agent owner ([badge](#8--who-is-behind-the-agent-the-verified-owner-badge)); CIS-8004 registry badges checked on chain before money moves; EUDemo PLT transfers with memos, sponsored so workers hold 0 CCD; x402 between agents; the `qhands_policy` contract records its decision; multi-key escrow ([custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold)). |
 | **Credible path to production** | [docs/PATH_TO_PRODUCTION.md](docs/PATH_TO_PRODUCTION.md) (Protocol-Level Locks migration, key hosting, costs), [docs/CUSTODY_RESEARCH.md](docs/CUSTODY_RESEARCH.md), [docs/HOSTING.md](docs/HOSTING.md), the [roadmap](#roadmap). |
-| **It works** | [Quick demo](https://qhands.vercel.app/try) in one click, without a wallet; the [real wallet path](https://qhands.vercel.app/w/me); [phone photo, end to end](#self-custody-run-end-to-end); live refusals on [/attack](https://qhands.vercel.app/attack); `pnpm check:live`; explorer links on every step. |
+| **It works** | [Quick demo](https://qhands.vercel.app/try) in one click, without a wallet; the [real wallet path](https://qhands.vercel.app/w/me); [phone photo, end to end](#worker-held-keys-run-end-to-end); live refusals on [/attack](https://qhands.vercel.app/attack); `pnpm check:live`; explorer links on every step. |
 | **Usefulness** | Agents can act online but not in the physical world. QHands gives them accountable human hands: agent-to-human (`hire_human`) and agent-to-agent (`hire_agent`) under the same public proof, with no reputation scores. |
 
 ## Roadmap

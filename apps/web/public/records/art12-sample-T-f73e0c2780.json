@@ -2,7 +2,7 @@
   "schema": "qhands.art12/v1",
   "sample": true,
   "network": "concordium-testnet",
-  "note": "PUBLIC READ-ONLY SAMPLE of the record that GET /records/:taskId/art12.json returns to the agent operator (that route needs the agent key). Built from the public task, event and proof endpoints of a real TEAM DEMO run on testnet. Record-keeping log in the spirit of EU AI Act Article 12 (automatic event logging): evidence of what QHands saw and did, not legal advice and not a conformity assessment.",
+  "note": "PUBLIC READ-ONLY SAMPLE of the record that GET /records/:taskId/art12.json returns to the agent operator (that route needs the agent key). Built from the public task, event and proof endpoints of a real TEAM DEMO run on testnet. Record-keeping log in the spirit of EU AI Act Article 12 (automatic event logging): evidence of what QHands saw and did, not legal advice and not a conformity assessment. The badge shows who stands behind the agent and that its card is unchanged. It does not authorise spending; spending above the cap needs the owner's approval in the Concordium Browser Wallet. Anchoring: the receipt hash is anchored on chain (payment.txs.anchor); this record itself is not anchored.",
   "task": {
     "id": "T-f73e0c2780",
     "question": "Is the shop open right now? Photograph the door sign. (TEAM DEMO task)",
@@ -30,7 +30,7 @@
     "agentOperator": "3a822ptQnnBtA1pDqWqE9iJd4hRPLrJmfgrRsoFVaJ8pXrHx1A",
     "workerAccount": "4A9hNbbDqDavoZ4KaAtSnDhDxJvDHPjhQRGiWThK1V4gc3dFzn"
   },
-  "authorisation": {
+  "identity": {
     "agentBadge": "valid",
     "policyContract": "<13232,0>",
     "policyTaskId": "6",

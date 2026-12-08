@@ -28,7 +28,7 @@ export const CHECK_TITLES: Record<CheckId, string> = {
   badge: 'Agent badge (official Concordium check)', card_hash: 'Agent card hash equals the on-chain metadata hash', payee_binding: 'Payee binding',
   worker_credential: 'Worker credential (Verify & Access record)', owner_proof: 'Owner proof (VRA and VAA anchors)', contract_decision: 'Contract decision (view_task)',
 };
-export const OUT_OF_SCOPE = ['Whether the agent\'s code is good (the badge does not prove it).', 'Whether the business behind the agent is reputable (the badge does not prove it).', 'Any reputation or rating: QHands shows identity facts only.'];
+export const OUT_OF_SCOPE = ['Whether the agent\'s code is good (the badge does not prove it).', 'Whether the business behind the agent is reputable (the badge does not prove it).', 'Any reputation or rating: QHands shows identity facts only.', 'Whether the agent is allowed to spend (the badge does not prove it; spending above the cap needs the owner\'s approval).'];
 
 export function decide(checks: Check[]): { verdict: VerdictWord; reasons: string[] } {
   const reasons: string[] = [];

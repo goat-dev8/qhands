@@ -35,7 +35,7 @@ The split between "price" and "exact amount" follows our reading of the checklis
 1. **Check the transaction before signing it.** The facilitator verifies the payer-signed transaction (checks above) and only then sponsors and settles it; the sponsor never signs a transaction taken from a frontend or an agent without that verification.
 2. **Protect the keys.** The sponsor key is a Render secret environment variable of `qhands-api`, never in the repository (a secret scan runs before every push and was run over the full history before the repository was made public) and never in a frontend.
 3. **Rate-limit.** `SponsorBudget` (per payer and global, per day) is checked before every settle; the hosted `hire_agent` adds a price cap (0.2 EUDemo) and a daily count (40); the public demo is capped at 30 runs a day.
-4. **Watch the balance.** The sponsor balance is read by hand and topped up from our own testnet accounts. There is no automatic top-up and no alert yet; this is a known gap, not a claim.
+4. **Watch the balance.** The scheduled keep-warm workflow (`.github/workflows/keep-warm.yml`, every 10 minutes during judging) reads the sponsor's CCD balance from the public wallet-proxy and fails below 1,000 CCD, which turns the run red and triggers GitHub's failed-run notice. Top-ups are still made by hand from our own testnet accounts; there is no automatic top-up.
 
 ## Code map: each facilitator check and each sponsor safeguard, with file and line
 Line numbers are for the commit that adds this section; the tests listed in each file are the first place to look if a line moves.
@@ -61,10 +61,10 @@ The earlier table in this file groups the same nine rules by topic; this one fol
 | 1. Check the transaction before signing it | `facilitator.ts:50` (budget check then library verify, then settle) and `facilitator.ts:70` (HTTP `/settle`) |
 | 2. Protect the keys | sponsor key read only from config / Render secret env: `facilitator.ts:33`, `packages/chain/src/config.ts:38-39`; repository secret scan `scripts/secret-scan.ts` |
 | 3. Rate-limit | `packages/chain/src/sponsor.ts:40` (`SponsorBudget`), `:55` (`assertAllowed`, per payer and global), `:62` (`record`); hosted `hire_agent` cap and daily count `apps/mcp/src/hosted.ts:32-38`; public demo cap `apps/api/src/demo/demo.ts:55` |
-| 4. Watch the balance | no code: the balance is read by hand (a known gap, see above) |
+| 4. Watch the balance | `.github/workflows/keep-warm.yml` step "sponsor balance alert" (alert below 1,000 CCD; top-up by hand) |
 
 ## Who pays, and a zero-CCD payer
-x402 payments are sponsored, so the payer needs EUDemo but no CCD for fees. Today the paying agent account (1716's `46Fcp…`) happens to hold 20,000 CCD from a public testnet distribution account. Showing a payer with a 0 CCD balance needs a new, separate agent registration; that is an owner decision and has not been done.
+x402 payments are sponsored, so the payer needs EUDemo but no CCD for fees. The paying agent account of 1716 (`46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ`) holds 0 CCD: its CCD was sent away in tx [5ac430ef…3f7d](https://ccdexplorer.io/testnet/transaction/5ac430ef9dcc37b4e62e20a8bc492a62a063c348fd3b9fb08fd0c99c93b03f7d), and every fee since is paid by the sponsor. Re-check it yourself: `https://wallet-proxy.testnet.concordium.com/v0/accBalance/46FcpKjf1LFJb3NSiGVZLiPGbic1U9Pztp1bBs2UfcdfJiMCXZ` reads `accountAmount` 0 (also live in `/health` as `payerCcdZero`).
 
 ## Payer identity is required, and any badge works
 The paid service verifies the paying agent's registry badge and owner binding for every call (`verifyAgentProof`): the token is registered and Active, the signer controls it, the card hash equals the on-chain metadata hash and the badge block names this token and owner. Nothing in that check assumes a team token. A non-team agent with a valid badge is accepted by the same code; we have not contacted or paid any third party.

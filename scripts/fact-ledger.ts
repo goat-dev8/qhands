@@ -120,12 +120,12 @@ export const CHECKS: FactCheck[] = [
   { id: 'web.attack.v2.keys', source: 'apps/web/src/pages/Attack.tsx', anchor: /custody v2 · (\d+) keys, threshold \d+/, fact: 'custody.v2.keys' },
   { id: 'web.attack.v2.threshold', source: 'apps/web/src/pages/Attack.tsx', anchor: /custody v2 · \d+ keys, threshold (\d+)/, fact: 'custody.v2.threshold' },
   { id: 'web.attack.v1.threshold', source: 'apps/web/src/pages/Attack.tsx', anchor: /custody v1 · \d+ keys, threshold (\d+)/, fact: 'custody.v1.threshold' },
-  { id: 'web.copy.new-tasks.version', source: 'apps/web/src/lib/copy.ts', anchor: /New tasks use custody v(\d)/, fact: 'custody.newTasks', all: true },
+  { id: 'web.copy.new-tasks.version', source: 'apps/web/src/lib/copy.ts', anchor: /security sentence for NEW tasks \(custody v(\d)\)/, fact: 'custody.newTasks', all: true },
   // --prod: the deployed site bundle and the live API
   { id: 'prod.web.attack.v3.keys', source: 'prod:web', anchor: /custody v3 · (\d+) keys, all needed/, fact: 'custody.v3.keys' },
   { id: 'prod.web.attack.v2.threshold', source: 'prod:web', anchor: /custody v2 · \d+ keys, threshold (\d+)/, fact: 'custody.v2.threshold' },
   { id: 'prod.web.judges.v3.keys', source: 'prod:web', anchor: /custody v3 for new tasks: (\d+) keys, threshold \d+/, fact: 'custody.v3.keys' },
-  { id: 'prod.web.new-tasks.version', source: 'prod:web', anchor: /New tasks use custody v(\d)/, fact: 'custody.newTasks', all: true },
+  { id: 'prod.web.new-tasks.version', source: 'prod:web', anchor: /custody v(\d) for new tasks/, fact: 'custody.newTasks', all: true },
   { id: 'prod.audit.refunded', source: 'prod:api:/audit', json: 'totals.refundedMicro', fact: 'eudemo.refundedMicro', kind: 'text' },
   { id: 'prod.audit.released', source: 'prod:api:/audit', json: 'totals.releasedMicro', fact: 'eudemo.releasedMicroAtLeast', kind: 'min' },
 ];

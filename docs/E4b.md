@@ -42,7 +42,7 @@ The account's credential threshold is **4 of 4 distinct keys** (Concordium check
 
 ## What v3 does NOT claim (read this)
 
-- **On the hosted demo the worker is a labelled TEAM DEMO account, so the team holds both worker keys** (the demo has to sign for the worker). A hosted demo run therefore does not show worker-side independence; it shows that the design works on chain. The self-custody run with a real browser holding both worker keys is a separate, labelled team test account. A real worker's keys never leave the worker's browser.
+- **On the hosted demo the worker is a labelled TEAM DEMO account, so the team holds both worker keys** (the demo has to sign for the worker). A hosted demo run therefore does not show worker-side independence; it shows that the design works on chain. The worker-held keys run with a real browser holding both worker keys is a separate, labelled team test account. A real worker's keys never leave the worker's browser.
 - **What remains is the worker (both keys) and both verifier services colluding.** The worker holds two keys and each verifier service holds one; the same operator still runs both services today. Protocol-Level Locks are the end state.
 - **The hirer's approval is not a custody key.** With no hirer key on the escrow, verifier A checks the hirer's approval signature against the agent public key announced at hire, passed in the attest request. This is a policy input checked by the service, not something the chain enforces.
 - v1 and v2 tasks are unchanged. For them E4b stays open as described below. The hosted sweeper does **not** refund v2 tasks by itself: it only opens the refund request, and the v2 refund still needs the hirer's agent signature from a process that holds that key.
