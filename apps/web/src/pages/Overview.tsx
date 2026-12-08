@@ -24,6 +24,10 @@ export default function Overview() {
   const agent = useQuery({ queryKey: ['agent', '1716'], retry: 0, refetchInterval: 15_000, queryFn: () => api('/agents/1716', z.object({ agentToken: z.string(), tasks: z.array(TaskSchema) }).passthrough()) });
   const newest = agent.data?.tasks[0];
   const hc = newest ? hireCurrentFromStatus(newest.status) : 0;
+  // only a hire in progress shows a stepper; otherwise the door links to the newest finished (released) hire, never a stepper stuck at its last step
+  const inProgress = !!newest && hc > 0 && hc < HIRE_STEPS.length && Date.parse(newest.deadline) > Date.now() && ['posted', 'accepted', 'escrow_funded', 'proof_submitted', 'approved'].includes(newest.status);
+  const done = agent.data?.tasks.find(t => t.status === 'released');
+  const finished = !inProgress && !!done;
   const d = strip.data?.n;
   return (
     <div className="space-y-10">
@@ -34,8 +38,10 @@ export default function Overview() {
           <div className="mt-6 flex flex-wrap items-center gap-3"><Link to={wj.to} className={linkBtn('primary')} data-testid="door-work">Continue: {wj.next} <span className="arr" aria-hidden>→</span></Link>{wj.account && <span className="text-[14.5px] text-muted">{wj.isDemo ? 'TEAM DEMO worker account' : 'Account saved'}</span>}</div>
         </Door></Reveal>
         <Reveal delay={80}><Door title="I build agents" sub="Hire a verified human from your own agent.">
-          <Stepper className="mt-6" labels={HIRE_STEPS} current={hc} label="Hire journey" />
-          <div className="mt-6 flex flex-wrap items-center gap-3"><Link to={newest && hc >= 5 ? `/proof/${newest.id}` : "/agents/1716"} className={linkBtn('quiet')} data-testid="door-agent">{newest ? (hc >= 5 ? 'See the newest proof' : `Continue: ${nextLabel(HIRE_STEPS, hc)}`) : 'Open the agent console'} <span className="arr" aria-hidden>→</span></Link><span className="text-[14.5px] text-muted">{newest ? <>Agent 1716, newest task <Link className="num underline" to={`/proof/${newest.id}`}>{newest.id}</Link></> : 'Agent 1716 (team demo)'}</span></div>
+          {!inProgress
+            ? <p className="mt-6 text-[15px] text-muted" data-testid="hire-steps">The hire runs in {HIRE_STEPS.length} steps: {HIRE_STEPS.join(' · ')}.</p>
+            : <Stepper className="mt-6" labels={HIRE_STEPS} current={hc} label="Hire journey" />}
+          <div className="mt-6 flex flex-wrap items-center gap-3"><Link to={finished ? `/proof/${done!.id}` : "/agents/1716"} className={linkBtn('quiet')} data-testid="door-agent">{finished ? 'See a finished hire (team agent 1716)' : inProgress ? `Continue: ${nextLabel(HIRE_STEPS, hc)}` : 'Open the agent console'} <span className="arr" aria-hidden>→</span></Link><span className="text-[14.5px] text-muted">{finished ? <>Task <Link className="num underline" to={`/proof/${done!.id}`}>{done!.id}</Link></> : newest ? <>Newest task <Link className="num underline" to={`/proof/${newest.id}`}>{newest.id}</Link></> : 'Agent 1716 (team-run)'}</span></div>
         </Door></Reveal>
       </div>
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3" data-testid="kpis">

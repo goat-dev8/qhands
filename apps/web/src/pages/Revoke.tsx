@@ -5,7 +5,7 @@ import { A } from '../components/A';
 export default function Revoke() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <PageHead title="Revoke it. The payment stops." lead="Expire the worker record on chain, watch the payment refuse, restore it, watch it pass. Testnet, TEAM DEMO worker." />
+      <PageHead title="Revocation, replayed from chain" lead="A recorded testnet run: a TEAM DEMO worker record was expired on chain, the payment decision was refused, the record was restored and the same call passed. Every step links to its transaction." />
       <RevokePanel />
       <p className="text-[15px] text-muted">More refusals: <A to="/attack" className="underline">/attack</A>. The same-name pair: <A to="/impostor" className="underline">/impostor</A>.</p>
     </div>

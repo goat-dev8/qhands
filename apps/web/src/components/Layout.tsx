@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
+import { NavLink, Navigate, Outlet, Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useNewestReleased } from '../lib/live';
@@ -10,6 +10,7 @@ import { Icon } from './Logo';
 import { Mark } from '../design/Logo';
 import { Fold } from '../design/blocks';
 import { MotionConfig } from 'framer-motion';
+import { useDesktop } from './ux/useDesktop';
 
 type Item = readonly [to: string, label: string, icon: string];
 const MAIN: Item[] = [['/app', 'Overview', 'overview'], ['/try', 'Watch a hire', 'run'], ['/w/me', 'Work a task', 'wallet'], ['/w', 'Tasks near you', 'pin'], ['/agents/1716', 'Hire from your agent', 'agent'], ['/attack', 'Break it', 'keys']];
@@ -46,6 +47,8 @@ export const Brand = ({ to = '/' }: { to?: string }) => <Link to={to} className=
 
 export function Layout() {
   const { pathname } = useLocation();
+  // /agents without a token: the team agent's page (there is one public agent page per token)
+  if (pathname === '/agents' || pathname === '/agents/') return <Navigate to="/agents/1716" replace />;
   return <MotionConfig reducedMotion="user">{pathname === '/' ? <LandingFrame /> : <AppShell />}</MotionConfig>;
 }
 
@@ -53,8 +56,9 @@ function AppShell() {
   const { pathname } = useLocation();
   const latest = useNewestReleased(!MOCK);
   const proof: Item[] = [...(latest.data?.id ? [[`/proof/${latest.data.id}`, 'Newest proof', 'proof'] as Item] : []), ...PROOF];
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); const desktop = useDesktop();
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { if (desktop) setOpen(false); }, [desktop]);
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [open]);
   const active = (to: string) => (to === '/app' || to === '/w' ? pathname === to : pathname === to || pathname.startsWith(to + '/'));
   const item = ([to, label, icon]: Item, onNav?: () => void) => (
@@ -63,24 +67,24 @@ function AppShell() {
   const nav = (onNav?: () => void) => (<nav aria-label="App"><ul className="flex flex-col gap-0.5">{MAIN.map(i => item(i, onNav))}</ul><p className="mx-3 mb-1 mt-5 text-[14px] text-dim">Proof</p><ul className="flex flex-col gap-0.5">{proof.map(i => item(i, onNav))}</ul></nav>);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-4 overflow-y-auto border-r border-line px-3 py-5 lg:flex" aria-label="Sidebar">
+      {/* one menu in the DOM: the sidebar on wide screens; on phones and tablets the bottom tabs and their "More" sheet */}
+      {desktop && <aside className="sticky top-0 hidden h-dvh flex-col gap-4 overflow-y-auto border-r border-line px-3 py-5 lg:flex" aria-label="Sidebar">
         <div className="px-2"><Brand to="/app" /></div>
         {nav()}
         <div className="mt-auto flex flex-col gap-3 border-t border-line px-2 pt-4"><Status /><Link to="/" className="inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-muted hover:text-ink"><span aria-hidden>←</span> Back to site</Link></div>
-      </aside>
+      </aside>}
       <div className="flex min-h-dvh min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-line bg-paper/95 px-4 py-2 backdrop-blur lg:hidden">
           <Brand to="/app" /><span className="ml-auto"><Status /></span>
-          <button type="button" onClick={() => setOpen(true)} aria-label="Open all pages" aria-expanded={open} aria-haspopup="dialog" className="grid size-11 place-items-center rounded-xl border border-line"><Icon name="menu" /></button>
         </header>
         <main className="w-full max-w-[1240px] flex-1 px-4 pb-28 pt-6 sm:px-8 sm:pt-9 lg:pb-14"><Outlet /></main>
         <Foot />
       </div>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/95 px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden" aria-label="Tabs">
+      {!desktop && <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/95 px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden" aria-label="Tabs">
         {TABS.map(([to, label, icon]) => <NavLink key={to} to={to} end aria-current={active(to) ? 'page' : undefined} className={`grid min-h-12 justify-items-center gap-0.5 py-1 text-[13px] font-semibold ${active(to) ? 'text-signal' : 'text-muted'}`}><Icon name={icon} />{label}</NavLink>)}
-        <button type="button" onClick={() => setOpen(true)} className="grid min-h-12 justify-items-center gap-0.5 py-1 text-[13px] font-semibold text-muted"><Icon name="more" />More</button>
-      </nav>
-      {open && (
+        <button type="button" onClick={() => setOpen(true)} aria-label="More pages" aria-expanded={open} aria-haspopup="dialog" className="grid min-h-12 justify-items-center gap-0.5 py-1 text-[13px] font-semibold text-muted"><Icon name="more" />More</button>
+      </nav>}
+      {open && !desktop && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/60 lg:hidden" onClick={() => setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="All pages" onClick={e => e.stopPropagation()} className="h-full w-[min(86vw,340px)] overflow-y-auto border-l border-line bg-card px-3 pb-6 pt-4">
             <div className="mb-3 flex items-center justify-between px-2"><Brand to="/app" /><button type="button" onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded-xl hover:bg-raise" aria-label="Close"><Icon name="close" /></button></div>

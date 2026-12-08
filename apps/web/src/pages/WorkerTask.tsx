@@ -17,6 +17,7 @@ import { Capture, type Captured } from '../components/Capture';
 import { WhoBehindSheet } from '../components/WhoBehindSheet';
 import { useAgentProofs } from '../lib/agentProofs';
 import { Btn, Card, ErrorBox, Flap, Mono, Sk, Source, Tag, TxLink, linkBtn } from '../components/ui';
+import { publicTitle } from '../components/ux/taskLabel';
 const MapView = lazy(() => import('../components/MapView'));
 
 const TaskEnv = z.object({ task: TaskSchema });
@@ -135,17 +136,26 @@ export default function WorkerTask() {
   const act = nextAction(t.status);
   const mine = !!creds && creds.workerAccount === t.worker;
   const locked = ['escrow_funded', 'proof_submitted', 'approved', 'released'].includes(t.status);
+  // a released or refunded task is over: no journey stepper, no wallet step, no warning; just where it ended and the proof
+  const closed = t.status === 'released' || t.status === 'refunded';
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <Link to="/w" className="inline-flex min-h-11 items-center text-[15px] font-semibold underline">← All tasks</Link>
-      <WorkJourney hideNext />
+      {!closed && <WorkJourney hideNext />}
       <div>
-        <h1 className="headline text-[32px] sm:text-[44px]">{t.question}</h1>
+        <h1 className="headline text-[32px] sm:text-[44px]" title={t.question}>{publicTitle(t.question)}</h1>
         <p className="mt-1 text-sm text-muted"><span className="num">{eudemo(t.wageMicro)}</span> EUDemo (test token) · {t.status === 'posted' ? timeLeft(t.deadline) : t.status} · within <span className="num">{t.radiusM}</span> m of {t.place.label || 'the place'} · agent #{t.agentToken}</p>
         <Btn tone="quiet" className="mt-2" onClick={() => setSheet(true)}>Who's behind this agent</Btn>
       </div>
-      <Suspense fallback={<Sk className="h-64 w-full sm:h-[420px]" />}><MapView center={t.place} pins={[{ id: t.id, lat: t.place.lat, lon: t.place.lon, label: eudemo(t.wageMicro), selected: true, radiusM: t.radiusM }]} onPick={noop} /></Suspense>
+      {closed && (
+        <Card>
+          <p className="flex flex-wrap items-center gap-3" data-testid="closed-status"><Link to={`/proof/${t.id}`} className="font-semibold underline decoration-signal underline-offset-4">{t.status === 'released' ? 'Released' : 'Refunded'} · see proof</Link></p>
+          <p className="mt-2 text-sm text-muted">{t.status === 'released' ? <>{eudemo(t.wageMicro)} EUDemo went to the worker{mine ? ' (you): it is in your account, 0 CCD held, fee sponsored' : ''}.</> : <>No proof came by the deadline, so the wage went back to the account that funded the escrow.</>}</p>
+          <p className="mt-2 flex flex-wrap gap-3 text-sm">{t.txs.release && <TxLink hash={t.txs.release.hash} label="release tx" />}{t.txs.refund && <TxLink hash={t.txs.refund.hash} label="refund tx" />}{t.txs.anchor && <TxLink hash={t.txs.anchor.hash} label="proof anchor" />}</p>
+        </Card>
+      )}
+      <div className={closed ? 'pb-20 sm:pb-0' : ''} data-testid="map-wrap"><Suspense fallback={<Sk className="h-64 w-full sm:h-[420px]" />}><MapView center={t.place} pins={[{ id: t.id, lat: t.place.lat, lon: t.place.lon, label: eudemo(t.wageMicro), selected: true, radiusM: t.radiusM }]} onPick={noop} /></Suspense></div>
 
       {t.status === 'posted' && (
         <Card>
@@ -156,9 +166,9 @@ export default function WorkerTask() {
           {accept.isError && <div className="mt-3"><ErrorBox>{plain(accept.error)}{accept.error instanceof ApiError && accept.error.body.error === 'worker_not_verified' ? ' Verify with Concordium Verify & Access on your worker page (/w/me) first, or use the TEAM DEMO worker account for the no-wallet demo.' : ''}</ErrorBox></div>}
         </Card>
       )}
-      {t.status !== 'posted' && !mine && <ErrorBox>This task was accepted on another device or browser, so this browser has no key for it.</ErrorBox>}
+      {t.status !== 'posted' && !mine && !closed && <ErrorBox>This task was accepted on another device or browser, so this browser has no key for it.</ErrorBox>}
 
-      {mine && (
+      {mine && !closed && (
         <Card>
           {locked && (
             <div className="mb-5 rounded-xl border border-line bg-raise p-4" data-testid="wage-chip">

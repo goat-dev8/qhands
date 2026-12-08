@@ -14,6 +14,10 @@ import { OwnerProofCard } from '../components/OwnerProofCard';
 import { Stepper } from '../design/Stepper';
 import { HIRE_STEPS, hireCurrentFromStatus } from '../design/journeys';
 import { Tabs } from '../design/blocks';
+import { taskLabel } from '../components/ux/taskLabel';
+import { useOwnerConnected } from '../components/ux/useOwnerWallet';
+
+const TEAM_AGENTS = ['1716', '1722'];
 
 interface Kit { agentToken: string; tasks: Record<string, string>; kemSecretKey: string; label?: string }
 const parseKit = (s: string): Kit => { const k = JSON.parse(s); if (!k || typeof k.kemSecretKey !== 'string' || typeof k.tasks !== 'object') throw new Error('This is not a QHands owner key file.'); return k; };
@@ -24,11 +28,15 @@ export default function Agent() {
   const [kitErr, setKitErr] = useState('');
   const q = useQuery({ queryKey: ['agent', token], retry: 0, refetchInterval: 8000, queryFn: () => api(`/agents/${token}`, z.object({ agentToken: z.string(), tasks: z.array(TaskSchema), note: z.string() })) });
   const load = async (f?: File) => { if (!f) return; try { setKit(parseKit(await f.text())); setKitErr(''); } catch (e) { setKitErr(plain(e)); } };
+  const shown = q.data?.agentToken ?? token; const team = TEAM_AGENTS.includes(shown);
+  // owner wording only once the Browser Wallet is connected to this site with the agent's owner account
+  const owner = useOwnerConnected(q.data?.tasks[0]?.ownerAccount);
   return (
     <div className="space-y-5">
-      <PageHead title={<>Agent #{q.data?.agentToken ?? token}: owner console</>} lead="Your hires, their proofs and sealed photos. Decrypted only in this browser." />
+      <PageHead title={owner ? <>Agent #{shown}: owner console</> : <>Agent #{shown}{team ? ' (team-run)' : ''}: hires and proofs</>}
+        lead={owner ? 'Your hires, their proofs and sealed photos. Decrypted only in this browser.' : 'Every hire of this agent and its public proof. Sealed photos open only with the owner key, in the owner\'s browser.'} />
       <Journey tasks={q.data?.tasks} />
-      {['1716', '1722'].includes(q.data?.agentToken ?? token) && <p><TeamDemo /> <span className="text-sm text-muted">Team-run agent, not an outside user.</span></p>}
+      {team && <p><TeamDemo /> <span className="text-sm text-muted">Team-run agent, not an outside user.</span></p>}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-3 lg:order-1">
       {q.isLoading && <Sk className="h-32 w-full" />}
@@ -41,7 +49,7 @@ export default function Agent() {
       <Connect />
       <OwnerProofCard token={token} compact />
       <Card>
-        <h2 className="headline text-[21px]">Owner key</h2>
+        <h2 className="headline text-[21px]">{owner ? 'Your owner key' : 'Owner key (for the agent\'s owner)'}</h2>
         {kit ? <p className="mt-1 text-sm"><Tag kind="pass">key loaded</Tag> {kit.label ? <span className="text-muted">{kit.label}</span> : null} · {Object.keys(kit.tasks).length} task key(s)</p>
           : <p className="mt-1 text-sm text-muted">No key loaded: you can read public data but not open sealed photos.</p>}
         <label className="mt-3 inline-flex min-h-12 cursor-pointer items-center rounded-full bg-signal px-5 text-[15px] font-semibold text-paper focus-within:outline focus-within:outline-3 focus-within:outline-signal hover:brightness-105">Load key file (stays on this device)<input type="file" accept="application/json,.json" className="sr-only" onChange={e => void load(e.target.files?.[0])} /></label>
@@ -71,7 +79,7 @@ function TaskRow({ t, kit }: { t: Task; kit: Kit | null }) {
   };
   return (
     <Card>
-      <div className="flex flex-wrap items-center gap-2"><span className="hash font-semibold">{t.id}</span><Tag kind={t.status === 'released' ? 'pass' : 'neutral'}>{t.displayStatus ?? t.status}</Tag><span className="num text-sm">{eudemo(t.wageMicro)} EUDemo</span><button className="ml-auto min-h-11 font-semibold underline" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Open'}</button></div>
+      <div className="flex flex-wrap items-center gap-2"><span className="hash font-semibold">{t.id}</span><Tag kind={t.status === 'released' ? 'pass' : 'neutral'}><span data-testid="task-status">{taskLabel(t)}</span></Tag><span className="num text-sm">{eudemo(t.wageMicro)} EUDemo</span><button className="ml-auto min-h-11 font-semibold underline" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Open'}</button></div>
       <p className="text-sm text-muted">{t.question}</p>
       {open && (
         <div className="mt-3 space-y-3 border-t border-line pt-3 text-sm">
@@ -101,10 +109,10 @@ function ProofFacts({ id }: { id: string }) {
 
 function Journey({ tasks }: { tasks: Task[] | undefined }) {
   const t = tasks?.[0]; if (!t) return null;
-  const cur = hireCurrentFromStatus(t.status);
+  const cur = hireCurrentFromStatus(t.status); const label = taskLabel(t); const stale = label === 'stale, never funded';
   return (
     <section aria-label="Newest hire" className="grid items-center gap-5 rounded-3xl border border-line bg-card p-5 sm:grid-cols-[minmax(0,1fr)_auto]">
-      <div><p className="text-[15px] text-muted">Newest hire <span className="hash">{t.id}</span></p><div className="mt-3"><Stepper labels={HIRE_STEPS} current={cur} label="Hire steps for the newest task" /></div></div>
+      <div><p className="text-[15px] text-muted">Newest hire <span className="hash">{t.id}</span>{stale ? <>: {label}. No wage was locked for it.</> : null}</p>{!stale && <div className="mt-3"><Stepper labels={HIRE_STEPS} current={cur} label="Hire steps for the newest task" /></div>}</div>
       {t.status === "released" && t.txs.release && <p className="text-[15px] text-muted sm:text-right">Release transaction<br /><TxLink hash={t.txs.release.hash} /></p>}
     </section>
   );
