@@ -34,7 +34,7 @@
 > Concordium **testnet** only, with the **EUDemo** test token. No mainnet, no real funds, and no contract ever holds funds.
 
 > [!TIP]
-> **Re-check every public claim yourself, with no keys and no account:** `npx qhands-verify@0.2.0 claims` *(after publish; until then `pnpm check:live` from a checkout)*. It prints PASS, FAIL or UNKNOWN for each claim, read from the hosted services and the Concordium testnet node.
+> **Re-check every public claim yourself, with no keys and no account:** `npx qhands-verify@0.2.0 claims`. It prints PASS, FAIL or UNKNOWN for each claim, read from the hosted services and the Concordium testnet node.
 
 <br>
 

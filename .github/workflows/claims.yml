@@ -26,13 +26,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: claims (check:live log, plus the qhands-verify claims JSON built from this checkout)
         id: run
-        # after qhands-verify 0.2.0 is on npm, the second command becomes: npx --yes qhands-verify@0.2.0 claims --json > claims-latest.json
         run: |
           set +e
           pnpm check:live:log > claims-latest.log 2>&1; live=$?
-          pnpm exec tsx packages/verify/src/cli.ts claims --json > claims-latest.json 2> claims-stderr.txt; cli=$?
+          npx --yes qhands-verify@0.2.0 claims --json > claims-latest.json 2> claims-stderr.txt; cli=$?
           cat claims-latest.log
-          echo "live=$live cli=$cli" >> "$GITHUB_OUTPUT"
+          { echo "live=$live"; echo "cli=$cli"; } >> "$GITHUB_OUTPUT"   # one key per line
           exit 0
       - name: secret scan before push
         run: node packages/verify/tools/status-scan.mjs --allow docs/public-hashes.txt claims-latest.log claims-latest.json

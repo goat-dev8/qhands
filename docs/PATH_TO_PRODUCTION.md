@@ -18,7 +18,7 @@ The money rule today and tomorrow: **The contract records the decision on chain.
 
 ### 1.1 What switching to mainnet changes
 
-**Testnet stays the primary deployment.** Nothing of QHands is deployed on mainnet today: no contract, no registry entry, no escrow and no account. A mainnet account itself needs a verified identity from a mainnet identity provider, so even the first mainnet transaction waits for a real identity. `npx qhands-verify claims --network mainnet --dry` (after publish) prints, check by check, what would pass on mainnet today and what needs a deploy; it only reads.
+**Testnet stays the primary deployment.** Nothing of QHands is deployed on mainnet today: no contract, no registry entry, no escrow and no account. A mainnet account itself needs a verified identity from a mainnet identity provider, so even the first mainnet transaction waits for a real identity. `npx qhands-verify@0.2.0 claims --network mainnet --dry` prints, check by check, what would pass on mainnet today and what needs a deploy; it only reads.
 
 | Part | Testnet today | Mainnet |
 |---|---|---|
@@ -132,7 +132,7 @@ No lawyer has reviewed QHands. The points below are the questions to answer befo
 ## 9. Audit
 
 - An independent review of `qhands_policy` (Rust), the verifier co-signing rules, the escrow factory protocol, the sealed-proof format and the receipt formats. **Required before any mainnet value.** No auditor has been engaged.
-- Done: the verification CLI is published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify) (0.1.1 today; 0.2.0 adds `claims`, `registry` and `reconcile` after publish) and the GitHub Action as [`goat-dev8/qhands-verify-action@v1`](https://github.com/goat-dev8/qhands-verify-action), so third parties can re-check history and receipts without trusting QHands. The action is also listed on the [GitHub Marketplace](https://github.com/marketplace/actions/qhands-verify).
+- Done: the verification CLI is published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify) (0.2.0, which adds `claims`, `registry` and `reconcile`) and the GitHub Action as [`goat-dev8/qhands-verify-action@v1`](https://github.com/goat-dev8/qhands-verify-action), so third parties can re-check history and receipts without trusting QHands. The action is also listed on the [GitHub Marketplace](https://github.com/marketplace/actions/qhands-verify).
 
 ## 10. Real money
 
