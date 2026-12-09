@@ -10,6 +10,8 @@ const Anchor = z.object({ canonical: z.string(), questionHash: z.string(), ancho
 const eud = (m: string) => (Number(m) / 1e6).toString();
 const EXPLORER = (h: string) => `https://ccdexplorer.io/testnet/transaction/${h}`;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+/** Shows the coordinates in the question rounded to two decimals (about 1 km); the hash and the anchor cover the exact text. */
+const roundPlace = (t: string) => String(t).replace(/(-?\d{1,3}\.\d{2})\d+,(-?\d{1,3}\.\d{2})\d+/g, '$1…,$2… (rounded)');
 
 /**
  * Owner consent for a hire above the wage cap. The question comes from the agent in the URL hash. Two ways: the owner's Concordium wallet
@@ -62,7 +64,7 @@ export default function Consent() {
         <dl className="grid gap-1 text-sm">
           <div><dt className="inline font-semibold">Agent token: </dt><dd className="inline">{q.agentToken}</dd></div>
           <div><dt className="inline font-semibold">Wage: </dt><dd className="inline">{eud(q.wageMicro)} EUDemo (test token)</dd></div>
-          <div><dt className="inline font-semibold">Task: </dt><dd className="inline">{q.task}</dd></div>
+          <div><dt className="inline font-semibold">Task: </dt><dd className="inline" title="The approval covers the exact place; it is shown here rounded to about 1 km.">{roundPlace(q.task)}</dd></div>
           <div><dt className="inline font-semibold">Worker: </dt><dd className="inline">{q.worker}</dd></div>
           <div><dt className="inline font-semibold">Deadline: </dt><dd className="inline">{q.deadline}</dd></div>
         </dl>
