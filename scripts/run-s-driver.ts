@@ -29,7 +29,7 @@ const workerAccount: string = resume ? resume.workerAccount : args[0]!;
 const withConsent: boolean = resume ? !!resume.withConsent : args.includes('--consent');
 const wageMicro = resume?.wageMicro ?? String(Math.round(Number(flag('--wage') ?? (withConsent ? '1.5' : '0.5')) * 1e6));
 if (!workerAccount || workerAccount.length !== 50) { console.error('usage: run-s-driver.ts <50-char worker account> [--consent] [--wage n] [--label x] | --resume <state-file>'); process.exit(2); }
-const QUESTION = 'Photograph the sign of the shop in front of you with this task\'s word handwritten on paper and held next to the sign, so both can be read in one photo.';
+const QUESTION = 'Photograph the protein tub in front of you with this task\'s word handwritten on paper held next to it, so the label (brand, flavour, expiry) and the word can be read in one photo.';
 
 async function retry<T>(what: string, f: () => Promise<T>, tries = 8): Promise<T> {
   for (let i = 1; ; i++) { try { return await f(); } catch (e) { if (i >= tries) throw e; const w = Math.min(30_000, 1500 * 2 ** i); log(`${what}: ${safeErr(e).slice(0, 140)}; retry ${i} in ${Math.round(w / 1000)}s`); await sleep(w); } }
@@ -69,7 +69,7 @@ try {
       save({ loc: { lat: loc.lat, lon: loc.lon }, deadline }); log(`location received (accuracy ${Math.round(loc.accuracyM)} m)`);
     }
     deadline = st.deadline;
-    const hire = { question: QUESTION, place: { lat: st.loc.lat, lon: st.loc.lon, label: 'shop sign' }, radiusM: 300, wageMicro, deadline, agentClient: 'run-s-driver', agentModel: 'none (scripted driver)' };
+    const hire = { question: QUESTION, place: { lat: st.loc.lat, lon: st.loc.lon, label: 'protein tub (home)' }, radiusM: 50, wageMicro, deadline, agentClient: 'run-s-driver', agentModel: 'none (scripted driver)' };
     let consentTx: string | undefined;
     if (withConsent) {
       const q = hireHumanQuestion({ agentToken: token, question: hire.question, place: hire.place, radiusM: hire.radiusM, wageMicro, deadline });
