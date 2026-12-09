@@ -17,11 +17,11 @@ PASS    L6   The QHands agent badge is valid in the Concordium agent registry (t
 PASS    L7   The qhands_policy contract on testnet has the registered verifier, is not paused, and answers view_config
             contract <13225,0>, next task id 19
 PASS    L7b  The A2A qhands_policy instance (new hosted tasks) has the same verifier, is not paused, and answers view_config
-            contract <13232,0>, next task id 37
+            contract <13232,0>, next task id 39
 PASS    L8   A hosted task released its wage on chain: EUDemo moved escrow to worker, memo HND1A:<attest tx>, and the receipt hash is anchored
-            task T-c7ad972a9c: release f4945051d2..., anchor 559f6102f1...
+            task T-2d156bb699: release 41e6c70475..., anchor 72082f9493...
 PASS    L9   Every task of the hosted service uses a distinct escrow credential index (no reuse)
-            40 task escrows, all distinct
+            42 task escrows, all distinct
 PASS    L10  No-show refund: a funded task with no proof was refunded to the account that funded it after deadline + 24 h, tied to the attest_refund tx (evidence/no-show-*.json)
             task T-a3509b4611: refund 53f010cf02... back to the funder 46FcpKjf..., memo QHR3, attest_refund 14a6e2d37c..., keys 0,1,2,3
 PASS    L11  x402 is hosted: facilitator, QHands paid service (1716) and worker-agent 1722 are up; the paid endpoints answer 402 before payment
