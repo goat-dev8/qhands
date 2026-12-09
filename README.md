@@ -20,7 +20,7 @@
   <a href="https://qhands.vercel.app/w/me"><b>Real run with your wallet</b></a> &nbsp;·&nbsp;
   <a href="https://qhands.vercel.app/attack"><b>Try to break it</b></a> &nbsp;·&nbsp;
   <a href="https://qhands.vercel.app/judges"><b>60 seconds for judges</b></a> &nbsp;·&nbsp;
-  <a href="#worker-held-keys-run-end-to-end"><b>Worker-held keys run, end to end</b></a>
+  <a href="#live-run-9-december-a-paid-photo-and-a-refused-one"><b>Live run: paid, then refused</b></a>
 </p>
 
 <p align="center">
@@ -40,8 +40,8 @@
 
 ## Contents
 
-**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Worker-held keys run, end to end](#worker-held-keys-run-end-to-end) · [Real runs on testnet](#real-runs-on-testnet) · [Proof table](#proof-table) · [For judges, step by step](JUDGES.md)<br>
-**Trust it** &nbsp; [Security model](#security-model) · [Custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold) · [What is real, what is test](#what-is-real-what-is-test) · [What is proven](#what-is-proven)<br>
+**See it** &nbsp; [How a hire works](#how-a-hire-works) · [Tour of the product](#tour-of-the-product) · [Live run, 9 December](#live-run-9-december-a-paid-photo-and-a-refused-one) · [Worker-held keys run, end to end](#worker-held-keys-run-end-to-end) · [Real runs on testnet](#real-runs-on-testnet) · [Proof table](#proof-table) · [For judges, step by step](JUDGES.md)<br>
+**Trust it** &nbsp; [Security model](#security-model) · [Custody v3](#9--custody-v3-four-keys-all-four-needed-no-hirer-key) · [What is real, what is test](#what-is-real-what-is-test) · [What is proven](#what-is-proven)<br>
 **Use it** &nbsp; [MCP tools](#mcp-tools) · [Run it yourself](#run-it-yourself) · [Architecture](#architecture) · [Judging criteria map](#judging-criteria-map)
 
 ## How a hire works
@@ -71,37 +71,37 @@ sequenceDiagram
     A->>Q: receipt / task_status (explorer links)
 ```
 
-<sub>Steps 4 and 10 show custody v3, used by every new task: 4 keys (worker, worker B, verifier A, verifier B), all 4 needed, no hirer key. Tasks created before it used custody v2 (5 keys, threshold 4) or, like the phone run below, the 4-key, threshold-3 escrow; see <a href="#security-model">Security model</a>.</sub>
+<sub>Steps 4 and 10 show custody v3, used by every new task: 4 keys (worker, worker B, verifier A, verifier B), all 4 needed, no hirer key. Tasks created before it used custody v2 (5 keys, threshold 4) or, like the earlier phone run T-2fd68914ac, the 4-key, threshold-3 escrow; see <a href="#security-model">Security model</a>.</sub>
 
 ## Tour of the product
 
-Every screenshot below was taken from production (`qhands.vercel.app`) on 5 December 2026, at 1440 px wide unless marked.
+Every screenshot below was taken from production (`qhands.vercel.app`) on 9 December 2026, at 1440 px wide unless marked. Phone screens are from the project owner's phone during the live run.
 
 ### 1 · The landing page
 
 <table>
 <tr>
-<td width="72%"><img src="docs/readme/landing-1440.png" alt="Landing page at 1440 px: headline 'Give any AI agent hands.', two buttons and the animated Quorum figure"></td>
+<td width="72%"><img src="docs/readme/landing-1440.png" alt="Landing page at 1440 px: headline 'Your agent can't go there. A verified human can.', the four-key figure with all four keys signed, and the newest released task T-2d156bb699"></td>
 <td width="28%" valign="top"><img src="docs/readme/home-390.png" alt="Landing page on a 390 px phone"><br><sub>390 px</sub></td>
 </tr>
 </table>
 
-One headline, one line, two ways in. The figure is drawn from the newest released task and links each step to its transaction.
+One headline, one line, two ways in. The figure is drawn from the newest released task (here the live run [`T-2d156bb699`](https://qhands.vercel.app/proof/T-2d156bb699), 1.5 EUDemo) and links each step to its transaction. The counters under it are read live from `/funnel/live`, `/audit` and `/history`.
 
 ### 2 · Quick demo: the whole loop, no wallet
 
-<img src="docs/readme/quick-demo-1440.png" alt="Quick demo after a finished run: 11 of 11 steps, 139.5 s, 3 of 4 keys signed the release, the rings figure in its released state">
+<img src="docs/readme/quick-demo-1440.png" alt="Quick demo before a run: five steps (Ask, Lock the wage, Accepted, Photo sealed, Four keys release), the custody v3 figure with four keys, 0 of 11 actions logged, 0 of 4 keys signed, 30 runs left today">
 
 <table>
 <tr>
 <td width="62%" valign="top">
 
-One click on [`/try`](https://qhands.vercel.app/try) runs the full loop on Concordium testnet: an agent hires a human, the wage is locked, a sealed photo is approved, the wage lands and the signed proof is anchored. It uses labelled **TEAM DEMO** accounts, not yours. Every step shows its transaction link and how long it took; the run in this screenshot took 139.5 s end to end.
+One click on [`/try`](https://qhands.vercel.app/try) runs the full loop on Concordium testnet: an agent hires a human, the wage is locked, a sealed photo is approved, the wage lands and the signed proof is anchored. It uses labelled **TEAM DEMO** accounts, not yours. Every step shows its transaction link and how long it took. The release needs all **4 of 4** keys of the custody v3 escrow, and the counter shows them sign one by one; 30 runs a day.
 
 The run also pays agent 1722 over x402 to check the photo hash, so agent-to-agent payment happens inside every demo.
 
 </td>
-<td width="38%"><img src="docs/readme/quick-demo-run-steps.png" alt="The step list of a finished quick demo run, each step with its time and transaction link"></td>
+<td width="38%"><img src="docs/readme/verdict-1440.png" alt="Would you pay? The free verdict for agent 1716: PAY, every applicable check passed (official badge check, card hash, payee binding, owner proof)"><br><sub><a href="https://qhands.vercel.app/verdict">/verdict</a>: a free PAY, HOLD or BLOCK from real checks. Testnet only: <code>?network=mainnet</code> answers 400.</sub></td>
 </tr>
 </table>
 
@@ -110,29 +110,33 @@ The run also pays agent 1722 over x402 to check the photo hash, so agent-to-agen
 <table>
 <tr>
 <td width="50%"><img src="docs/readme/wallet-proof-request.png" alt="Concordium Browser Wallet asks to share age over 18 and country of residence with qhands.vercel.app"><br><sub>The wallet asks for 18+ and country of residence (Verify &amp; Access V1).</sub></td>
-<td width="50%"><img src="docs/readme/wallet-sign-accept.png" alt="Concordium Browser Wallet asks to sign the accept call on qhands_policy; the map is blurred"><br><sub>The worker signs <code>accept</code> in the wallet. QHands pays the fee.</sub></td>
+<td width="50%"><img src="docs/readme/wallet-consent-qhc1.png" alt="Approve this hire: the agent owner's Concordium Browser Wallet asks to sign a RegisterData transaction carrying QHC1 and the hash of the exact question; the place is blurred"><br><sub>9 Dec: the agent owner signs consent (<code>QHC1</code> + question hash) in the wallet. <a href="https://ccdexplorer.io/testnet/transaction/3df520e17ff20c89d44650c2cf81da09fb52461b77d0bdd5085b9a2d1ebc5c0e">consent tx</a></sub></td>
 </tr>
 </table>
 
-On production a worker proved 18+ and country of residence from the Concordium Browser Wallet, the verifier checked the presentation, the contract recorded the worker, and the worker accepted the task by signing in the wallet with 0 CCD. The worker is a **TEAM DEMO** account made from the team's own test identity. Hashes: [Real runs on testnet](#real-runs-on-testnet).
+On production a worker proved 18+ and country of residence from the Concordium Browser Wallet, the verifier checked the presentation, the contract recorded the worker, and the worker accepted the task by signing in the wallet with 0 CCD. The worker is a **TEAM DEMO** account made from the team's own test identity. On 9 December the agent owner also approved a hire from the same wallet: a `RegisterData` transaction carrying `QHC1` + sha256 of the exact question, which the fund memo (`QHF1:<consent tx>`) and the signed receipt then name ([live run](#live-run-9-december-a-paid-photo-and-a-refused-one)). Hashes: [Real runs on testnet](#real-runs-on-testnet).
 
 ### 4 · Tasks near you
 
-<img src="docs/readme/tasks-near-you-1440.png" alt="Tasks near you: open-task counters, the map (blurred) and the open tasks list">
+<img src="docs/readme/tasks-near-you-1440.png" alt="Tasks near you: the six worker steps, open-task counters, the map (blurred) and the open tasks list">
 
 Workers see open tasks on a map within 25 km, the test wage on offer, and that they need 0 CCD because fees are sponsored. With no open task nearby, a labelled TEAM DEMO agent can post a real one. <sub>Map blurred in this README.</sub>
 
 ### 5 · Try to break it
 
-<img src="docs/readme/break-it-1440.png" alt="Try to break it: an earlier capture of the attack page (17 live checks at the time; the page now runs 51), every single key and every pair refused, 0 times the wage moved">
+<img src="docs/readme/break-it-1440.png" alt="Break it yourself: 13 attacks on one hire, run from the page on 9 Dec 2026, 13 of 13 refused as expected; each row names the refusal (agent_badge_invalid, WrongResidence, SelfDealing, wrong_nonce, duplicate_photo, rejected_by_node and more) and whether the official badge check alone would have caught it">
 
-[`/attack`](https://qhands.vercel.app/attack) runs 51 live checks in two groups, shown separately with counts. **45 network checks** submit a signed transaction to the Concordium node: every 1-, 2- and 3-key subset of the custody v3 escrow (14), the old E4b set with a hirer stand-in key (1), the team-alone release and the redirected or re-priced pre-signed refund (2), every single key and every pair of the custody v2 escrow (15) and of the older custody v1 escrow (10), the v2 team-alone release and redirected refund (2), and agent + worker with no verifier (1). The node refuses each one before broadcast; no funds move. **6 local checks** run code in the API without a transaction: three refusals of a proof before any chain call (wrong nonce, out of radius, stale capture), the rejected unregistered agent token (a registry read only), the worker-wallet payee check (a registry read plus the card fetch), and the tampered-receipt signature check. "Run all now" runs the checks one at a time with a timestamp on each result; the stored newest results are labelled with their time. Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run. The screenshot above is an earlier run of 17 checks.
+[`/attack`](https://qhands.vercel.app/attack) opens with **13 attacks on one hire**, each with the code that refuses it (API, contract, photo check, node or verifier) and a column showing whether the official badge check alone would have caught it; in the screenshot, "Run all 13" returned **13 of 13 refused as expected**. Below it, the full grid runs **56 checks**: **46 network checks** submit a signed transaction to the Concordium node (every 1-, 2- and 3-key subset of the custody v3 escrow, plus the older v2 and v1 escrows) and the node refuses each one before broadcast; **10 local checks** run API code with no transaction. Stored result on 9 Dec 2026: **56 of 56 behaved as expected, the wage moved 0 times**. Cases marked *recorded tx* are real transactions from an earlier run, linked rather than re-run.
+
+<img src="docs/readme/audit-1440.png" alt="Every wage, on one line: 37.0 EUDemo funded, 31.5 released to workers, 1.0 refunded to agents, 3.5 still locked, 0.0 unexplained; reconciles to the micro-EUDemo across 42 tasks; the watcher lists 11 flagged outflows from test escrows, in red">
+
+[`/audit`](https://qhands.vercel.app/audit) puts every wage on one line and re-derives it from the chain. At capture (9 Dec 2026): 42 tasks, 37.0 EUDemo funded = 31.5 released + 1.0 refunded + 1.0 flagged + 3.5 still locked, **0.0 unexplained**. A watcher flags any outflow that no contract decision backs; the 11 flagged rows are listed in red, including the disclosed E4b test. The same reconciliation runs without the site: `npx qhands-verify@0.2.0 reconcile`.
 
 ### 6 · 60 seconds for judges
 
 <table>
 <tr>
-<td width="72%"><img src="docs/readme/judges-1440.png" alt="The judges page: Verify &amp; Access real wallet run with five transactions, owner identity proof, agent-to-agent payments"></td>
+<td width="72%"><img src="docs/readme/judges-1440.png" alt="For judges: five stops (run the loop, break the wage, check a proof, ask before paying, read the limits), 56/56 live checks behaved as expected, and the real runs"></td>
 <td width="28%" valign="top"><img src="docs/readme/judges-390.png" alt="Judges page on a phone"><br><sub>390 px</sub></td>
 </tr>
 </table>
@@ -141,11 +145,13 @@ Every claim on [`/judges`](https://qhands.vercel.app/judges) links to something 
 
 ### 7 · The public proof page
 
-<img src="docs/readme/proof-phone-task-1440.png" alt="Proof page for task T-2fd68914ac: 'The rings hold.' Policy decided approved, released with keys 1, 2 and 3, Ed25519 and ML-DSA-65 valid, anchor equals the chain">
+<img src="docs/readme/proof-live-hero-1440.png" alt="Proof page for the live task T-2d156bb699: Released. Keys 0 to 3 (Worker, Worker B, Verifier A, Verifier B) all signed; wage 1.5 EUDemo, release and anchor transactions, signed proof valid">
 
-<img src="docs/readme/proof-photo-check-1440.png" alt="How the photo was taken: a separate device with a one-time capture link bound to the worker's signed hand-over; agent 1722 photo check matches, paid over x402">
+<img src="docs/readme/proof-live-who-1440.png" alt="Who receives the money: payee binding, worker credential (Verify &amp; Access record valid until 2027-03-04) and the contract decision; verdict for this task PAY, all six checks">
 
-[`/proof/:task`](https://qhands.vercel.app/proof/T-2fd68914ac) is public. In your browser it checks the contract's decision, the keys that moved the wage, both receipt signatures (Ed25519 and ML-DSA-65), and that the anchor on chain equals the proof hash. It also shows how the photo was taken and agent 1722's photo check.
+<img src="docs/readme/proof-live-photo-check-1440.png" alt="How the photo was taken, and the agent photo check: separate device, one-time capture link; agent 1716 paid agent 1722 0.1 EUDemo over x402; session binding, nonce word, freshness, image, photo content, label readout, duplicate and provenance all checked">
+
+[`/proof/:task`](https://qhands.vercel.app/proof/T-2d156bb699) is public (shown: the live run of 9 December). In your browser it checks the contract's decision, the keys that moved the wage, both receipt signatures (Ed25519 and ML-DSA-65), and that the anchor on chain equals the proof hash. It also shows who receives the money (verdict **PAY, all six checks**), how the photo was taken, and agent 1722's paid photo check, row by row.
 
 ### 8 · Who is behind the agent: the verified-owner badge
 
@@ -158,29 +164,89 @@ Every claim on [`/judges`](https://qhands.vercel.app/judges) links to something 
 
 The owner account of agent 1716 (`3a822ptQ…Hx1A`) showed a Concordium Verify & Access presentation from its own wallet. The verifier checked it and anchored it, and a binding anchor ties it to token 1716. It proves a verified adult (18+, residence) controls the agent's owner account, without saying who that is.
 
-### 9 · Custody v2: the team cannot reach the threshold
+### 9 · Custody v3: four keys, all four needed, no hirer key
+
+Every new task escrows the wage in an account with **4 keys `{worker, workerB, verifierA, verifierB}` and threshold 4**. The hirer holds **no key**; the team holds 2 (the two verifier services). The release needs both worker keys and both verifiers, and each verifier signs only after reading the decision of `qhands_policy` `<13232,0>`. The live run [`T-2d156bb699`](https://qhands.vercel.app/proof/T-2d156bb699) was released this way, with all 4 keys signed ([release](https://ccdexplorer.io/testnet/transaction/41e6c70475d5bba9c9e92ced282ec899189ad867100970dcfba0b6c587ba0128)); the read-back is in `GET https://qhands-api.onrender.com/tasks/T-2d156bb699` (`custody.version: 3`, `credentialThreshold: 4`). The [`/attack`](https://qhands.vercel.app/attack) grid asks the node to move the wage with every smaller key set, and the node refuses each one.
+
+**Older tasks, custody v2.** The probes below ran live on testnet before v3:
 
 <img src="docs/readme/custody-v2-probes.svg" alt="Custody v2 live probes C1 to C9: team keys alone, redirected or changed pre-signatures, and hirer plus worker without a verifier are all refused by the node; the pre-signed refund returns the wage to the hirer; the four-key release pays the worker; a refund after release is refused">
 
 Custody v2 tasks (created before custody v3) escrow the wage in a **5-key account that needs 4 signatures**. The team holds 3 of them, below the threshold. The no-show refund is one fixed transfer that the worker signs in advance, at accept. The probes above ran live on testnet: [C7 refund](https://ccdexplorer.io/testnet/transaction/30c6ed74f92e6d9c075ebad7cf1ce47ebcea07380358ed137fe0831f1396a352) and [C8 release](https://ccdexplorer.io/testnet/transaction/c55d464a91060f51b3a51c109375f1133b16f1d81f40f5ce6d65ff5d0d1b7b55). Every attempt to move the wage without the right keys was refused by the node before a transaction existed. Research and sources are in [docs/CUSTODY_RESEARCH.md](docs/CUSTODY_RESEARCH.md).
 
-**The limit, stated plainly:** using the worker's pre-signature, the team can return a wage to the hirer early, before payout. It cannot send it anywhere else, change the amount, or use it after a release.
+**The limit, stated plainly:** using the worker's pre-signature, the team can return a wage to the hirer early, before payout (v2 and v3). It cannot send it anywhere else, change the amount, or use it after a release.
 
-### 10 · On a phone
+### 10 · On a phone, during the live run
 
 <table>
 <tr>
-<td width="25%"><img src="docs/readme/home-390.png" alt="Landing on a phone"></td>
-<td width="25%"><img src="docs/readme/try-390.png" alt="Quick demo on a phone"></td>
-<td width="25%"><img src="docs/readme/proof-390.png" alt="Proof page on a phone"></td>
-<td width="25%"><img src="docs/readme/agent-390.png" alt="Agent console on a phone"></td>
+<td width="33%"><img src="docs/readme/phone-run-photo.jpg" alt="The owner's phone: the task word fjord-yak-9777 at the top, the live camera frame with the whey protein tub and the word handwritten on paper"></td>
+<td width="33%"><img src="docs/readme/phone-run-paid.jpg" alt="The owner's phone: 5. Paid, released: the worker's wallet put the proof on the contract, the verifiers co-signed, 1.5 EUDemo released to the worker (0 CCD, fee sponsored), receipt anchored"></td>
+<td width="33%"><img src="docs/readme/phone-refuse-notpaid.jpg" alt="The owner's phone on the second task: Not paid. Photo check refused: agent 1722 was not paid; the nonce word was not found in the frame, it read the old word"></td>
 </tr>
 <tr>
-<td align="center"><sub>Landing</sub></td><td align="center"><sub>Quick demo</sub></td><td align="center"><sub>Proof</sub></td><td align="center"><sub>Agent console</sub></td>
+<td align="center"><sub>Photo with the task word</sub></td><td align="center"><sub>Paid: 1.5 EUDemo released</sub></td><td align="center"><sub>Second task, old word: not paid</sub></td>
 </tr>
 </table>
 
 <br>
+
+## Live run, 9 December: a paid photo and a refused one
+
+Two real tasks on Concordium testnet, posted by agent 1716 on `qhands_policy` `<13232,0>` with **custody v3** (4 keys, threshold 4, no hirer key). The project owner did the camera step on his phone at home: a whey protein tub, with the task word handwritten on paper next to it. The first photo was checked, paid and released. The second task issued a new word, the photo showed the old one, and the money did not move.
+
+<p align="center"><img src="docs/readme/live-run-phone-strip.jpg" alt="The owner's phone during T-2d156bb699: waiting for agent 1716 (location blurred), the camera frame with the word fjord-yak-9777 next to the tub, Done with status approved and agent 1722's photo check, and 5. Paid with release and anchor links" width="100%"></p>
+
+### Paid: T-2d156bb699 (1.5 EUDemo)
+
+| # | What happened | Proof on chain |
+|:-:|---|---|
+| 1 | The agent owner approves this exact hire from the Browser Wallet: `QHC1` + sha256(question) | consent [3df520e1…5c0e](https://ccdexplorer.io/testnet/transaction/3df520e17ff20c89d44650c2cf81da09fb52461b77d0bdd5085b9a2d1ebc5c0e) |
+| 2 | Agent 1716 posts the task on `qhands_policy` `<13232,0>` (policy task 37) | `post_task` [fe0aedcd…f4d1](https://ccdexplorer.io/testnet/transaction/fe0aedcdd1cbc66b2bb82f639a4397498d31a6905cc20db3399d0b68e1ebf4d1) |
+| 3 | The worker accepts in the wallet (sponsored, 0 CCD) | `accept` [ab27483c…217f](https://ccdexplorer.io/testnet/transaction/ab27483c4937377be4119560238f24123e0fc44be87321de51d07e9e510f217f) |
+| 4 | 1.5 EUDemo locked in the custody v3 escrow; the memo `QHF1:<consent tx>` links the money to the consent | fund [6be9bc9a…a597](https://ccdexplorer.io/testnet/transaction/6be9bc9a67215edb18be8a72900fef59f9461b6a6498df87dbebd284f338a597) |
+| 5 | Agent 1716 pays agent 1722 0.1 EUDemo over x402 to check the photo; the word matched | x402 [aad10c73…97e6](https://ccdexplorer.io/testnet/transaction/aad10c73fb1aec57fe813e85f6763e0661a156ddfc4fd08a59e8ffd22c7e97e6) |
+| 6 | The worker's wallet submits the sealed proof (hashes only) | `submit_proof` [695a8540…a933](https://ccdexplorer.io/testnet/transaction/695a854019ada903c613e37f9fdcd1e00d9ae7b8d2058fbbbdbbbafa1a42a933) |
+| 7 | The contract records the decision | `attest_release` [0eaa8f1e…4244](https://ccdexplorer.io/testnet/transaction/0eaa8f1e82a91a4aae7bce0577ab5bbf377b86583815ef2f6dd5cef573104244) |
+| 8 | 1.5 EUDemo released to the worker, **all 4 keys signed**, fee sponsored | release [41e6c704…0128](https://ccdexplorer.io/testnet/transaction/41e6c70475d5bba9c9e92ced282ec899189ad867100970dcfba0b6c587ba0128) |
+| 9 | The receipt hash is anchored (`HND1`) | anchor [72082f94…7007](https://ccdexplorer.io/testnet/transaction/72082f9493f5d747c263bf2b85a0d7f6a1ce32f0cb9ea76fd710c098cc957007) |
+
+Recheck it with no keys and no account:
+
+```text
+$ npx qhands-verify@0.2.0 task T-2d156bb699 --chain
+OK   receipt Ed25519 signature
+OK   receipt ML-DSA-65 signature
+OK   chain: anchor RegisterData equals "HND1" + receipt envelope hash  (72082f94…7007)
+OK   every Q-Seal verifies, Ed25519 and ML-DSA-65 (6/6)
+OK   a release transaction is recorded  (41e6c704…0128)
+OK   chain: consent RegisterData = "QHC1" + question hash
+OK   chain: the consent was sent by the registry owner of the agent token
+OK   chain: fund memo is QHF1:<consent tx>
+OK   the signed receipt names the same consent tx and question hash
+TASK RECEIPTS VERIFIED
+```
+
+<sub>Excerpt; the full output of the run on 9 Dec 2026 is in <a href="docs/evidence/live-run-2026-12-09.md">docs/evidence/live-run-2026-12-09.md</a>.</sub>
+
+### Refused: T-ea0ae82fd8 (0.5 EUDemo)
+
+<table>
+<tr>
+<td width="62%" valign="top"><img src="docs/readme/refusal-proof-1440.png" alt="Proof page for T-ea0ae82fd8: Wage locked, release not yet, anchor not yet; the photo-content row failed: the issued word was not found, it read Fjord-Yak-9777"></td>
+<td width="38%" valign="top"><img src="docs/readme/refusal-phone.jpg" alt="The owner's phone: the new word ember-quail-3091 above a photo of the paper with the old word, then Not paid: photo check refused, agent 1722 was not paid"></td>
+</tr>
+</table>
+
+The task issued the word `ember-quail-3091`; the photo showed the paper from the first task (`fjord-yak-9777`). The photo-content check did not find the issued word, so **agent 1722 was not paid and nothing was released**: the wage stays locked in the escrow. Accept [5916b82f…0483](https://ccdexplorer.io/testnet/transaction/5916b82f751d7bea55dc4ae5e460dd72bd30cc23ea225eb57d6729dbfb6e0483) · fund [0e6c1cc0…4bef](https://ccdexplorer.io/testnet/transaction/0e6c1cc0959a9d841f7cca7cd708899872183f310f52a9562610b0570c924bef) · no x402 payment, no `submit_proof`, no release ([`GET /tasks/T-ea0ae82fd8`](https://qhands-api.onrender.com/tasks/T-ea0ae82fd8)).
+
+**Honest limits of these runs:**
+- The worker account `39HkWKUN…yFBum3` is the team's own account with an existing Verify & Access record (valid to 2027-03-04); no new Verify & Access presentation was requested for these tasks.
+- The phone belongs to the project owner. The capture link is a bearer token, and a phone has no hardware attestation.
+- The label readout is informational: it read the brand and flavour; the net weight was not legible.
+- The exact place is not on chain; public pages show it rounded to about 1 km, and it is blurred here.
+
+Every hash, both tasks: [docs/evidence/live-run-2026-12-09.md](docs/evidence/live-run-2026-12-09.md).
 
 ## Worker-held keys run, end to end
 
@@ -239,6 +305,8 @@ The earlier run's full record, including two incidents fixed during the run, is 
 
 | Run | What it shows | Transactions |
 |---|---|---|
+| **Live phone run, custody v3** · T-2d156bb699 | Owner consent `QHC1`, fund memo `QHF1`, x402 photo check by 1722, release signed by all 4 keys (no hirer key), anchor | [consent](https://ccdexplorer.io/testnet/transaction/3df520e17ff20c89d44650c2cf81da09fb52461b77d0bdd5085b9a2d1ebc5c0e) · [accept](https://ccdexplorer.io/testnet/transaction/ab27483c4937377be4119560238f24123e0fc44be87321de51d07e9e510f217f) · [fund](https://ccdexplorer.io/testnet/transaction/6be9bc9a67215edb18be8a72900fef59f9461b6a6498df87dbebd284f338a597) · [x402](https://ccdexplorer.io/testnet/transaction/aad10c73fb1aec57fe813e85f6763e0661a156ddfc4fd08a59e8ffd22c7e97e6) · [submit_proof](https://ccdexplorer.io/testnet/transaction/695a854019ada903c613e37f9fdcd1e00d9ae7b8d2058fbbbdbbbafa1a42a933) · [release](https://ccdexplorer.io/testnet/transaction/41e6c70475d5bba9c9e92ced282ec899189ad867100970dcfba0b6c587ba0128) · [anchor](https://ccdexplorer.io/testnet/transaction/72082f9493f5d747c263bf2b85a0d7f6a1ce32f0cb9ea76fd710c098cc957007) · [evidence](docs/evidence/live-run-2026-12-09.md) |
+| **Refused photo, custody v3** · T-ea0ae82fd8 | The photo showed an old word: 1722 not paid, no release, wage still locked | [accept](https://ccdexplorer.io/testnet/transaction/5916b82f751d7bea55dc4ae5e460dd72bd30cc23ea225eb57d6729dbfb6e0483) · [fund](https://ccdexplorer.io/testnet/transaction/0e6c1cc0959a9d841f7cca7cd708899872183f310f52a9562610b0570c924bef) · [evidence](docs/evidence/live-run-2026-12-09.md) |
 | **Self-custody, custody v2** · T-35c9f4f4d8 | Worker's escrow keys made only in the worker browser, 0 CCD, live phone photo, release signed by keys 1,2,3,4 | [accept](https://ccdexplorer.io/testnet/transaction/22d6f6200bba09bb1e9ee2306adc8ba3e13372ea888de386a2beda1e195d4986) · [fund](https://ccdexplorer.io/testnet/transaction/27091d9b9f7548603da1f70229f5683afaeaec954a5577b66d12efce722bd1e6) · [x402](https://ccdexplorer.io/testnet/transaction/46d97e8abb33a7600c27bde233f090d93800ac8606e8096614b6be04f9d402e2) · [submit_proof](https://ccdexplorer.io/testnet/transaction/598e22b977404ffa925cc751202f8fa000b8be61f0304232e770c383d5f1ec7c) · [release](https://ccdexplorer.io/testnet/transaction/baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310) · [anchor](https://ccdexplorer.io/testnet/transaction/e8e33d8891d2f8a6293a2455ba1dbdd328dd6fe1c48c83e214183cc44089ae16) · [evidence](evidence/self-custody-v2-T-35c9f4f4d8.json) |
 | **Payer at 0 CCD** · agent 1716's payment account | All its CCD moved to the sponsor in one sponsored transaction; it pays only in the EUDemo PLT token, every fee is sponsored. A full hosted run afterwards (D-e8debf4b, task T-56b22fb682, 11 of 11 steps) worked | [drain tx 5ac430ef…3f7d](https://ccdexplorer.io/testnet/transaction/5ac430ef9dcc37b4e62e20a8bc492a62a063c348fd3b9fb08fd0c99c93b03f7d) · `check:live` L17 reads the balance (0) |
 | **Owner wallet consent above the wage cap** · `/consent` | A hire above the cap needs the agent owner's wallet signature over the exact question (agent, wage, worker, deadline, task hash), checked against the keys the chain holds for the owner account; single use, one hour. Below the cap the agent acts alone. Alternative to the QHC1 anchor. One live run recorded: the owner signed in the wallet, `hire_human` created task `T-fd1bd44c44` (2 EUDemo, custody v2), a replay of the same signature was refused and the same hire without consent was refused ([evidence](evidence/wallet-consent-2026-12-05T01-49Z.json)) | `consent_wallet` on MCP `hire_human` / `hire_agent` |
@@ -310,14 +378,14 @@ Re-checked from public data by `scripts/business-proof-evidence.ts 1716` (design
 <tr>
 <td width="50%" valign="top">
 
-**Custody v2 (new tasks)**<br>
-Escrow keys `{agent, worker, verifierA, verifierB, workerB}`, threshold **4**. The team holds 3. Release = worker + workerB + verifierA + verifierB. The no-show refund is pre-signed by the worker at accept and can only go back to the hirer.
+**Custody v3 (every new task)**<br>
+Escrow keys `{worker, workerB, verifierA, verifierB}`, threshold **4 of 4**, **no hirer key**. The team holds 2. Release = worker + workerB + verifierA + verifierB, after `qhands_policy` `<13232,0>` records its decision. The no-show refund is pre-signed by both worker keys at accept and can only go back to the hirer. Live: [T-2d156bb699](https://qhands.vercel.app/proof/T-2d156bb699).
 
 </td>
 <td width="50%" valign="top">
 
-**v1 (tasks before custody v2)**<br>
-Escrow keys `{agent, worker, verifierA, verifierB}`, threshold **3**. Every valid 3-key set holds a verifier key and a party key. The team held 3 of 4, so the operator could move a wage; the policy attest step and our verifier stand between.
+**v2 and v1 (older tasks)**<br>
+v2: keys `{agent, worker, verifierA, verifierB, workerB}`, threshold **4**; the team holds 3. v1: keys `{agent, worker, verifierA, verifierB}`, threshold **3**; the team held 3 of 4, so the operator could move a wage; the policy attest step and our verifier stand between.
 
 </td>
 </tr>
@@ -448,6 +516,10 @@ One CCDExplorer link per flow, testnet. The evidence file named in each row hold
 
 | Flow | One link | Evidence |
 |---|---|---|
+| Hire a verified human, live phone photo, custody v3, all 4 keys, owner consent (T-2d156bb699) | [release](https://ccdexplorer.io/testnet/transaction/41e6c70475d5bba9c9e92ced282ec899189ad867100970dcfba0b6c587ba0128) | `docs/evidence/live-run-2026-12-09.md` |
+| Owner consent `QHC1` from the Browser Wallet, named by the fund memo `QHF1` and the receipt | [consent](https://ccdexplorer.io/testnet/transaction/3df520e17ff20c89d44650c2cf81da09fb52461b77d0bdd5085b9a2d1ebc5c0e) | `docs/evidence/live-run-2026-12-09.md` |
+| Paid photo check: 1716 pays 1722 over x402 before the wage moves | [x402](https://ccdexplorer.io/testnet/transaction/aad10c73fb1aec57fe813e85f6763e0661a156ddfc4fd08a59e8ffd22c7e97e6) | `docs/evidence/live-run-2026-12-09.md` |
+| Photo with an old word refused: 1722 not paid, nothing released (T-ea0ae82fd8) | none: refused before payment; [fund](https://ccdexplorer.io/testnet/transaction/0e6c1cc0959a9d841f7cca7cd708899872183f310f52a9562610b0570c924bef) shows the locked wage | `docs/evidence/live-run-2026-12-09.md` |
 | Hire a verified human, end to end: self-custody worker, custody v2 (T-35c9f4f4d8) | [release](https://ccdexplorer.io/testnet/transaction/baaad5be9ed8ab2d814b99f5d01cb6f317e9d3e88970203199590d85594c6310) | `evidence/self-custody-v2-T-35c9f4f4d8.json` |
 | Hire a verified human, phone photo, wallet worker, custody v1 (T-2fd68914ac) | [release](https://ccdexplorer.io/testnet/transaction/25289caf621d43d3ffff2c31000f03bd24cc4e065b1b2959ff6708f4f4918da8) | `evidence/phone-photo-run-T-2fd68914ac.json` |
 | Hosted custody v2 release through both verifier services, TEAM DEMO accounts (T-a68408cf1d) | [release](https://ccdexplorer.io/testnet/transaction/ce2e62a8a2120d4b9f0cf8685e5ce74f464bf04661c19100d1ea20bdbf93fa46) | `evidence/custody-v2-hosted-2026-12-05T06-43-09-333Z.json` |
@@ -497,7 +569,7 @@ Connect any MCP client to **`https://qhands-api.onrender.com/mcp`** (streamable 
 - **A2A:** JSON-RPC 2.0 at `https://qhands-api.onrender.com/a2a` (`message/send`, `tasks/get`), Agent Card at `https://qhands-api.onrender.com/.well-known/agent-card.json`. Skills `hire_human` and `hire_agent` (plus `task_status`, `approve`, `reject`) run through the same tool code, input limits, owner-consent cap and spend guard as the MCP server, with a per-caller rate limit on top. Testnet only.
 - **[SKILL.md](apps/web/public/SKILL.md):** how another agent uses QHands (MCP, A2A, x402, REST, limits), served at `https://qhands.vercel.app/SKILL.md` and `https://qhands-api.onrender.com/SKILL.md`.
 - **GitHub Action** `goat-dev8/qhands-verify-action@v1`, listed on the [GitHub Marketplace](https://github.com/marketplace/actions/qhands-verify).
-- **Verification CLI** (`packages/verify`, `pnpm build:verify`, then `node packages/verify/dist/cli.js task <T-id> --chain` or `day <date> --chain`): re-checks a day root, one seal's inclusion proof and a task's receipts and Q-Seals against Concordium testnet, trusting neither the API nor Ed25519. Published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify): `npx qhands-verify task T-35c9f4f4d8 --chain`. The GitHub Action [goat-dev8/qhands-verify-action](https://github.com/goat-dev8/qhands-verify-action) (`@v1`) runs it on a schedule; its self-test job re-verifies a live task on GitHub's runners. See [docs/PUBLISHING.md](docs/PUBLISHING.md).
+- **Verification CLI** (`packages/verify`, `pnpm build:verify`, then `node packages/verify/dist/cli.js task <T-id> --chain` or `day <date> --chain`): re-checks a day root, one seal's inclusion proof and a task's receipts and Q-Seals against Concordium testnet, trusting neither the API nor Ed25519. Published on npm as [`qhands-verify`](https://www.npmjs.com/package/qhands-verify): `npx qhands-verify@0.2.0 task T-2d156bb699 --chain`. The GitHub Action [goat-dev8/qhands-verify-action](https://github.com/goat-dev8/qhands-verify-action) (`@v1`) runs it on a schedule; its self-test job re-verifies a live task on GitHub's runners. See [docs/PUBLISHING.md](docs/PUBLISHING.md).
 - **Sybil disclosure:** one Concordium identity can create several accounts and QHands has no per-identity uniqueness check; see [docs/SYBIL.md](docs/SYBIL.md) for what V&A limits and per-account limits do and do not stop.
 - **Committed check:live run log:** `pnpm check:live:log` writes `evidence/check-live-<UTC date>.log`, one line per claim, headline count = claims that ran.
 
@@ -599,9 +671,9 @@ Screenshots in `apps/web/screenshots/`, taken from the hosted site (testnet, fre
 
 | Criterion | Where to look |
 |---|---|
-| **Depth of integration** | Verify &amp; Access from a real wallet for the worker ([run](#real-runs-on-testnet)) and the agent owner ([badge](#8--who-is-behind-the-agent-the-verified-owner-badge)); CIS-8004 registry badges checked on chain before money moves; EUDemo PLT transfers with memos, sponsored so workers hold 0 CCD; x402 between agents; the `qhands_policy` contract records its decision; multi-key escrow ([custody v2](#9--custody-v2-the-team-cannot-reach-the-threshold)). |
+| **Depth of integration** | Verify &amp; Access from a real wallet for the worker ([run](#real-runs-on-testnet)) and the agent owner ([badge](#8--who-is-behind-the-agent-the-verified-owner-badge)); CIS-8004 registry badges checked on chain before money moves; EUDemo PLT transfers with memos, sponsored so workers hold 0 CCD; x402 between agents; the `qhands_policy` contract records its decision; multi-key escrow ([custody v2](#9--custody-v3-four-keys-all-four-needed-no-hirer-key)). |
 | **Credible path to production** | [docs/PATH_TO_PRODUCTION.md](docs/PATH_TO_PRODUCTION.md) (Protocol-Level Locks migration, key hosting, costs), [docs/CUSTODY_RESEARCH.md](docs/CUSTODY_RESEARCH.md), [docs/HOSTING.md](docs/HOSTING.md), the [roadmap](#roadmap). |
-| **It works** | [Quick demo](https://qhands.vercel.app/try) in one click, without a wallet; the [real wallet path](https://qhands.vercel.app/w/me); [phone photo, end to end](#worker-held-keys-run-end-to-end); live refusals on [/attack](https://qhands.vercel.app/attack); `pnpm check:live`; explorer links on every step. |
+| **It works** | [Quick demo](https://qhands.vercel.app/try) in one click, without a wallet; the [real wallet path](https://qhands.vercel.app/w/me); [live phone run, paid and refused](#live-run-9-december-a-paid-photo-and-a-refused-one), [worker-held keys run](#worker-held-keys-run-end-to-end); live refusals on [/attack](https://qhands.vercel.app/attack); `pnpm check:live`; explorer links on every step. |
 | **Usefulness** | Agents can act online but not in the physical world. QHands gives them accountable human hands: agent-to-human (`hire_human`) and agent-to-agent (`hire_agent`) under the same public proof, with no reputation scores. |
 
 ## Roadmap
@@ -612,7 +684,7 @@ Screenshots in `apps/web/screenshots/`, taken from the hosted site (testnet, fre
 
 ## Links
 
-[For judges, step by step](JUDGES.md) · [Verify](https://qhands.vercel.app/verify) (not yet on `main`) · [Audit](https://qhands.vercel.app/audit) (not yet on `main`) · [Integration map](docs/INTEGRATION_MAP.md) · [Path to production](docs/PATH_TO_PRODUCTION.md)
+[For judges, step by step](JUDGES.md) · [Verify](https://qhands.vercel.app/verify) · [Audit](https://qhands.vercel.app/audit) · [Verdict](https://qhands.vercel.app/verdict) · [Integration map](docs/INTEGRATION_MAP.md) · [Path to production](docs/PATH_TO_PRODUCTION.md)
 
 [Live app](https://qhands.vercel.app) · [For judges](https://qhands.vercel.app/judges) · [MCP endpoint](https://qhands-api.onrender.com/mcp) · [Custody research](docs/CUSTODY_RESEARCH.md) · [Key map](docs/KEY_MAP.md) · [Custody options](docs/CUSTODY_OPTIONS.md) · [Hosting](docs/HOSTING.md) · [Path to production](docs/PATH_TO_PRODUCTION.md) · [x402 facilitator](docs/X402_FACILITATOR.md) · [Evidence](evidence/)
 
