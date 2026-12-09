@@ -130,7 +130,7 @@ Workers see open tasks on a map within 25 km, the test wage on offer, and that t
 
 <img src="docs/readme/audit-1440.png" alt="Every wage, on one line: 37.0 EUDemo funded, 31.5 released to workers, 1.0 refunded to agents, 3.5 still locked, 0.0 unexplained; reconciles to the micro-EUDemo across 42 tasks; the watcher lists 11 flagged outflows from test escrows, in red">
 
-[`/audit`](https://qhands.vercel.app/audit) puts every wage on one line and re-derives it from the chain. At capture (9 Dec 2026): 42 tasks, 37.0 EUDemo funded = 31.5 released + 1.0 refunded + 1.0 flagged + 3.5 still locked, **0.0 unexplained**. A watcher flags any outflow that no contract decision backs; the 11 flagged rows are listed in red, including the disclosed E4b test. The same reconciliation runs without the site: `npx qhands-verify@0.2.0 reconcile`.
+[`/audit`](https://qhands.vercel.app/audit) puts every wage on one line and re-derives it from the chain. At capture (9 Dec 2026): 42 tasks, 37.0 EUDemo funded = 31.5 released + 1.0 refunded + 1.0 flagged + 3.5 still locked, **0.0 unexplained**. A watcher flags any outflow that no contract decision backs; the 11 flagged rows are listed in red, including the E4b test, labelled as a test. The same reconciliation runs without the site: `npx qhands-verify@0.2.0 reconcile`.
 
 ### 6 · 60 seconds for judges
 
