@@ -30,11 +30,14 @@ export default function WorkerMe() {
   const refreshSite = () => { if (wallet?.present) void walletSiteState().then(setSite); else setSite(null); };
   useEffect(refreshSite, [wallet?.present, account]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (a: string) => { setWorkerAccount(a); setAcc(a); setDraft(''); };
+  const boundTask = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('task') : null;
   const verify = async () => {
     setBusy(true);
     try {
       setOut(await verifyWithConcordium(account, async (path, body) => {
-        try { return { status: 200, body: await api(path, undefined, { method: 'POST', body }) }; } catch (e) { return e instanceof ApiError ? { status: e.status, body: e.body } : Promise.reject(e); }
+        // ?task=<id>: the verification names this task (QHT1 in the anchored request), so the record is bound to it
+        const withTask = boundTask && path.startsWith('/worker/verification/') ? { ...(body as object), taskId: boundTask } : body;
+        try { return { status: 200, body: await api(path, undefined, { method: 'POST', body: withTask }) }; } catch (e) { return e instanceof ApiError ? { status: e.status, body: e.body } : Promise.reject(e); }
       }, setStep));
       void me.refetch(); refreshSite();
     } catch (e) { setOut({ status: 'error', message: plain(e) }); } finally { setBusy(false); setStep(''); }
@@ -87,6 +90,7 @@ export default function WorkerMe() {
               ) : (
                 <Btn tone="ink" busy={busy} onClick={verify}>Verify with Concordium</Btn>
               ))}
+              {boundTask && <p className="text-muted" data-testid="bound-task">This verification is bound to task <span className="hash">{boundTask}</span>: the anchored request names it.</p>}
               {step && <p role="status" className="text-muted">{step}</p>}
               {out?.status === 'pending' && <p role="status" className="rounded-xl border border-line bg-amber-tint p-2 text-amber-text"><strong>Pending:</strong> {out.reason}</p>}
               {out?.status === 'recorded' && <div role="status" className="space-y-1 text-ok-text"><p><strong>Recorded.</strong> V1 record until {new Date(out.expiresMs).toISOString().slice(0, 10)}, residence {out.residence}.</p>
