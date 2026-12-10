@@ -46,4 +46,4 @@ PASS    L18  Verifier B is a separate service and refuses unsigned requests
             health 200 (escrow signer B only, no database); unsigned /provision, /cosign/transfer, /cosign/deploy all 401; own host, distinct from verifier A and the API; verifier A reports A only
 
 check:live  21 PASS, 0 FAIL, 0 UNKNOWN  (web https://qhands.vercel.app, api https://qhands-api.onrender.com)
-log written to /home/runner/work/qhands/qhands/evidence/check-live-2026-12-09.log
+log written to /home/runner/work/qhands/qhands/evidence/check-live-2026-12-10.log
