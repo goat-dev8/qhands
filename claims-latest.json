@@ -26,13 +26,13 @@
     "L19",
     "L20"
   ],
-  "startedAt": "2026-12-15T13:43:45.899Z",
-  "elapsedMs": 34910,
+  "startedAt": "2026-12-16T08:22:12.324Z",
+  "elapsedMs": 15215,
   "summary": {
     "claims": 21,
-    "pass": 21,
+    "pass": 22,
     "fail": 0,
-    "unknown": 1,
+    "unknown": 0,
     "skip": 3
   },
   "rows": [
@@ -158,9 +158,9 @@
     },
     {
       "id": "L19",
-      "verdict": "UNKNOWN",
+      "verdict": "PASS",
       "claim": "Custody v3 attack escrow (4 keys, threshold 4, no hirer key): the node refuses all 14 subsets of 1 to 3 keys, a hirer key in any slot, the team keys alone and a redirected worker-pre-signed refund (node dry-runs, no funds)",
-      "detail": "no usable answer from qhands-api.onrender.com (HTTP 502)"
+      "detail": "17 cases refused on 3QX26rET… (chain: threshold 4, keys 0..3)"
     },
     {
       "id": "L20",
