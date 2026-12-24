@@ -46,5 +46,5 @@ UNKNOWN L18  Verifier B is a separate service and refuses unsigned requests
             no usable answer (HTTP 503)
 
 check:live  4 PASS, 2 FAIL, 15 UNKNOWN  (web https://qhands.vercel.app, api https://qhands-api.onrender.com)
-log written to /home/runner/work/qhands/qhands/evidence/check-live-2026-12-23.log
+log written to /home/runner/work/qhands/qhands/evidence/check-live-2026-12-24.log
  ELIFECYCLE  Command failed with exit code 1.
